@@ -129,6 +129,16 @@ admission:
 - Add a version at least three days old, unless its provenance attestation names a repository listed in `admission.first_party`, and declare each addition in the pull request that brings it: name, version, source, why it is needed, and why the standard library or a few lines do not cover it.
 - When `admission.approver` is `person`, ask before running any install command, not after; when `admission.install_scripts` is `ignored`, never enable a package's install scripts without naming the exception for approval.
 
+### Code scanning (ontrack-engineering/ADR-0024-code-scanning)
+
+```yaml
+code_scanning:
+  tool: codeql
+  fail_on: none
+```
+
+- Never turn a failing code scan green by silencing it: no dismissed alert, no excluded path, no removed query or rule, no lower `code_scanning.fail_on`. Fix the code, tests included. When the finding is a false positive, propose the exclusion with its reason, in a pull request of its own, and leave it to a person to dismiss or merge, whatever `review.by` says.
+
 ### Tools outside the package manager (ontrack-engineering/ADR-0025-tools)
 
 ```yaml
@@ -152,7 +162,6 @@ agent:
 - Work tracking (ontrack-engineering/ADR-0014-work-tracking)
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)
-- Code scanning (ontrack-engineering/ADR-0024-code-scanning)
 - Writing (ontrack-engineering/ADR-0028-writing)
 - Reading load (ontrack-engineering/ADR-0029-reading-load)
 - Pipeline optimization (ontrack-engineering/ADR-0030-pipeline-optimization)
