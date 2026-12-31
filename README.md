@@ -88,6 +88,7 @@ tambouille/
 │       ├── content/      # les fournées, en fichiers
 │       └── utils/        # logique pure, testée sans DOM
 ├── deploy/             # script exécuté sur le serveur
+├── openspec/           # specs et changements en cours (voir OpenSpec)
 └── docker-compose.yml  # PostgreSQL
 ```
 
@@ -134,6 +135,29 @@ npm run dev
 ```
 
 L'app tourne sur `http://localhost:5173`. En dev, Vite proxy `/api` vers le backend (voir `vite.config.ts`), donc pas besoin de configurer CORS côté frontend. En revanche, l'URL publique R2 doit être configurée explicitement : voir `frontend/.env.example` et renseigner `VITE_R2_PUBLIC_URL` avec l'URL publique du bucket R2.
+
+## OpenSpec
+
+Une fonctionnalité peut se décrire avant de se coder, avec
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) : `openspec/specs/` dit ce que
+le système fait, `openspec/changes/` ce qu'on veut y changer, et
+`openspec/config.yaml` donne à l'agent le contexte du projet.
+
+Les skills ne sont pas versionnés, chacun les installe sur sa machine (Node
+22.20 ou plus) :
+
+```bash
+npm install -g @fission-ai/openspec@latest
+openspec init --tools claude
+```
+
+Dans Claude Code, un changement suit ensuite trois étapes :
+
+1. `/openspec-propose "l'idée"` rédige la proposition, les specs, le design et les tâches ;
+2. `/openspec-apply-change` les réalise, une fois la proposition relue ;
+3. `/openspec-archive-change` reporte les specs dans `openspec/specs/` et archive le changement.
+
+`openspec list` montre les changements en cours, `openspec validate --all` les vérifie.
 
 ## Flux de syndication
 

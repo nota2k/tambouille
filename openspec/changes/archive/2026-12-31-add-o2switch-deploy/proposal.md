@@ -1,3 +1,9 @@
+> **Clos sans report dans `openspec/specs/` le 31 décembre 2026.** Tambouille a
+> quitté o2switch pour Plesk : la spec `deployment` de ce changement décrit un
+> déploiement qui n'existe plus. Voir
+> `docs/superpowers/specs/2026-11-14-deploiement-plesk-design.md` et
+> `backend/README.md`. La tâche 6.2 n'a pas été faite.
+
 ## Why
 
 La production a servi pendant neuf jours du code daté du 9 août pendant que
