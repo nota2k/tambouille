@@ -1,8 +1,8 @@
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { z } from 'zod';
+import { zodDto } from '../../common/zod-dto';
 
-export class AddSourceDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(2048)
-  url!: string;
-}
+export class AddSourceDto extends zodDto(
+  z.strictObject({
+    url: z.string().min(1).max(2048),
+  }),
+) {}

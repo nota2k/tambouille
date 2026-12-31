@@ -1,12 +1,14 @@
-import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { z } from 'zod';
+import { zodDto } from '../../common/zod-dto';
 
-export class SetUsernameDto {
-  @IsString()
-  @MinLength(3)
-  @MaxLength(30)
-  @Matches(/^[a-zA-Z0-9_.-]+$/, {
-    message:
-      'username may only contain letters, numbers, underscores, dots and dashes',
-  })
-  username!: string;
-}
+export class SetUsernameDto extends zodDto(
+  z.strictObject({
+    username: z
+      .string()
+      .min(3)
+      .max(30)
+      .regex(/^[a-zA-Z0-9_.-]+$/, {
+        error: 'lettres, chiffres, points, tirets et tirets bas uniquement',
+      }),
+  }),
+) {}

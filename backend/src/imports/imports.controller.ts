@@ -1,21 +1,16 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { z } from 'zod';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { zodDto } from '../common/zod-dto';
 import { ImportsService } from './imports.service';
 
-class ResolveDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(2048)
-  url!: string;
-}
+class ResolveDto extends zodDto(
+  z.strictObject({ url: z.string().min(1).max(2048) }),
+) {}
 
-class ItemDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(2048)
-  ref!: string;
-}
+class ItemDto extends zodDto(
+  z.strictObject({ ref: z.string().min(1).max(2048) }),
+) {}
 
 @Controller('imports')
 @UseGuards(JwtAuthGuard)

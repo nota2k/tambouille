@@ -1,7 +1,8 @@
-import { IsString, MinLength } from 'class-validator';
+import { z } from 'zod';
+import { zodDto } from '../../common/zod-dto';
 
-export class OidcLoginDto {
-  @IsString()
-  @MinLength(1)
-  idToken!: string;
-}
+export class OidcLoginDto extends zodDto(
+  z.strictObject({
+    idToken: z.string().min(1),
+  }),
+) {}

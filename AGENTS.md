@@ -3,6 +3,14 @@
 
 When asked to review, rule on or supersede an ADR, run `npx -p @trivoallan/ontrack ontrack review [adr]` and follow its output. When asked to record a new decision, run `npx -p @trivoallan/ontrack ontrack decide` and follow its output. Before pushing, run `npx -p @trivoallan/ontrack ontrack check` and fix what it reports.
 
+### Validation avec zod (local/ADR-0001-validation-zod)
+
+```yaml
+validation:
+  boundary: zod
+  data_files: vitest
+```
+
 ### Record architecture decisions (ontrack-engineering/ADR-0001-record-architecture-decisions)
 
 ```yaml
@@ -37,14 +45,6 @@ architecture:
 languages:
   main:
     name: TypeScript
-```
-
-### Validation (ontrack-engineering/ADR-0005-validation)
-
-```yaml
-validation:
-  boundary: class-validator
-  data_files: vitest
 ```
 
 ### Commits (ontrack-engineering/ADR-0006-commits)
