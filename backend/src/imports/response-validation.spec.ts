@@ -55,7 +55,7 @@ describe('SoundCloud : réponse oEmbed', () => {
       'Réponse inattendue depuis SoundCloud',
     );
     expect(journal).toHaveBeenCalledWith(
-      'Réponse inattendue depuis SoundCloud : description (isString)',
+      'Réponse inattendue depuis SoundCloud : description (invalid_type)',
     );
   });
 
@@ -86,7 +86,7 @@ describe('LYL : réponse /api/episodes', () => {
     await expect(list()).rejects.toThrow(BadGatewayException);
     expect(journal).toHaveBeenCalledTimes(1);
     expect(journal).toHaveBeenCalledWith(
-      expect.stringMatching(/data\.4\.slug \(isString\) ; et 3 de plus$/),
+      expect.stringMatching(/data\.4\.slug \(invalid_type\) ; et 3 de plus$/),
     );
   });
 
@@ -179,6 +179,13 @@ describe('Forum Flarum : document JSON:API', () => {
     await expect(
       new FlarumClient().listPostsByAuthor('nota'),
     ).resolves.toMatchObject([{ id: '1', contentHtml: '' }]);
+  });
+
+  it('accepte un objet vide, que PHP rend en liste vide', async () => {
+    answerWith({ data: [{ ...ressource, attributes: [], relationships: [] }] });
+    await expect(new FlarumClient().listByAuthor('nota')).resolves.toHaveLength(
+      1,
+    );
   });
 
   it('refuse une liste là où une discussion est attendue', async () => {

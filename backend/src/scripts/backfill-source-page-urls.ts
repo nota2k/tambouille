@@ -36,7 +36,7 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../generated/prisma/client';
 import { safeFetch } from '../common/safe-fetch';
-import { LylEpisodesResponse } from '../imports/lyl.importer';
+import { lylEpisodesResponse } from '../imports/lyl.importer';
 import { pageSourceDepuisRef } from '../imports/source-page-url';
 import { validateResponse } from '../imports/validate-response';
 
@@ -76,7 +76,7 @@ async function lireApi(url: string): Promise<ReponseLyl> {
     accept: 'application/json',
   });
   return validateResponse(
-    LylEpisodesResponse,
+    lylEpisodesResponse,
     JSON.parse(body.toString('utf8')),
     'depuis LYL Radio',
   );

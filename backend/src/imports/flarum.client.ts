@@ -1,14 +1,7 @@
 import { BadGatewayException, Injectable } from '@nestjs/common';
-import { Type } from 'class-transformer';
-import {
-  IsArray,
-  IsObject,
-  IsOptional,
-  IsString,
-  ValidateNested,
-} from 'class-validator';
+import { z } from 'zod';
 import { safeFetch } from '../common/safe-fetch';
-import { validateResponse } from './validate-response';
+import { texteFacultatif, validateResponse } from './validate-response';
 
 export const FORUM_ORIGIN = 'https://www.musiques-incongrues.net';
 
@@ -56,121 +49,53 @@ function versQueryString(params: Record<string, string>): string {
     .join('&');
 }
 
+/** Le forum est en PHP, qui rend un objet vide en `[]`. */
+function objetPhp<T extends z.ZodRawShape>(forme: T) {
+  return z.preprocess(
+    (value) => (Array.isArray(value) && value.length === 0 ? {} : value),
+    z.object(forme).nullish(),
+  );
+}
+
 /** Le lien d'une relation JSON:API vers une ressource de `included`. */
-class JsonApiRef {
-  @IsString()
-  id!: string;
-}
+const reference = z.object({ id: z.string() });
+const relationSimple = z.object({ data: reference.nullish() }).nullish();
+const relationMultiple = z
+  .object({ data: z.array(reference).nullish() })
+  .nullish();
 
-class RelationSimple {
-  @IsOptional()
-  // `ValidateNested` seul laisse passer une liste.
-  @IsObject()
-  @ValidateNested()
-  @Type(() => JsonApiRef)
-  data?: JsonApiRef | null;
-}
+const jsonApiRessource = z.object({
+  type: z.string(),
+  id: z.string(),
+  /** Les attributs que ce client lit, tous types de ressource confondus. Aucun
+   *  n'est obligatoire : chaque type n'en porte qu'une partie. */
+  attributes: objetPhp({
+    title: texteFacultatif,
+    slug: texteFacultatif,
+    createdAt: texteFacultatif,
+    contentHtml: texteFacultatif,
+    username: texteFacultatif,
+    name: texteFacultatif,
+    /** Une chaîne sur une réponse de profil, mais une liste ou un objet sur un
+     *  message d'événement (renommage, changement de tag). */
+    content: z.unknown().optional(),
+  }),
+  relationships: objetPhp({
+    user: relationSimple,
+    firstPost: relationSimple,
+    taxonomyTerms: relationMultiple,
+  }),
+});
 
-class RelationMultiple {
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => JsonApiRef)
-  data?: JsonApiRef[] | null;
-}
-
-/** Les attributs que ce client lit, tous types de ressource confondus. Aucun
- *  n'est obligatoire : chaque type n'en porte qu'une partie. */
-class JsonApiAttributes {
-  @IsOptional()
-  @IsString()
-  title?: string;
-
-  @IsOptional()
-  @IsString()
-  slug?: string;
-
-  @IsOptional()
-  @IsString()
-  createdAt?: string;
-
-  @IsOptional()
-  @IsString()
-  contentHtml?: string;
-
-  @IsOptional()
-  @IsString()
-  username?: string;
-
-  @IsOptional()
-  @IsString()
-  name?: string;
-
-  /** Sans règle, exprès : une chaîne sur une réponse de profil, mais une liste
-   *  ou un objet sur un message d'événement (renommage, changement de tag). */
-  content?: unknown;
-}
-
-class JsonApiRelationships {
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => RelationSimple)
-  user?: RelationSimple;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => RelationSimple)
-  firstPost?: RelationSimple;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => RelationMultiple)
-  taxonomyTerms?: RelationMultiple;
-}
-
-class JsonApiRessource {
-  @IsString()
-  type!: string;
-
-  @IsString()
-  id!: string;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => JsonApiAttributes)
-  attributes?: JsonApiAttributes;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => JsonApiRelationships)
-  relationships?: JsonApiRelationships;
-}
-
-class JsonApiDocument {
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => JsonApiRessource)
-  included?: JsonApiRessource[];
-}
+const included = z.array(jsonApiRessource).nullish();
 
 /** `/api/discussions`, `/api/posts` : `data` est une liste. */
-class JsonApiListe extends JsonApiDocument {
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => JsonApiRessource)
-  data!: JsonApiRessource[];
-}
+const jsonApiListe = z.object({ data: z.array(jsonApiRessource), included });
 
 /** `/api/discussions/<id>`, `/api/users/<id>` : `data` est une ressource. */
-class JsonApiFiche extends JsonApiDocument {
-  @IsOptional()
-  // `ValidateNested` seul laisse passer une liste.
-  @IsObject()
-  @ValidateNested()
-  @Type(() => JsonApiRessource)
-  data?: JsonApiRessource | null;
-}
+const jsonApiFiche = z.object({ data: jsonApiRessource.nullish(), included });
+
+type JsonApiRessource = z.infer<typeof jsonApiRessource>;
 
 /** Les ressources rattachées, retrouvées par « type:id ». */
 function indexer(
@@ -226,7 +151,7 @@ export class FlarumClient {
     });
     const document = await this.lireJson(
       `${FORUM_ORIGIN}/api/posts?${params}`,
-      JsonApiListe,
+      jsonApiListe,
     );
 
     const inclus = indexer(document.included);
@@ -236,10 +161,10 @@ export class FlarumClient {
       const auteur = auteurId ? inclus.get(`users:${auteurId}`) : undefined;
       return {
         id: brute.id,
-        contentHtml: String(brute.attributes?.contentHtml ?? ''),
-        createdAt: String(brute.attributes?.createdAt ?? ''),
+        contentHtml: brute.attributes?.contentHtml ?? '',
+        createdAt: brute.attributes?.createdAt ?? '',
         authorUsername: auteur
-          ? String(auteur.attributes?.username ?? '')
+          ? (auteur.attributes?.username ?? '')
           : undefined,
       };
     });
@@ -268,14 +193,14 @@ export class FlarumClient {
     });
     const document = await this.lireJson(
       `${FORUM_ORIGIN}/api/posts?${params}`,
-      JsonApiListe,
+      jsonApiListe,
     );
 
     const recherche = username.trim().toLowerCase();
     for (const r of document.included ?? []) {
       if (
         r.type === 'users' &&
-        String(r.attributes?.username ?? '').toLowerCase() === recherche
+        (r.attributes?.username ?? '').toLowerCase() === recherche
       ) {
         return r.id;
       }
@@ -299,7 +224,7 @@ export class FlarumClient {
     const params = versQueryString({ include: 'masqueradeAnswers' });
     const document = await this.lireJson(
       `${FORUM_ORIGIN}/api/users/${encodeURIComponent(userId)}?${params}`,
-      JsonApiFiche,
+      jsonApiFiche,
     );
 
     return (document.included ?? [])
@@ -336,7 +261,7 @@ export class FlarumClient {
     });
     const document = await this.lireJson(
       `${FORUM_ORIGIN}/api/discussions/${encodeURIComponent(id)}?${params}`,
-      JsonApiFiche,
+      jsonApiFiche,
     );
     if (!document.data) {
       throw new BadGatewayException('Discussion introuvable sur le forum');
@@ -347,10 +272,10 @@ export class FlarumClient {
   /** Une réponse JSON:API du forum, lue et analysée. Factorisée parce que
    *  quatre points d'entrée en ont besoin, et qu'une copie de plus serait une
    *  copie de plus où la gestion d'erreur peut diverger. */
-  private async lireJson<T extends JsonApiDocument>(
+  private async lireJson<S extends z.ZodType>(
     endpoint: string,
-    schema: new () => T,
-  ): Promise<T> {
+    schema: S,
+  ): Promise<z.output<S>> {
     const { body } = await safeFetch(endpoint, {
       maxBytes: API_MAX_BYTES,
       timeoutMs: FETCH_TIMEOUT_MS,
@@ -367,7 +292,7 @@ export class FlarumClient {
   }
 
   private async lireListe(endpoint: string): Promise<FlarumDiscussion[]> {
-    const document = await this.lireJson(endpoint, JsonApiListe);
+    const document = await this.lireJson(endpoint, jsonApiListe);
     const inclus = indexer(document.included);
     return document.data.map((brute) => this.assembler(brute, inclus));
   }
@@ -376,7 +301,7 @@ export class FlarumClient {
     brute: JsonApiRessource,
     inclus: Map<string, JsonApiRessource>,
   ): FlarumDiscussion {
-    const attrs = brute.attributes ?? {};
+    const attrs = brute.attributes;
     const premierId = brute.relationships?.firstPost?.data?.id;
     const premier = premierId ? inclus.get(`posts:${premierId}`) : undefined;
 
@@ -389,19 +314,17 @@ export class FlarumClient {
 
     return {
       id: brute.id,
-      title: String(attrs.title ?? ''),
-      createdAt: String(attrs.createdAt ?? ''),
+      title: attrs?.title ?? '',
+      createdAt: attrs?.createdAt ?? '',
       // Le slug porte déjà l'id en préfixe (« 15617-japanese-… ») : c'est
       // l'adresse que le forum publie, et celle qu'on veut voir en base.
-      pageUrl: `${FORUM_ORIGIN}/d/${String(attrs.slug ?? brute.id)}`,
-      contentHtml: String(premier?.attributes?.contentHtml ?? ''),
+      pageUrl: `${FORUM_ORIGIN}/d/${attrs?.slug ?? brute.id}`,
+      contentHtml: premier?.attributes?.contentHtml ?? '',
       termNames: termes
         .map((t) => inclus.get(`flamarkt-taxonomy-terms:${t.id}`))
-        .map((r) => String(r?.attributes?.name ?? ''))
+        .map((r) => r?.attributes?.name ?? '')
         .filter(Boolean),
-      authorUsername: auteur
-        ? String(auteur.attributes?.username ?? '')
-        : undefined,
+      authorUsername: auteur ? (auteur.attributes?.username ?? '') : undefined,
     };
   }
 }

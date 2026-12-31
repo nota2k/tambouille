@@ -3,9 +3,9 @@ import {
   BadRequestException,
   Injectable,
 } from '@nestjs/common';
-import { IsOptional, IsString } from 'class-validator';
+import { z } from 'zod';
 import { safeFetch } from '../common/safe-fetch';
-import { validateResponse } from './validate-response';
+import { texteFacultatif, validateResponse } from './validate-response';
 import {
   type MixImport,
   type SourceImporter,
@@ -14,6 +14,18 @@ import {
 
 const OEMBED_MAX_BYTES = 256 * 1024;
 const FETCH_TIMEOUT_MS = 10_000;
+
+/** Un `description` non-chaîne ferait planter `htmlToText`, et un
+ *  `thumbnail_url` non-chaîne partirait tel quel en `coverSourceUrl` : seul
+ *  `title` est obligatoire, le reste est facultatif mais typé. */
+const oembedResponse = z.object({
+  title: z.string(),
+  description: texteFacultatif,
+  thumbnail_url: texteFacultatif,
+  author_name: texteFacultatif,
+});
+
+type OembedResponse = z.infer<typeof oembedResponse>;
 
 /**
  * L'API SoundCloud existe et ses inscriptions sont ouvertes — mais elle exige
@@ -103,28 +115,8 @@ export class SoundcloudImporter implements SourceImporter {
       throw new BadGatewayException('Réponse illisible depuis SoundCloud');
     }
 
-    return validateResponse(OembedResponse, parsed, 'depuis SoundCloud');
+    return validateResponse(oembedResponse, parsed, 'depuis SoundCloud');
   }
-}
-
-/** Un `description` non-chaîne ferait planter `htmlToText`, et un
- *  `thumbnail_url` non-chaîne partirait tel quel en `coverSourceUrl` : seul
- *  `title` est obligatoire, le reste est facultatif mais typé. */
-class OembedResponse {
-  @IsString()
-  title!: string;
-
-  @IsOptional()
-  @IsString()
-  description?: string;
-
-  @IsOptional()
-  @IsString()
-  thumbnail_url?: string;
-
-  @IsOptional()
-  @IsString()
-  author_name?: string;
 }
 
 /**
@@ -132,7 +124,7 @@ class OembedResponse {
  * non pour un formulaire. Le suffixe ne tombe que s'il correspond exactement :
  * un titre qui contient « by » ailleurs ne doit pas être amputé.
  */
-function stripAuthorSuffix(title: string, author?: string): string {
+function stripAuthorSuffix(title: string, author?: string | null): string {
   if (!author) return title.trim();
   const suffix = ` by ${author}`;
   return title.endsWith(suffix)

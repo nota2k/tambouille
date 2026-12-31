@@ -3,12 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Transform, Type } from 'class-transformer';
-import { IsArray, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { z } from 'zod';
 import { COVER_MAX_BYTES } from '../common/mime.constants';
 import { safeFetch } from '../common/safe-fetch';
 import { stripHtml } from '../common/strip-html';
-import { validateResponse } from './validate-response';
+import { texteFacultatif, validateResponse } from './validate-response';
 import {
   encodeRef,
   MIX_PERDU_DANS_SA_SOURCE,
@@ -32,73 +31,41 @@ const FORMAT_PREFERENCE = ['mp3', 'm4a', 'aac', 'ogg', 'wave', 'aiff', 'flac'];
 /** Archive.org rend un champ répété en liste de chaînes (`creator`,
  *  `description`…). Le code n'a jamais lu que la forme chaîne : la liste est
  *  écartée, comme avant, plutôt que de refuser l'item entier. */
-const chaineSeulement = ({ value }: { value: unknown }): unknown =>
-  Array.isArray(value) ? undefined : value;
+const chaineSeulement = z.preprocess(
+  (value) => (Array.isArray(value) ? undefined : value),
+  texteFacultatif,
+);
 
 /** `original` sert aussi à reconnaître un fichier dérivé : l'écarter ferait
  *  passer une vignette pour une pochette. La liste devient donc une chaîne, qui
  *  ne nomme aucun fichier de l'item et n'en regroupe aucun. */
-const listeAplatie = ({ value }: { value: unknown }): unknown =>
-  Array.isArray(value) ? value.join('; ') : value;
+const listeAplatie = z.preprocess(
+  (value) => (Array.isArray(value) ? value.join('; ') : value),
+  texteFacultatif,
+);
 
-class ArchiveFile {
-  @IsString()
-  name!: string;
-
-  @IsOptional()
-  @Transform(chaineSeulement)
-  @IsString()
-  format?: string;
-
-  @IsOptional()
-  @Transform(listeAplatie)
-  @IsString()
-  original?: string;
-
-  @IsOptional()
-  @Transform(chaineSeulement)
-  @IsString()
-  size?: string;
-
-  @IsOptional()
-  @Transform(chaineSeulement)
-  @IsString()
-  title?: string;
-
-  @IsOptional()
-  @Transform(chaineSeulement)
-  @IsString()
-  length?: string;
-}
-
-class ArchiveMetadata {
-  @IsOptional()
-  @Transform(chaineSeulement)
-  @IsString()
-  creator?: string;
-
-  @IsOptional()
-  @Transform(chaineSeulement)
-  @IsString()
-  description?: string;
-}
+const archiveFile = z.object({
+  name: z.string(),
+  format: chaineSeulement,
+  original: listeAplatie,
+  size: chaineSeulement,
+  title: chaineSeulement,
+  length: chaineSeulement,
+});
 
 /** `GET /metadata/<id>`. Un identifiant inconnu rend `200 {}` : tout est
- *  donc facultatif, et seul ce que le code lit est typé. */
-export class ArchivePayload {
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => ArchiveFile)
-  files?: ArchiveFile[];
+ *  donc facultatif, et seul ce que le code lit est déclaré. */
+const archivePayload = z.object({
+  files: z.array(archiveFile).nullish(),
+  metadata: z
+    .object({ creator: chaineSeulement, description: chaineSeulement })
+    .nullish(),
+});
 
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => ArchiveMetadata)
-  metadata?: ArchiveMetadata;
-}
+type ArchiveFile = z.infer<typeof archiveFile>;
+export type ArchivePayload = z.infer<typeof archivePayload>;
 
-function isAudioFormat(format: string | undefined): boolean {
+function isAudioFormat(format?: string | null): boolean {
   if (!format) return false;
   const lower = format.toLowerCase();
   return AUDIO_FORMAT_HINTS.some((hint) => lower.includes(hint));
@@ -110,7 +77,7 @@ const IMAGE_FORMAT_HINTS = ['jpeg', 'jpg', 'png', 'gif', 'webp', 'item tile'];
 /** Archive.org's generated square tile — a fallback, never a first choice. */
 const ITEM_TILE = '__ia_thumb.jpg';
 
-function isImageFormat(format: string | undefined): boolean {
+function isImageFormat(format?: string | null): boolean {
   if (!format) return false;
   const lower = format.toLowerCase();
   return IMAGE_FORMAT_HINTS.some((hint) => lower.includes(hint));
@@ -157,13 +124,13 @@ export function pickCoverUrl(
   return chosen ? downloadUrl(identifier, chosen.name) : undefined;
 }
 
-function oversized(size: string | undefined): boolean {
+function oversized(size?: string | null): boolean {
   if (!size) return false;
   const bytes = Number(size);
   return Number.isFinite(bytes) && bytes > COVER_MAX_BYTES;
 }
 
-function formatRank(format: string | undefined): number {
+function formatRank(format?: string | null): number {
   const lower = format?.toLowerCase() ?? '';
   const rank = FORMAT_PREFERENCE.findIndex((hint) => lower.includes(hint));
   return rank === -1 ? FORMAT_PREFERENCE.length : rank;
@@ -208,8 +175,7 @@ export function parseArchiveItem(
   const groups = new Map<string, ArchiveFile>();
   for (const file of audioFiles) {
     const original = file.original;
-    const key =
-      original !== undefined && audioNames.has(original) ? original : file.name;
+    const key = original && audioNames.has(original) ? original : file.name;
 
     const kept = groups.get(key);
     if (!kept || formatRank(file.format) < formatRank(kept.format)) {
@@ -360,6 +326,6 @@ export class ArchiveImporter implements SourceImporter {
     } catch {
       throw new BadGatewayException('Réponse illisible depuis Archive.org');
     }
-    return validateResponse(ArchivePayload, parsed, 'depuis Archive.org');
+    return validateResponse(archivePayload, parsed, 'depuis Archive.org');
   }
 }
