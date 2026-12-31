@@ -4,8 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { z } from 'zod';
 import { safeFetch } from '../common/safe-fetch';
 import { stripHtml } from '../common/strip-html';
+import { texteFacultatif, validateResponse } from './validate-response';
 import {
   encodeRef,
   type MixImport,
@@ -27,6 +29,8 @@ const SHOW_EPISODE_LIMIT = 100;
  *  held to the shape LYL actually mints — never a path, never a query. */
 const SLUG_PATTERN = /^[A-Za-z0-9._-]+$/;
 
+const lylFile = z.object({ url: texteFacultatif }).nullish();
+
 /**
  * lyl.live is a React app that ships an empty document: there is no HTML to
  * read, unlike Ouïedire. Its Strapi back-office is public in read mode, and
@@ -39,18 +43,24 @@ const SLUG_PATTERN = /^[A-Za-z0-9._-]+$/;
  * the Mixcloud and SoundCloud mirrors, which are deliberately ignored. The mp3
  * is the original and plays without a third-party widget.
  */
-export interface LylEpisode {
-  title: string;
-  slug: string;
-  artists?: string;
-  description?: string;
-  startAt?: string;
-  duration?: string;
-  tracks?: string;
-  audio?: { url?: string } | null;
-  image?: { url?: string } | null;
-  styles?: { name?: string }[] | null;
-}
+const lylEpisode = z.object({
+  /** Facultatif : une émission sans titre s'importe en « Sans titre ». */
+  title: texteFacultatif,
+  slug: z.string(),
+  artists: texteFacultatif,
+  description: texteFacultatif,
+  startAt: texteFacultatif,
+  duration: texteFacultatif,
+  tracks: texteFacultatif,
+  audio: lylFile,
+  image: lylFile,
+  styles: z.array(z.object({ name: texteFacultatif })).nullish(),
+});
+
+export type LylEpisode = z.infer<typeof lylEpisode>;
+
+/** La réponse de `/api/episodes` : `data` est la liste des épisodes. */
+export const lylEpisodesResponse = z.object({ data: z.array(lylEpisode) });
 
 export function parseLylUrl(
   url: URL,
@@ -189,7 +199,7 @@ export class LylImporter implements SourceImporter {
       // deux sources pour la même information.
       tags: [...styles, 'LYL Radio'],
       artist: episode.artists?.trim(),
-      coverSourceUrl: episode.image?.url,
+      coverSourceUrl: episode.image?.url ?? undefined,
       durationSec: parseLylDuration(episode.duration),
       tracklist: parseLylTracks(episode.tracks),
       sourceType: 'remote',
@@ -222,8 +232,8 @@ export class LylImporter implements SourceImporter {
       // date goes in it or the list is unusable.
       title: datedTitle(episode),
       durationSec: parseLylDuration(episode.duration),
-      coverUrl: episode.image?.url,
-      publishedAt: episode.startAt,
+      coverUrl: episode.image?.url ?? undefined,
+      publishedAt: episode.startAt ?? undefined,
       // Same shape `fromSlug` already gives a single episode: without it,
       // `toVeilleItems` drops every item for lack of a page to link to.
       pageUrl: `https://lyl.live/episode/${episode.slug}`,
@@ -244,11 +254,8 @@ export class LylImporter implements SourceImporter {
       throw new BadGatewayException('Réponse illisible depuis LYL Radio');
     }
 
-    const data = (parsed as { data?: unknown })?.data;
-    if (!Array.isArray(data)) {
-      throw new BadGatewayException('Réponse inattendue depuis LYL Radio');
-    }
-    return data as LylEpisode[];
+    return validateResponse(lylEpisodesResponse, parsed, 'depuis LYL Radio')
+      .data;
   }
 }
 

@@ -3,9 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { z } from 'zod';
 import { COVER_MAX_BYTES } from '../common/mime.constants';
 import { safeFetch } from '../common/safe-fetch';
 import { stripHtml } from '../common/strip-html';
+import { texteFacultatif, validateResponse } from './validate-response';
 import {
   encodeRef,
   MIX_PERDU_DANS_SA_SOURCE,
@@ -26,12 +28,45 @@ const AUDIO_FORMAT_HINTS = ['mp3', 'ogg', 'flac', 'wave', 'aiff', 'm4a', 'aac'];
  *  file beside it — the audio is streamed to the listener, not to us. */
 const FORMAT_PREFERENCE = ['mp3', 'm4a', 'aac', 'ogg', 'wave', 'aiff', 'flac'];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
+/** Archive.org rend un champ répété en liste de chaînes (`creator`,
+ *  `description`…). Le code n'a jamais lu que la forme chaîne : la liste est
+ *  écartée, comme avant, plutôt que de refuser l'item entier. */
+const chaineSeulement = z.preprocess(
+  (value) => (Array.isArray(value) ? undefined : value),
+  texteFacultatif,
+);
 
-function isAudioFormat(format: unknown): boolean {
-  if (typeof format !== 'string') return false;
+/** `original` sert aussi à reconnaître un fichier dérivé : l'écarter ferait
+ *  passer une vignette pour une pochette. La liste devient donc une chaîne, qui
+ *  ne nomme aucun fichier de l'item et n'en regroupe aucun. */
+const listeAplatie = z.preprocess(
+  (value) => (Array.isArray(value) ? value.join('; ') : value),
+  texteFacultatif,
+);
+
+const archiveFile = z.object({
+  name: z.string(),
+  format: chaineSeulement,
+  original: listeAplatie,
+  size: chaineSeulement,
+  title: chaineSeulement,
+  length: chaineSeulement,
+});
+
+/** `GET /metadata/<id>`. Un identifiant inconnu rend `200 {}` : tout est
+ *  donc facultatif, et seul ce que le code lit est déclaré. */
+const archivePayload = z.object({
+  files: z.array(archiveFile).nullish(),
+  metadata: z
+    .object({ creator: chaineSeulement, description: chaineSeulement })
+    .nullish(),
+});
+
+type ArchiveFile = z.infer<typeof archiveFile>;
+export type ArchivePayload = z.infer<typeof archivePayload>;
+
+function isAudioFormat(format?: string | null): boolean {
+  if (!format) return false;
   const lower = format.toLowerCase();
   return AUDIO_FORMAT_HINTS.some((hint) => lower.includes(hint));
 }
@@ -42,8 +77,8 @@ const IMAGE_FORMAT_HINTS = ['jpeg', 'jpg', 'png', 'gif', 'webp', 'item tile'];
 /** Archive.org's generated square tile — a fallback, never a first choice. */
 const ITEM_TILE = '__ia_thumb.jpg';
 
-function isImageFormat(format: unknown): boolean {
-  if (typeof format !== 'string') return false;
+function isImageFormat(format?: string | null): boolean {
+  if (!format) return false;
   const lower = format.toLowerCase();
   return IMAGE_FORMAT_HINTS.some((hint) => lower.includes(hint));
 }
@@ -71,15 +106,12 @@ function downloadUrl(identifier: string, fileName: string): string {
  */
 export function pickCoverUrl(
   identifier: string,
-  payload: unknown,
+  payload: ArchivePayload,
 ): string | undefined {
-  const files =
-    isRecord(payload) && Array.isArray(payload.files) ? payload.files : [];
+  const files = payload.files ?? [];
 
   const candidates = files.filter(
-    (file): file is Record<string, unknown> =>
-      isRecord(file) &&
-      typeof file.name === 'string' &&
+    (file) =>
       isImageFormat(file.format) &&
       // A derivative: a spectrogram of a track, or a thumbnail of a photo.
       file.original === undefined &&
@@ -89,17 +121,17 @@ export function pickCoverUrl(
   const uploaded = candidates.find((file) => file.name !== ITEM_TILE);
   const chosen = uploaded ?? candidates.find((file) => file.name === ITEM_TILE);
 
-  return chosen ? downloadUrl(identifier, chosen.name as string) : undefined;
+  return chosen ? downloadUrl(identifier, chosen.name) : undefined;
 }
 
-function oversized(size: unknown): boolean {
-  if (typeof size !== 'string') return false;
+function oversized(size?: string | null): boolean {
+  if (!size) return false;
   const bytes = Number(size);
   return Number.isFinite(bytes) && bytes > COVER_MAX_BYTES;
 }
 
-function formatRank(format: unknown): number {
-  const lower = typeof format === 'string' ? format.toLowerCase() : '';
+function formatRank(format?: string | null): number {
+  const lower = format?.toLowerCase() ?? '';
   const rank = FORMAT_PREFERENCE.findIndex((hint) => lower.includes(hint));
   return rank === -1 ? FORMAT_PREFERENCE.length : rank;
 }
@@ -133,26 +165,17 @@ export function extractIdentifier(url: URL): string | null {
  */
 export function parseArchiveItem(
   identifier: string,
-  payload: unknown,
+  payload: ArchivePayload,
 ): SourceItem[] {
-  const files =
-    isRecord(payload) && Array.isArray(payload.files) ? payload.files : [];
-
-  const audioFiles = files.filter(
-    (file): file is Record<string, unknown> =>
-      isRecord(file) &&
-      typeof file.name === 'string' &&
-      isAudioFormat(file.format),
+  const audioFiles = (payload.files ?? []).filter((file) =>
+    isAudioFormat(file.format),
   );
-  const audioNames = new Set(audioFiles.map((file) => file.name as string));
+  const audioNames = new Set(audioFiles.map((file) => file.name));
 
-  const groups = new Map<string, Record<string, unknown>>();
+  const groups = new Map<string, ArchiveFile>();
   for (const file of audioFiles) {
     const original = file.original;
-    const key =
-      typeof original === 'string' && audioNames.has(original)
-        ? original
-        : (file.name as string);
+    const key = original && audioNames.has(original) ? original : file.name;
 
     const kept = groups.get(key);
     if (!kept || formatRank(file.format) < formatRank(kept.format)) {
@@ -165,21 +188,13 @@ export function parseArchiveItem(
   const coverUrl = pickCoverUrl(identifier, payload);
   // Same reasoning for the taper/band name: it names the item, not one track,
   // so every entry carries the same value.
-  const metadata =
-    isRecord(payload) && isRecord(payload.metadata) ? payload.metadata : {};
-  const collectionLabel =
-    typeof metadata.creator === 'string' && metadata.creator.trim()
-      ? metadata.creator.trim()
-      : undefined;
+  const collectionLabel = payload.metadata?.creator?.trim() || undefined;
 
   return [...groups.values()].map((file) => {
     const title = file.title;
     return {
-      ref: encodeRef('archive', `${identifier}/${file.name as string}`),
-      title:
-        typeof title === 'string' && title.trim()
-          ? title.trim()
-          : (file.name as string),
+      ref: encodeRef('archive', `${identifier}/${file.name}`),
+      title: title?.trim() || file.name,
       durationSec: parseLength(file.length),
       coverUrl,
       pageUrl: `https://archive.org/details/${identifier}`,
@@ -265,8 +280,7 @@ export class ArchiveImporter implements SourceImporter {
     const fileName = value.slice(slash + 1);
 
     const payload = await this.readMetadata(identifier);
-    const metadata =
-      isRecord(payload) && isRecord(payload.metadata) ? payload.metadata : {};
+    const metadata = payload.metadata ?? {};
     const item = parseArchiveItem(identifier, payload).find(
       (candidate) => candidate.ref === encodeRef('archive', value),
     );
@@ -276,16 +290,12 @@ export class ArchiveImporter implements SourceImporter {
       );
     }
 
-    const creator =
-      typeof metadata.creator === 'string' ? metadata.creator : undefined;
+    const creator = metadata.creator;
 
     return {
       title: item.title,
       // Archive.org writes its description as a run of `<div>` lines.
-      description:
-        typeof metadata.description === 'string'
-          ? stripHtml(metadata.description)
-          : '',
+      description: stripHtml(metadata.description ?? ''),
       // Le nom du créateur rejoint les tags : le mix appartiendra au compte
       // Tambouille qui l'importe, donc sans ça plus rien ne dit de qui il est.
       tags: creator ? [creator] : [],
@@ -301,7 +311,7 @@ export class ArchiveImporter implements SourceImporter {
     };
   }
 
-  private async readMetadata(identifier: string): Promise<unknown> {
+  private async readMetadata(identifier: string): Promise<ArchivePayload> {
     const { body } = await safeFetch(
       `https://archive.org/metadata/${encodeURIComponent(identifier)}`,
       {
@@ -310,10 +320,12 @@ export class ArchiveImporter implements SourceImporter {
         accept: 'application/json',
       },
     );
+    let parsed: unknown;
     try {
-      return JSON.parse(body.toString('utf8'));
+      parsed = JSON.parse(body.toString('utf8'));
     } catch {
       throw new BadGatewayException('Réponse illisible depuis Archive.org');
     }
+    return validateResponse(archivePayload, parsed, 'depuis Archive.org');
   }
 }
