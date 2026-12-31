@@ -206,6 +206,7 @@ export class LylImporter implements SourceImporter {
       sourceRef: audioUrl,
       sourceLabel: 'LYL Radio',
       sourcePageUrl: `https://lyl.live/episode/${episode.slug || slug}`,
+      publishedAt: episode.startAt ?? undefined,
     };
   }
 

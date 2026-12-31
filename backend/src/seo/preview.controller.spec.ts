@@ -10,6 +10,7 @@ function createPrismaMock() {
     mix: { findUnique: jest.fn(), findFirst: jest.fn() },
     user: { findUnique: jest.fn() },
     playlist: { findUnique: jest.fn() },
+    channel: { findFirst: jest.fn() },
   };
 }
 
@@ -59,6 +60,47 @@ describe('PreviewController', () => {
   });
 
   const server = () => app.getHttpServer();
+
+  describe('aperçu d’une chaîne', () => {
+    const CHAINE = {
+      title: 'Nuits blanches',
+      slug: 'nuits-blanches',
+      description: 'Du dub la nuit.',
+      coverUrl: null,
+      mixes: [{ coverUrl: 'covers/dernier.jpg' }],
+      user: { username: 'pierrot', displayName: 'Pierrot' },
+      _count: { mixes: 12 },
+    };
+
+    it('porte son titre, sa description, et à défaut la pochette du dernier mix', async () => {
+      prisma.channel.findFirst.mockResolvedValue(CHAINE);
+      const { text } = await request(server())
+        .get('/api/preview/channels/pierrot/nuits-blanches')
+        .expect(200);
+      expect(text).toContain('Nuits blanches, une chaîne de Pierrot');
+      expect(text).toContain('Du dub la nuit.');
+      expect(text).toContain('https://cdn.example/covers/dernier.jpg');
+      expect(text).toContain(
+        'https://tambouille.example/chaines/pierrot/nuits-blanches',
+      );
+    });
+
+    it('se décrit sans description ni image, et répond 404 à l’inconnue', async () => {
+      prisma.channel.findFirst.mockResolvedValueOnce({
+        ...CHAINE,
+        description: null,
+        mixes: [],
+      });
+      const { text } = await request(server()).get(
+        '/api/preview/channels/pierrot/nuits-blanches',
+      );
+      expect(text).toContain('12 mix à écouter');
+      expect(text).not.toContain('og:image');
+
+      prisma.channel.findFirst.mockResolvedValueOnce(null);
+      await request(server()).get('/api/preview/channels/x/y').expect(404);
+    });
+  });
 
   describe('aperçu d’un mix', () => {
     it('sert du HTML, sans authentification, avec un validateur', async () => {

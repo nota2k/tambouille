@@ -1,8 +1,11 @@
+jest.mock('../common/upload.utils', () => ({ deleteFromR2: jest.fn() }));
+
 import {
   BadRequestException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { deleteFromR2 } from '../common/upload.utils';
 import { tagsLesPlusFrequents, UsersService } from './users.service';
 
 // Le profil public est la frontière de fuite du dispositif de vérification :
@@ -125,6 +128,9 @@ describe('UsersService', () => {
         count: jest.fn().mockResolvedValue(0),
         upsert: jest.fn(),
         deleteMany: jest.fn(),
+      },
+      channel: {
+        findMany: jest.fn().mockResolvedValue([{ coverUrl: 'covers/c.webp' }]),
       },
     };
     return { sujet: new UsersService(prisma as never), prisma };
@@ -294,9 +300,10 @@ describe('UsersService', () => {
     );
   });
 
-  it('supprime le compte', async () => {
+  it('supprime le compte, et les pochettes de ses chaînes', async () => {
     const { sujet, prisma } = harnais();
     await sujet.deleteAccount('u1');
+    expect(deleteFromR2).toHaveBeenCalledWith(['covers/c.webp']);
     expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: 'u1' } });
   });
 });

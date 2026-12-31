@@ -262,6 +262,7 @@ describe('MixcloudService', () => {
         tags: ['Italo disco', 'New wave'],
         coverSourceUrl: 'https://thumbnailer.mixcloud.com/unsafe/1024x1024/x',
         tracklist: [],
+        createdAt: '2022-05-26T01:41:02Z',
       });
     });
 

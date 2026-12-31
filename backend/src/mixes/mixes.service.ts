@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { deleteFromR2 } from '../common/upload.utils';
 import { audioSourceFor, type MediaBases } from '../common/audio-source';
 import { slugUnique } from '../common/slug';
+import { dateDeParution } from '../common/date-de-parution';
 import { CreateMixDto } from './dto/create-mix.dto';
 import { UpdateMixDto } from './dto/update-mix.dto';
 import { QueryMixesDto } from './dto/query-mixes.dto';
@@ -216,6 +217,8 @@ export function buildMixInclude(currentUserId?: string) {
       tracklist: {
         orderBy: { timecodeSec: 'asc' as const },
       },
+      // Toujours une chaîne du même compte : son adresse se lit avec `user`.
+      channel: { select: { id: true, title: true, slug: true } },
       _count: { select: { favorites: true, comments: true } },
       ...(currentUserId
         ? {
@@ -278,6 +281,7 @@ export class MixesService {
     userId: string,
     dto: CreateMixDto,
     files: { audioUrl?: string; coverUrl?: string },
+    importedAutomatically = false,
   ) {
     const audioUrl = files.audioUrl || null;
     const sourceType = dto.sourceType || null;
@@ -285,6 +289,7 @@ export class MixesService {
     const sourcePageUrl = dto.sourcePageUrl?.trim() || null;
     assertExactlyOneAudioSource(audioUrl, sourceType, sourceRef);
     assertSourcePageHasASource(sourceRef, sourcePageUrl);
+    await this.assertOwnChannel(userId, dto.channelId);
 
     const mix = await this.prisma.mix.create({
       data: {
@@ -307,6 +312,10 @@ export class MixesService {
         // what lights up "1 h 12 · 18 morceaux" in the feed.
         durationSec: dto.durationSec ?? null,
         coverUrl: files.coverUrl,
+        // `undefined` laisse le défaut de la base : la date de dépôt.
+        publishedAt: dateDeParution(dto.publishedAt),
+        importedAutomatically,
+        channelId: dto.channelId || null,
         userId,
         tracklist: { create: parseTracklist(dto.tracklist) },
       },
@@ -321,8 +330,11 @@ export class MixesService {
    * `CreateMixDto` n'est appliqué qu'aux requêtes HTTP : ce chemin appelle le
    * service directement, donc aucun `ValidationPipe` ne le protège. Les
    * contraintes du DTO sont donc reproduites ici, pas supposées.
+   *
+   * `channelId` n'est donné que par la source reliée d'une chaîne, et marque le
+   * mix comme arrivé seul : il ne bloquera pas les autres comptes.
    */
-  async createFromImport(userId: string, imp: MixImport) {
+  async createFromImport(userId: string, imp: MixImport, channelId?: string) {
     const coverUrl = await this.coverImport.resolveCoverUrl(
       undefined,
       imp.coverSourceUrl,
@@ -351,8 +363,11 @@ export class MixesService {
         sourceRef: imp.sourceRef,
         sourcePageUrl: imp.sourcePageUrl,
         durationSec: imp.durationSec,
+        publishedAt: imp.publishedAt,
+        channelId,
       },
       { coverUrl },
+      channelId !== undefined,
     );
   }
 
@@ -439,8 +454,11 @@ export class MixesService {
    *
    * Rend `null` plutôt que de lever : ne rien trouver est le cas NORMAL, celui
    * d'un premier import, pas une erreur.
+   *
+   * Un mix arrivé seul par la source d'une chaîne ne compte que pour son propre
+   * compte : relayer une émission ne doit pas empêcher son auteur de la publier.
    */
-  async findBySource(ref?: string, pageUrl?: string) {
+  async findBySource(ref?: string, pageUrl?: string, userId?: string) {
     const criteres = [
       ref ? { sourceRef: ref } : null,
       pageUrl ? { sourcePageUrl: pageUrl } : null,
@@ -452,7 +470,17 @@ export class MixesService {
     if (!criteres.length) return null;
 
     const mix = await this.prisma.mix.findFirst({
-      where: { OR: criteres },
+      where: {
+        AND: [
+          { OR: criteres },
+          {
+            OR: [
+              { importedAutomatically: false },
+              ...(userId ? [{ userId }] : []),
+            ],
+          },
+        ],
+      },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true,
@@ -528,6 +556,25 @@ export class MixesService {
     }
   }
 
+  /**
+   * La chaîne existe et appartient à ce compte — sinon 404 ou 403. Sans chaîne
+   * demandée, il n'y a rien à vérifier.
+   *
+   * Comme `assertCanEdit`, le contrôleur l'appelle avant d'importer une
+   * pochette, et le service la refait.
+   */
+  async assertOwnChannel(userId: string, channelId?: string): Promise<void> {
+    if (!channelId) return;
+    const channel = await this.prisma.channel.findUnique({
+      where: { id: channelId },
+      select: { userId: true },
+    });
+    if (!channel) throw new NotFoundException("Cette chaîne n'existe pas");
+    if (channel.userId !== userId) {
+      throw new ForbiddenException('Cette chaîne est celle d’un autre compte');
+    }
+  }
+
   async update(
     id: string,
     userId: string,
@@ -571,6 +618,11 @@ export class MixesService {
       assertExactlyOneAudioSource(mix.audioUrl, sourceType, sourceRef);
       data.sourceType = sourceType;
       data.sourceRef = sourceRef;
+    }
+
+    if (dto.channelId !== undefined) {
+      await this.assertOwnChannel(userId, dto.channelId);
+      data.channelId = dto.channelId || null;
     }
 
     // Vide vaut effacement, comme pour `artist`. La source à laquelle la page
@@ -876,17 +928,28 @@ export class MixesService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-    const follows = await this.prisma.follow.findMany({
-      where: { followerId: userId },
-      select: { followingId: true },
-    });
+    const [follows, channelFollows] = await Promise.all([
+      this.prisma.follow.findMany({
+        where: { followerId: userId },
+        select: { followingId: true },
+      }),
+      this.prisma.channelFollow.findMany({
+        where: { userId },
+        select: { channelId: true },
+      }),
+    ]);
     const followedIds = follows.map((f) => f.followingId);
+    const channelIds = channelFollows.map((f) => f.channelId);
 
-    if (followedIds.length === 0) {
+    if (followedIds.length === 0 && channelIds.length === 0) {
       return { items: [], total: 0, page, limit, totalPages: 1 };
     }
 
-    const where = { userId: { in: followedIds } };
+    // Une seule requête pour les deux : un mix suivi des deux façons n'y sort
+    // qu'une fois, et la pagination reste juste.
+    const where = {
+      OR: [{ userId: { in: followedIds } }, { channelId: { in: channelIds } }],
+    };
 
     const [items, total] = await Promise.all([
       this.prisma.mix.findMany({

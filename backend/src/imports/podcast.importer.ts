@@ -161,6 +161,7 @@ export class PodcastImporter implements SourceImporter {
       coverUrl: entry.imageUrl,
       publishedAt: entry.publishedAt,
       pageUrl: entry.pageUrl,
+      collectionLabel: feed.channelTitle || undefined,
     }));
   }
 
@@ -210,6 +211,7 @@ export class PodcastImporter implements SourceImporter {
       sourceLabel: feed.channelTitle || new URL(feedUrl).hostname,
       sourcePageUrl: feedUrl,
       sourcePageIsList: true,
+      publishedAt: entry.publishedAt,
     };
   }
 

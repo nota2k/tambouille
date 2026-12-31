@@ -7,5 +7,7 @@ import { FeedsService } from './feeds.service';
   imports: [PrismaModule],
   controllers: [FeedsController],
   providers: [FeedsService],
+  // Le flux d'une chaîne est servi par `ChannelsModule`, avec ses autres routes.
+  exports: [FeedsService],
 })
 export class FeedsModule {}

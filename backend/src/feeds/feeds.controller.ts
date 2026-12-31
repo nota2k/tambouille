@@ -8,12 +8,8 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { mediaBasesFor } from '../common/media-bases';
-import { siteBaseUrl, type FeedContext } from './feed.context';
-import { sendFeed } from './feed.response';
-import { buildRssFeed } from './feed.builder';
 import { FeedsService } from './feeds.service';
-import type { FeedChannel } from './feed.types';
+import { serveFeed } from './serve-feed';
 
 @Controller()
 export class FeedsController {
@@ -25,7 +21,7 @@ export class FeedsController {
     @Res() response: Response,
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
-    return this.serve(request, response, ifNoneMatch, (context) =>
+    return serveFeed(request, response, ifNoneMatch, (context) =>
       this.feedsService.site(context),
     );
   }
@@ -37,7 +33,7 @@ export class FeedsController {
     @Res() response: Response,
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
-    return this.serve(request, response, ifNoneMatch, (context) =>
+    return serveFeed(request, response, ifNoneMatch, (context) =>
       this.feedsService.user(username, context),
     );
   }
@@ -49,7 +45,7 @@ export class FeedsController {
     @Res() response: Response,
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
-    return this.serve(request, response, ifNoneMatch, (context) =>
+    return serveFeed(request, response, ifNoneMatch, (context) =>
       this.feedsService.playlist(id, context),
     );
   }
@@ -61,26 +57,8 @@ export class FeedsController {
     @Res() response: Response,
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
-    return this.serve(request, response, ifNoneMatch, (context) =>
+    return serveFeed(request, response, ifNoneMatch, (context) =>
       this.feedsService.fournee(numero, context),
     );
-  }
-
-  private async serve(
-    request: Request,
-    response: Response,
-    ifNoneMatch: string | undefined,
-    resolve: (context: FeedContext) => Promise<FeedChannel>,
-  ): Promise<void> {
-    const bases = mediaBasesFor(request);
-    const context: FeedContext = {
-      bases,
-      site: siteBaseUrl(),
-      // L'URL demandée, sans sa chaîne de requête : c'est celle à laquelle un
-      // client revient, et RSS veut la republier en `atom:link rel="self"`.
-      selfUrl: `${bases.api}${request.originalUrl.split('?')[0]}`,
-    };
-
-    sendFeed(response, ifNoneMatch, buildRssFeed(await resolve(context)));
   }
 }

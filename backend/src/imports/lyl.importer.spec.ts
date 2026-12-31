@@ -185,6 +185,7 @@ describe('LylImporter.resolve on an episode', () => {
         'https://static.lyl.live/uploads/TEMPLE_OF_FAITICHE_AUGUST_3ef8704002.mp3',
       sourceLabel: 'LYL Radio',
       sourcePageUrl: 'https://lyl.live/episode/temple-of-faitiche-2026-08-13',
+      publishedAt: '2026-08-14T11:00:00.000Z',
     });
     expect((imported as { description: string }).description).toContain(
       'Friends and Fragments',

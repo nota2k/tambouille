@@ -28,6 +28,7 @@ import { CoverImportService } from './cover-import.service';
 import type { MixSourceService } from './mix-source.service';
 import { QueryMixesDto } from './dto/query-mixes.dto';
 import type { UploadedFile as R2File } from '../common/upload.utils';
+import type { ChannelSyncService } from '../channels/channel-sync.service';
 import type { IncongruesSyncService } from '../incongrues/incongrues.sync.service';
 
 /**
@@ -40,6 +41,7 @@ function createServiceMock() {
   return {
     update: jest.fn().mockResolvedValue({ id: 'mix-1' }),
     assertCanEdit: jest.fn().mockResolvedValue(undefined),
+    assertOwnChannel: jest.fn().mockResolvedValue(undefined),
     // Faithful to the real service: it enforces the same rule, so removing the
     // controller's early check does not make this request start succeeding —
     // it only makes it succeed *later*, after the cover has been written. That
@@ -105,17 +107,20 @@ describe('MixesController', () => {
   let mixesService: ReturnType<typeof createServiceMock>;
   let coverImport: ReturnType<typeof createCoverImportMock>;
   let incongrues: ReturnType<typeof createIncongruesMock>;
+  let channelSync: { refreshDue: jest.Mock };
   let controller: MixesController;
 
   beforeEach(() => {
     mixesService = createServiceMock();
     coverImport = createCoverImportMock();
     incongrues = createIncongruesMock();
+    channelSync = { refreshDue: jest.fn() };
     controller = new MixesController(
       mixesService as unknown as MixesService,
       coverImport as unknown as CoverImportService,
       incongrues as unknown as IncongruesSyncService,
       {} as unknown as MixSourceService,
+      channelSync as unknown as ChannelSyncService,
     );
   });
 
@@ -208,7 +213,7 @@ describe('MixesController', () => {
       // au corps vide, qu'axios parse en chaîne vide : l'appelant l'a prise
       // pour un doublon et a grisé son bouton de publication pour toujours.
       await expect(
-        controller.findBySource('/x/y/', undefined),
+        controller.findBySource(USER_ID, '/x/y/', undefined),
       ).resolves.toEqual({ mix: null });
     });
 
@@ -216,20 +221,41 @@ describe('MixesController', () => {
       mixesService.findBySource.mockResolvedValue({ id: 'mix-1' });
 
       await expect(
-        controller.findBySource('/x/y/', undefined),
+        controller.findBySource(USER_ID, '/x/y/', undefined),
       ).resolves.toEqual({ mix: { id: 'mix-1' } });
     });
 
     it('transmet les deux critères au service', async () => {
       mixesService.findBySource.mockResolvedValue(null);
 
-      await controller.findBySource('/x/y/', 'https://source/page');
+      await controller.findBySource(USER_ID, '/x/y/', 'https://source/page');
 
       expect(mixesService.findBySource).toHaveBeenCalledWith(
         '/x/y/',
         'https://source/page',
+        USER_ID,
       );
     });
+  });
+
+  it('relit les sources des chaînes au passage, sans les attendre', async () => {
+    channelSync.refreshDue.mockReturnValue(new Promise(() => {}));
+    await expect(controller.findAll(QUERY_PAR_DEFAUT)).resolves.toBeDefined();
+    expect(channelSync.refreshDue).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuse la chaîne d’autrui avant d’écrire une pochette', async () => {
+    mixesService.assertOwnChannel.mockRejectedValue(new ForbiddenException());
+    const dto = {
+      title: 'A mix',
+      sourceType: SOURCE_TYPE as 'mixcloud',
+      sourceRef: SOURCE_REF,
+      coverSourceUrl: COVER_SOURCE_URL,
+      channelId: 'autrui',
+    };
+    await expect(controller.create(USER_ID, dto, {})).rejects.toThrow();
+    await expect(controller.update('m', USER_ID, dto)).rejects.toThrow();
+    expect(coverImport.importFromUrl).not.toHaveBeenCalled();
   });
 
   describe('create — nothing is written before the audio source is known', () => {

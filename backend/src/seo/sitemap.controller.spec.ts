@@ -13,6 +13,7 @@ function createPrismaMock() {
     mix: { findMany: jest.fn().mockResolvedValue([]) },
     user: { findMany: jest.fn().mockResolvedValue([]) },
     playlist: { findMany: jest.fn().mockResolvedValue([]) },
+    channel: { findMany: jest.fn().mockResolvedValue([]) },
   };
 }
 
@@ -51,6 +52,27 @@ describe('SitemapController', () => {
     const parsed = parser.parse(body) as { urlset: { url?: SitemapUrl[] } };
     return parsed.urlset.url ?? [];
   };
+
+  it('liste les chaînes, et seulement celles qui ont un mix', async () => {
+    prisma.channel.findMany.mockResolvedValue([
+      {
+        slug: 'nuits-blanches',
+        updatedAt: new Date('2026-12-31T00:00:00Z'),
+        user: { username: 'pierrot' },
+      },
+    ]);
+    const response = await request(server()).get('/api/sitemap.xml');
+    expect(urlsOf(response.text)).toContainEqual(
+      expect.objectContaining({
+        loc: 'https://tambouille.example/chaines/pierrot/nuits-blanches',
+      }),
+    );
+    expect(prisma.channel.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { mixes: { some: {} }, user: { username: { not: null } } },
+      }),
+    );
+  });
 
   it('sert du XML, sans authentification, avec un validateur', async () => {
     const response = await request(server())

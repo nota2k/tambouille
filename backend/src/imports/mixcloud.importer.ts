@@ -63,6 +63,7 @@ export class MixcloudImporter implements SourceImporter {
       sourceRef: key,
       sourceLabel: 'Mixcloud',
       sourcePageUrl: `https://www.mixcloud.com${key}`,
+      publishedAt: imported.createdAt,
     };
   }
 }

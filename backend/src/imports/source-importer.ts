@@ -38,6 +38,9 @@ export interface MixImport {
    * premier épisode en ligne, il refuserait tous les autres.
    */
   sourcePageIsList?: boolean;
+  /** Quand la source dit l'avoir publié, telle qu'elle l'écrit. Voir
+   *  `dateDeParution` pour ce qu'on en garde. */
+  publishedAt?: string;
 }
 
 export interface SourceImporter {

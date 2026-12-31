@@ -5,6 +5,11 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { publicMediaUrl } from '../common/audio-source';
+import {
+  CHANNEL_COVER_SELECT,
+  channelCover,
+  channelPageUrl,
+} from '../channels/channel-public';
 import type { FeedContext } from './feed.context';
 import {
   FEED_MIX_SELECT,
@@ -112,6 +117,46 @@ export class FeedsService {
         link: `${context.site}/playlists/${id}`,
       },
     );
+  }
+
+  /**
+   * Le flux d'une chaîne. Le seul daté et ordonné sur la parution : un épisode
+   * de 2015 déposé aujourd'hui n'y passe pas pour une nouveauté.
+   */
+  async channelFeed(id: string, context: FeedContext): Promise<FeedChannel> {
+    const channel = await this.prisma.channel.findUnique({
+      where: { id },
+      select: {
+        title: true,
+        slug: true,
+        description: true,
+        user: { select: { username: true, displayName: true } },
+        ...CHANNEL_COVER_SELECT,
+      },
+    });
+    if (!channel) {
+      throw new NotFoundException("Cette chaîne n'existe pas");
+    }
+
+    const mixes = await this.prisma.mix.findMany({
+      where: { channelId: id },
+      select: { ...FEED_MIX_SELECT, publishedAt: true },
+      orderBy: { publishedAt: 'desc' },
+      take: FEED_MAX_ITEMS,
+    });
+    const cover = channelCover(channel);
+
+    return {
+      ...this.channel(context, mixes, {
+        title: channel.title,
+        description:
+          channel.description?.trim() ||
+          `Une chaîne de ${channel.user.displayName}.`,
+        link: channelPageUrl(context.site, channel.user.username, channel.slug),
+        imageUrl: cover && publicMediaUrl(cover, context.bases),
+      }),
+      items: mixes.map((mix) => toFeedItem(mix, context, mix.publishedAt)),
+    };
   }
 
   async fournee(numero: number, context: FeedContext): Promise<FeedChannel> {
