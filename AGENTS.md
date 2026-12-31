@@ -116,6 +116,19 @@ dependencies:
   automerge: none
 ```
 
+### Adding a dependency (ontrack-engineering/ADR-0020-adding-dependencies)
+
+```yaml
+admission:
+  approver: person
+  install_scripts: ignored
+  first_party: none
+```
+
+- Take a package's name from its documentation or repository, never from memory, and check that the registry page points back to that repository; in Python, install the distribution name, never the import name.
+- Add a version at least three days old, unless its provenance attestation names a repository listed in `admission.first_party`, and declare each addition in the pull request that brings it: name, version, source, why it is needed, and why the standard library or a few lines do not cover it.
+- When `admission.approver` is `person`, ask before running any install command, not after; when `admission.install_scripts` is `ignored`, never enable a package's install scripts without naming the exception for approval.
+
 ### Tools outside the package manager (ontrack-engineering/ADR-0025-tools)
 
 ```yaml
@@ -138,7 +151,6 @@ agent:
 - Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
 - Work tracking (ontrack-engineering/ADR-0014-work-tracking)
 - Vulnerabilities (ontrack-engineering/ADR-0019-vulnerabilities)
-- Adding a dependency (ontrack-engineering/ADR-0020-adding-dependencies)
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)
 - Code scanning (ontrack-engineering/ADR-0024-code-scanning)

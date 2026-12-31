@@ -6,10 +6,10 @@ summary: >-
   An agent adds a dependency only from a named source, at least three days
   old unless built by a repository you trust, declared in the pull request.
   Recommended: a person approves it, and install scripts are ignored.
-status: proposed
+status: accepted
 revision: 2
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0020
 instructions:
@@ -18,16 +18,16 @@ instructions:
   - "When `admission.approver` is `person`, ask before running any install command, not after; when `admission.install_scripts` is `ignored`, never enable a package's install scripts without naming the exception for approval."
 traits:
   admission:
-    approver:
-    install_scripts:
-    first_party:
+    approver: person
+    install_scripts: ignored
+    first_party: none
 ---
 
 # Adding a dependency
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -160,42 +160,32 @@ every source distribution but one. Under `ignored`, a Python package with
 no wheel for your platform is not admitted: pick another package, or rule
 `allowed` and name that package in your Consequences.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+Recommandation suivie. **`admission.first_party: none`** : aucun dépôt n'est dispensé du délai de
+trois jours, ceux de Tristan compris.
+
+**Pas encore suivi au 2026-12-31 :**
+
+- `ignored` demande npm 12. La CI utilise Node 22, livré avec npm 10, qui exécute les scripts.
+  Avant de changer npm, il faut nommer les exceptions dans `allowScripts` : `bcrypt`, `prisma`,
+  `@prisma/engines` et `unrs-resolver` ont un script d'installation dans `backend/`. Le passage
+  concerne les postes, la CI et le serveur, où `deploy/plesk-deploy.sh` lance `npm ci`.
+- Le délai de trois jours n'est pas écrit dans un `.npmrc`. D'ici là, il repose sur l'agent et sur
+  la relecture.
 
 ## Consequences
 
 ### Positive
 
-- An agent knows whether it may install a package now, or must ask first.
-- A package installed by mistake runs nothing until something imports it.
-- Every dependency in the manifest has a written reason and a source that
-  review can follow.
-- Additions and updates wait the same three days (ADR-0018).
-- A repository that consumes its own releases gets them the day they
-  ship, and the check names any exclusion no attestation backs.
+- Un agent demande avant d'installer un paquet, et la raison reste écrite dans la proposition.
 
 ### Negative
 
-- `person` adds a round trip to every new package.
-- `ignored` breaks packages that compile or download a binary at install
-  time. npm and pnpm allow them by name; Python cannot, so such a package is
-  not admitted.
-- On npm, an install-script exception is decided only after a first
-  install, with its scripts blocked.
-- The name check relies on the agent reading a real source. Review checks
-  it by following the source given in the declaration.
-- A reported provenance is not a verified one, and in Python no installer
-  verifies it.
-- The check reads the attestations from the registry, so it needs the
-  network when `.npmrc` excludes a package from the cooldown.
+- Chaque nouveau paquet coûte un aller-retour.
+- Un paquet qui compile ou télécharge un binaire à l'installation devra être nommé.
 
 ### Neutral
 
-- Updates to existing dependencies remain ADR-0018's convention. What a
-  repository publishes, and with which provenance, is not this ADR's
-  convention.
+- Les mises à jour restent l'affaire d'[ADR-0018](ADR-0018-dependencies.md).
 
 ## Alternatives Considered
 
