@@ -8,6 +8,7 @@ import {
   aProfile,
   author,
   chooseFile,
+  deferred,
   failure,
   mixPage,
   render,
@@ -116,7 +117,7 @@ describe('PlaylistDetailView', () => {
     api.on(PLAYLIST, nuits()).on(MIXES, mixPage([]))
     const { wrapper, button } = await render(PlaylistDetailView, { at: AT, as: anAccount() })
     expect(button('Modifier cette playlist').attributes('href')).toBe(`${AT}/edit`)
-    expect(wrapper.text()).toContain('Ajoute des mix avec le bouton')
+    expect(wrapper.text()).toContain('Remplis-la avec « Ajouter un mix »')
     expect(wrapper.text()).not.toContain('Suivre')
   })
 
@@ -146,6 +147,112 @@ describe('PlaylistDetailView', () => {
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toContain(
       'noindex',
     )
+  })
+})
+
+describe('ajouter un mix depuis la playlist', () => {
+  const FIELD = '#playlist-add-mix'
+  const found = aMix({ id: 'm7', title: 'Aubes', coverUrl: 'covers/a.webp' })
+
+  async function open(over: Partial<Playlist> = {}) {
+    api
+      .on(PLAYLIST, nuits({ order: 'manual', mixesCount: 2, ...over }))
+      .on(MIXES, mixPage([aMix(), aMix({ id: 'm2', title: 'Deux' })]))
+    const view = await render(PlaylistDetailView, { at: AT, as: anAccount(), asPage: true })
+    await view.click('Ajouter un mix')
+    vi.useFakeTimers()
+    const search = async (q: string) => {
+      await view.wrapper.get(FIELD).setValue(q)
+      await vi.advanceTimersByTimeAsync(300)
+      await flushPromises()
+    }
+    return { ...view, search }
+  }
+
+  it('n’est pas proposé à un visiteur', async () => {
+    api.on(PLAYLIST, nuits()).on(MIXES, mixPage([aMix()]))
+    const { wrapper } = await render(PlaylistDetailView, { at: AT, as: visitor })
+    expect(wrapper.text()).not.toContain('Ajouter un mix')
+  })
+
+  it('cherche un mix du site, l’ajoute, et remet la page à jour', async () => {
+    const { wrapper, click, search } = await open()
+    expect(document.activeElement?.id).toBe('playlist-add-mix')
+    await search('a')
+    expect(api.to('GET /mixes')).toHaveLength(0)
+
+    api.on('GET /mixes', mixPage([found]))
+    await search(' aubes ')
+    expect(api.last('GET /mixes').params).toMatchObject({ q: 'aubes' })
+
+    await click('Ajouter « Aubes »')
+    expect(wrapper.get('[role="alert"]').text()).not.toBe('')
+
+    api
+      .on('POST /playlists/p1/mixes', {})
+      .on('GET /playlists/p1', nuits({ order: 'manual', mixesCount: 3 }))
+      .on(MIXES, mixPage([aMix(), found]))
+    await click('Ajouter « Aubes »')
+    expect(api.last('POST /playlists/p1/mixes').body).toEqual({ mixId: 'm7' })
+    expect(wrapper.get('[role="status"]').text()).toBe('« Aubes » est dans la playlist')
+    expect(wrapper.text()).toContain('3 mix')
+    expect(wrapper.findAll('h3').map((h) => h.text())).toContain('Aubes')
+
+    const calls = api.to('POST /playlists/p1/mixes').length
+    await click('« Aubes » est ajouté')
+    expect(api.to('POST /playlists/p1/mixes')).toHaveLength(calls)
+  })
+
+  it('dit quand rien n’est trouvé, et quand la recherche échoue', async () => {
+    const { wrapper, search } = await open()
+    api.on('GET /mixes', mixPage([]))
+    await search('zzz')
+    expect(wrapper.text()).toContain('Aucun mix trouvé')
+    api.on('GET /mixes', failure(500))
+    await search('zzzz')
+    expect(wrapper.text()).not.toContain('Aucun mix trouvé')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+  })
+
+  it('garde la réponse à la dernière recherche, même si une autre arrive après', async () => {
+    const { wrapper, search } = await open()
+    const slow = deferred<unknown>()
+    api.on('GET /mixes', ({ params }: { params: { q: string } }) =>
+      params.q === 'lent' ? slow.promise : mixPage([found]),
+    )
+    await search('lent')
+    await search('aubes')
+    slow.resolve(mixPage([aMix({ id: 'm8', title: 'Trop tard' })]))
+    await flushPromises()
+    expect(wrapper.text()).toContain('Aubes')
+    expect(wrapper.text()).not.toContain('Trop tard')
+  })
+
+  it('se ferme à Échap, et cède la place au changement d’ordre', async () => {
+    const { wrapper, click } = await open()
+    await wrapper.get(FIELD).trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find(FIELD).exists()).toBe(false)
+
+    await click('Ajouter un mix')
+    await click("Changer l'ordre")
+    expect(wrapper.find(FIELD).exists()).toBe(false)
+    await click('Ajouter un mix')
+    expect(wrapper.find(FIELD).exists()).toBe(true)
+    expect(wrapper.find('[aria-label="Changer l\'ordre"]').exists()).toBe(false)
+  })
+
+  it('mène au dépôt, la playlist déjà choisie', async () => {
+    const { button } = await open()
+    const href = button('Déposer un nouveau mix').attributes('href')!
+    expect(href).toBe('/upload?playlist=p1')
+
+    api.on('GET /playlists/me', [{ id: 'p1', title: 'Nuits blanches', slug: 'nuits-blanches' }])
+    const own = await render(UploadView, { at: href, as: anAccount() })
+    expect(own.wrapper.getComponent(PlaylistSelect).props('modelValue')).toBe('p1')
+
+    // Celle d'un autre compte serait refusée à l'envoi, une fois le formulaire rempli.
+    const other = await render(UploadView, { at: '/upload?playlist=p9', as: anAccount() })
+    expect(other.wrapper.getComponent(PlaylistSelect).props('modelValue')).toBe('')
   })
 })
 

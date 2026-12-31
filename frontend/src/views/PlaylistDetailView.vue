@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import FeedLink from '@/components/FeedLink.vue'
 import MixListItem from '@/components/MixListItem.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
+import PlaylistAddMix from '@/components/PlaylistAddMix.vue'
 import PlaylistCover from '@/components/PlaylistCover.vue'
 import PlaylistFollowButton from '@/components/PlaylistFollowButton.vue'
 import PlaylistOrderEditor from '@/components/PlaylistOrderEditor.vue'
@@ -36,6 +37,7 @@ const loading = ref(true)
 const loadingMixes = ref(false)
 const notFound = ref(false)
 const ordering = ref(false)
+const adding = ref(false)
 
 const isOwner = computed(() => !!playlist.value && authStore.user?.id === playlist.value.userId)
 const byDate = computed(() => playlist.value?.order === 'date')
@@ -56,6 +58,7 @@ async function load() {
   loading.value = true
   notFound.value = false
   ordering.value = false
+  adding.value = false
   page.value = 1
   try {
     const found = id
@@ -91,6 +94,29 @@ async function removeMix(mix: Mix) {
   } catch {
     mixes.value.splice(index, 0, mix)
     playlist.value.mixesCount += 1
+  }
+}
+
+/** Un seul panneau à la fois : la liste à ranger ne verrait pas le mix ajouté. */
+function toggleAdding() {
+  adding.value = !adding.value
+  if (adding.value && ordering.value) doneOrdering()
+}
+
+function startOrdering() {
+  adding.value = false
+  ordering.value = true
+}
+
+/** Relue au serveur : un mix déjà là ne change rien au compte, et la date peut le placer partout. */
+async function onAdded() {
+  const shown = playlist.value
+  if (!shown) return
+  try {
+    const [fresh] = await Promise.all([fetchPlaylist(shown.id), loadMixes(shown.id)])
+    if (playlist.value === shown) playlist.value = fresh
+  } catch {
+    // Le mix est ajouté, et le panneau l'a dit : la page se mettra à jour au prochain passage.
   }
 }
 
@@ -195,6 +221,15 @@ watch(
 
           <div class="mt-4 flex flex-wrap items-center gap-3">
             <PlaylistFollowButton :playlist="playlist" />
+            <button
+              v-if="isOwner"
+              type="button"
+              class="tb-btn"
+              :aria-expanded="adding"
+              @click="toggleAdding"
+            >
+              Ajouter un mix
+            </button>
             <RouterLink v-if="isOwner" :to="playlistEditRoute(playlist)" class="tb-btn-outline">
               Modifier cette playlist
             </RouterLink>
@@ -215,6 +250,14 @@ watch(
         </div>
       </div>
 
+      <PlaylistAddMix
+        v-if="adding"
+        :playlist-id="playlist.id"
+        class="mt-8"
+        @added="onAdded"
+        @close="adding = false"
+      />
+
       <div class="mt-10">
         <PlaylistOrderEditor v-if="ordering" :playlist-id="playlist.id" @done="doneOrdering" />
 
@@ -224,14 +267,14 @@ watch(
         >
           Cette playlist est vide.
           <template v-if="isOwner">
-            Ajoute des mix avec le bouton « Ajouter à une playlist », présent sur chacun d'eux, ou
-            relie une source depuis « Modifier cette playlist ».
+            Remplis-la avec « Ajouter un mix », ou relie une source depuis « Modifier cette playlist
+            ».
           </template>
         </p>
 
         <template v-else>
           <div v-if="isOwner && !byDate && playlist.mixesCount > 1" class="flex justify-end pb-2">
-            <button type="button" class="tb-btn-outline" @click="ordering = true">
+            <button type="button" class="tb-btn-outline" @click="startOrdering">
               Changer l'ordre
             </button>
           </div>

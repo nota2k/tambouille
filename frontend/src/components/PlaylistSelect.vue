@@ -69,6 +69,8 @@ async function create() {
 onMounted(async () => {
   try {
     playlists.value = await fetchMyPlaylists()
+    // Reçue par l'adresse de la page, elle peut ne plus exister ou être à un autre compte.
+    if (!playlists.value.some(({ id }) => id === model.value)) model.value = ''
     loaded.value = true
   } catch {
     // Ranger un mix est facultatif : sans la liste, le champ reste absent.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { apiClient } from '@/api/client'
 import { formatDuration, formatTime } from '@/utils/time'
 import { buildTracklist, type TrackRow } from '@/utils/tracklist'
@@ -22,14 +22,15 @@ useSeo({
   noindex: true,
 })
 
+const route = useRoute()
 const router = useRouter()
 
 const title = ref('')
 const artist = ref('')
 const description = ref('')
 const tags = ref('')
-/** La playlist où ranger le mix ; vide, aucune. */
-const playlistId = ref('')
+/** La playlist où ranger le mix ; vide, aucune. Sa page mène ici en la donnant déjà. */
+const playlistId = ref(typeof route.query.playlist === 'string' ? route.query.playlist : '')
 const audioFile = ref<File | null>(null)
 const audioPreviewUrl = ref<string | null>(null)
 const coverFile = ref<File | null>(null)
