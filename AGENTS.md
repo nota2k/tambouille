@@ -123,6 +123,13 @@ tools:
   manager: mise
 ```
 
+### Agent identity (ontrack-engineering/ADR-0026-agent-identity)
+
+```yaml
+agent:
+  identity: maintainer
+```
+
 ### Not yet decided
 
 - Localization (ontrack-engineering/ADR-0002-localization)
@@ -135,7 +142,6 @@ tools:
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)
 - Code scanning (ontrack-engineering/ADR-0024-code-scanning)
-- Agent identity (ontrack-engineering/ADR-0026-agent-identity)
 - Writing (ontrack-engineering/ADR-0028-writing)
 - Reading load (ontrack-engineering/ADR-0029-reading-load)
 - Pipeline optimization (ontrack-engineering/ADR-0030-pipeline-optimization)

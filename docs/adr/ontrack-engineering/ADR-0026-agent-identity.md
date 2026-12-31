@@ -5,21 +5,21 @@ title: Agent identity
 summary: >-
   Rule whether a coding agent acts under the maintainer's account or its
   own. Recommended: the maintainer's on GitHub, its own on GitLab.
-status: proposed
+status: accepted
 revision: 2
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 traits:
   agent:
-    identity:
+    identity: maintainer
 ---
 
 # Agent identity
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -183,42 +183,29 @@ goes through, the role does not hold there: rule ADR-0026 without it, and
 say so. **Not measured:** any instance but a disposable one, group access
 tokens, service accounts, deploy keys, and the web interface.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+Recommandation suivie pour GitHub : l'agent pousse et ouvre ses propositions de fusion sous le
+compte de la personne qui le lance.
 
-If you rule `own` on GitHub, rule ADR-0022 `review.by: peer` with
-`review.approvals: 1` in the same commit. On GitLab, rule it
-`review.by: maintainer` with `review.approvals: 0`.
+**Deux personnes, et non une :** le catalogue écrit cette convention pour un dépôt tenu par une
+seule personne. Ici, l'agent travaille sous le compte de Tristan ou de nota2k, selon qui le lance.
 
-**There is no check of its own.** The identity and the token's isolation
-live on GitHub and on the maintainer's machine, not in a tracked file.
-ADR-0022's check already reads, in CI, the approvals the ruleset requires.
-It cannot see the bypass list, so the admin role's place in it is not
-verified either. On GitLab, it reads no setting at all: the token's role and
-the branch's protection are not verified.
+Certains commits portent « Claude » comme auteur. C'est un nom écrit dans git, pas un compte GitHub.
 
 ## Consequences
 
 ### Positive
 
-- An agent knows which credentials it is meant to use.
-- With `own`, the history tells the agent's work from the maintainer's.
-- With `own`, the forge refuses the agent's merge, whatever the agent host
-  allows. GitHub refuses it until the maintainer has approved its latest
-  push. GitLab always refuses it, by its role.
+- Aucun compte ni jeton de plus à gérer.
 
 ### Negative
 
-- `own` costs a second identity, a token kept apart, and an approval on
-  every agent pull request.
-- The bypass lets the maintainer merge the agent's work unapproved, as
-  under `maintainer`.
+- GitHub ne distingue pas le travail de l'agent de celui de la personne.
+- Aucune règle GitHub n'empêche l'agent de fusionner.
 
 ### Neutral
 
-- With `maintainer`, nothing changes: ADR-0022's `maintainer` ruling, its
-  denies and its ruleset stay the whole rule.
+- Un compte à part demanderait d'accepter [ADR-0022](ADR-0022-review-and-merge.md) avec une
+  approbation par proposition.
 
 ## Alternatives Considered
 
