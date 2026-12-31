@@ -30,6 +30,20 @@
     "pretest:e2e": "prisma generate",
     "test:e2e": "node --experimental-vm-modules node_modules/.bin/jest --config ./test/jest-e2e.json"
   },
+  "allowScripts": {
+    "@prisma/engines": false,
+    "bcrypt": false,
+    "fsevents": false,
+    "prisma": false,
+    "unrs-resolver": false
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": ">=12",
+      "onFail": "warn"
+    }
+  },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1106.0",
     "@nestjs/common": "^11.0.1",
@@ -49,7 +63,7 @@
     "jose": "^5.10.0",
     "multer": "^2.2.0",
     "multer-s3": "^3.0.1",
-    "nodemailer": "^9.0.5",
+    "nodemailer": "^11.4.1",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",

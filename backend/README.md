@@ -112,6 +112,10 @@ lancé par la CI) les garde.
   installée en cas d'échec.
 - **Le Node de Plesk, pas celui du `PATH`.** Le script préfixe
   `/opt/plesk/node/22/bin`, celui que Passenger exécute.
+- **npm 12, pas celui de Plesk.** Node 22 livre npm 10, qui exécute les scripts
+  d'installation des paquets. Le script lance npm 12 par `npx`, à la version
+  `NPM_VERSION`. La CI porte la même, et le test vérifie qu'elles concordent.
+  Il demande Node 22.22.2 au moins.
 
 ## Migrations : le déploiement les applique
 
@@ -119,12 +123,16 @@ Sur o2switch, la CLI Prisma 7 ne tenait pas dans la limite mémoire que
 CloudLinux imposait aux processus lancés par cPanel, et les migrations se
 lançaient à la main. Sur ce serveur, elle tourne — vérifié avec
 `prisma migrate status` le 14 novembre 2026 —, et le script lance
-`npx prisma@<version du package.json> migrate deploy` avec le `DATABASE_URL`
+`prisma@<version du package.json> migrate deploy` par npm 12, avec le `DATABASE_URL`
 du `.env` de l'API.
 
 Il passe `--config deploy/prisma.deploy.config.mjs`, livré dans l'archive, et
 non `backend/prisma.config.ts` : celui-ci importe `prisma/config` et `dotenv`,
 des dépendances de développement que `npm ci --omit=dev` ne pose pas.
+
+Prisma télécharge son moteur de migration à ce moment-là, et non plus à
+l'installation, dont les scripts sont bloqués. Sans réseau, la migration échoue
+et l'ancien code reste en ligne.
 
 Une migration en échec est notée comme telle dans `_prisma_migrations`, et
 Prisma refuse ensuite tout `migrate deploy` (erreur P3009) tant qu'on ne l'a

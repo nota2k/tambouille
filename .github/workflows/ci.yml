@@ -35,6 +35,17 @@ concurrency:
 permissions:
   contents: read
 
+# npm 12 bloque les scripts d'installation des paquets (ADR-0020) ; Node 22 livre
+# npm 10, qui les exécute. Chaque tâche l'installe donc avant son `npm ci`. Même
+# version que dans deploy/plesk-deploy.sh, dont le test vérifie l'accord.
+#
+# `strict` : un script qui n'est ni permis ni refusé dans `allowScripts` fait
+# échouer l'installation. Levé quand `ref` désigne une version à redéployer : un
+# commit antérieur à `allowScripts` doit rester un retour arrière possible.
+env:
+  NPM_VERSION: 12.2.3
+  npm_config_strict_allow_scripts: ${{ !inputs.ref }}
+
 jobs:
   backend:
     name: backend
@@ -58,6 +69,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
+
+      - name: Installer npm 12
+        run: npm install -g "npm@$NPM_VERSION"
 
       # `npm ci` et non `npm install` : il échoue si le verrou et le manifeste
       # divergent, ce qui est précisément le signal recherché.
@@ -113,6 +127,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer npm 12
+        run: npm install -g "npm@$NPM_VERSION"
 
       - run: npm ci
         working-directory: frontend
@@ -173,6 +190,9 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
+      - name: Installer npm 12
+        run: npm install -g "npm@$NPM_VERSION"
+
       - run: npm ci
         working-directory: backend
 
@@ -228,6 +248,9 @@ jobs:
           node-version: 22
           # Ce job lit des secrets : aucun cache, même implicite (ADR-0030).
           package-manager-cache: false
+
+      - name: Installer npm 12
+        run: npm install -g "npm@$NPM_VERSION"
 
       - name: Construire le backend
         working-directory: backend
