@@ -21,33 +21,30 @@ décisions prises sont recopiées dans `AGENTS.md`, que lisent les agents.
 ## What Changes
 
 - Import du catalogue (version 0.15.0, 31 ADR) dans `docs/adr/ontrack-engineering/`.
-- **Neuf ADR acceptées, les 22 autres restent « proposed »**, donc sans effet :
+- **24 ADR acceptées, 5 rejetées, 2 en attente.** Neuf l'étaient au départ, avec l'accord de
+  nota2k. Tristan a statué sur les autres le 2026-12-31. `AGENTS.md` résume les règles en vigueur.
 
-  | ADR | Décision | Nature |
-  | --- | --- | --- |
-  | 0001 | tenir un registre des décisions | nouveau |
-  | 0004 | TypeScript | constat |
-  | 0006 | Conventional Commits, sans outil qui les impose | constat |
-  | 0012 | une fusion sur `main` déploie, sans numéro de version | constat |
-  | 0013 | Vue | constat |
-  | 0015 | gitleaks refuse un commit qui contient un secret | nouveau |
-  | 0016 | OpenSpec, schéma `spec-driven` | constat |
-  | 0018 | Dependabot propose les mises à jour, une personne les fusionne | nouveau |
-  | 0025 | les outils hors npm sont épinglés par mise | nouveau |
+  | Sort | ADR |
+  | --- | --- |
+  | Acceptées au départ | 0001, 0004, 0006, 0012, 0013, 0015, 0016, 0018, 0025 |
+  | Acceptées à la revue | 0002, 0003, 0005, 0007, 0009, 0010, 0011, 0014, 0017, 0020, 0024, 0026, 0028, 0029, 0030 |
+  | Rejetées | 0008, 0019, 0021, 0027, 0031 |
+  | En attente, à voir avec nota2k | 0022 (relecture), 0023 (licence) |
 
-- **Revue du 2026-12-31** : Tristan statue ensuite sur les ADR en attente, une à une. Le tableau
-  ci-dessus donne le point de départ, et `AGENTS.md` l'état à jour.
+- **Ce qui change au quotidien** : les branches portent un préfixe, les fusions se font en squash, et
+  mise fournit les outils du hook.
 - Les actions GitHub sont fixées par SHA et zizmor relit les workflows (ADR-0011).
 - Un `package.json` à la racine, pour les seuls outils `ontrack`, `ontrack-engineering` et
   `openspec`. Il n'entre pas dans l'archive de déploiement.
 - Un workflow `conventions`, sur les propositions de fusion seulement. Il informe et ne
   conditionne pas le déploiement.
 
-**Ce qui ne change pas** : publier une fournée par commit direct sur `main`, fusionner comme
-aujourd'hui, nommer ses branches librement.
+- CodeQL analyse le code, et Vale relit les textes. L'architecture est décrite en arc42.
 
-Hors périmètre, à décider avec nota2k : le ruleset sur `main`, la licence, les préfixes de
-branche, CodeQL, une cible de couverture, la documentation arc42.
+**Ce qui ne change pas** : le code applicatif, et la publication d'une fournée par commit direct sur
+`main`.
+
+Hors périmètre, à décider avec nota2k : la protection de `main`, la relecture et la licence.
 
 ## Capabilities
 

@@ -32,13 +32,15 @@
 - [x] 6.2 Constater un vert sur la proposition, puis un rouge sur une rupture volontaire
 - [x] 6.3 Documenter dans le README : où sont les décisions, et la commande d'activation du hook
 
-## 7. Workflows (ADR-0011, ajoutée pendant la revue)
+## 7. Revue des ADR en attente
 
-- [x] 7.1 Fixer les actions par SHA et ne plus garder le jeton après `checkout`
-- [x] 7.2 Épingler zizmor dans `mise.toml` et le lancer par `ontrack check`
+- [x] 7.1 Statuer avec Tristan sur 20 des 22 ADR en attente
+- [x] 7.2 Fixer les actions par SHA, et ajouter zizmor, CodeQL et une durée maximale par job
+- [x] 7.3 Écrire l'architecture en arc42, le glossaire et les règles Vale
 
 ## 8. Après la fusion
 
-- [ ] 8.1 Vérifier que le déploiement déclenché par la fusion réussit _(demande un déploiement)_
-- [ ] 8.2 Vérifier que Dependabot ouvre ses premières propositions _(demande la fusion)_
-- [ ] 8.3 Vérifier qu'une fournée poussée directement sur `main` est déployée comme avant _(demande un déploiement)_
+- [ ] 8.1 Régler la fusion en squash et la suppression des branches sur GitHub _(demande les droits de nota2k)_
+- [ ] 8.2 Vérifier que le déploiement déclenché par la fusion réussit _(demande un déploiement)_
+- [ ] 8.3 Vérifier que Dependabot ouvre ses premières propositions _(demande la fusion)_
+- [ ] 8.4 Vérifier qu'une fournée poussée directement sur `main` est déployée comme avant _(demande un déploiement)_
