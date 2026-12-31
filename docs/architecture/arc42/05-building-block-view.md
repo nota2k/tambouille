@@ -1,0 +1,46 @@
+# 5. Vue des blocs
+
+La structure est décrite par le modèle LikeC4 de [`docs/architecture/model/`](../model/). Cette
+page dit ce que le modèle ne montre pas.
+
+## Voir le modèle
+
+GitHub n'affiche pas les vues. En local, à la racine du dépôt :
+
+```bash
+npx likec4@1.62.0 start docs/architecture/model
+```
+
+| Vue | Ce qu'elle montre |
+| --- | --- |
+| `context` | Tambouille et ses voisins |
+| `containers` | Le site, l'API et la base |
+| `modules` | Les modules de l'API et leurs imports |
+| `production` | Ce qui tourne sur le serveur |
+
+## Le site, `frontend/src`
+
+| Dossier | Rôle |
+| --- | --- |
+| `views/` | Un composant par écran, y compris les lecteurs `/embed` |
+| `components/` | Barre de lecture, cartes, boutons |
+| `stores/` | L'état partagé : le compte (`auth`) et la lecture (`player`) |
+| `api/` | Le client HTTP, qui ajoute le jeton et déconnecte sur une réponse 401 |
+| `composables/` | Référencement, défilement, transitions, fournées |
+| `utils/` | Logique pure, testée sans navigateur |
+| `content/` | Les fournées, en fichiers |
+
+## L'API, `backend/src`
+
+Le [README](../../../README.md#structure) décrit chaque module. Dans un module :
+
+- le contrôleur reçoit la requête et vérifie l'accès ;
+- le service porte la règle métier et parle à Prisma ;
+- les DTO décrivent et valident les entrées.
+
+Deux dossiers servent à tous : `prisma/` donne l'accès à la base, `common/` regroupe les fichiers
+R2, les images, les slugs et la lecture protégée d'adresses extérieures.
+
+**Une boucle existe** entre `mixes` et `incongrues`. Lire la liste des mixs déclenche la
+synchronisation du forum, et cette synchronisation crée des mixs. Les deux modules utilisent
+`forwardRef`.

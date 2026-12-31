@@ -5,24 +5,24 @@ title: Architecture documentation
 summary: >-
   Rule how the architecture is documented. Recommended: arc42 in one file
   per section, a LikeC4 model, and Mermaid for the other diagrams.
-status: proposed
+status: accepted
 revision: 2
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0010
 traits:
   architecture:
-    document:
-    model:
-    diagrams:
+    document: arc42
+    model: likec4
+    diagrams: mermaid
 ---
 
 # Architecture documentation
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -112,48 +112,29 @@ means the diagrams, if any, are drawn by hand. For
 `architecture.diagrams`, `plantuml` is the other text format, and `none`
 means the section files hold no diagram outside the model's views.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+Recommandation suivie sur les trois clés. Les douze sections sont dans `docs/architecture/arc42/`, et
+le modèle dans `docs/architecture/model/`. Les README gardent le mode d'emploi ; les sections y
+renvoient au lieu de les recopier.
 
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root. It reads the keys you ruled and checks
-only that the files they imply are committed, not what those files say:
-
-- `architecture.document`: with `arc42`, all twelve files `01-*` to
-  `12-*`, each `.md` or `.mdx`, under `docs/architecture/arc42/`, whatever
-  ADR-0008's `docs.root` says; the check names each missing section;
-- `architecture.model`: with `likec4`, at least one `.c4` or `.likec4` file.
-
-Any other value has nothing to check, and passes.
+**Pas de site ([ADR-0008](ADR-0008-documentation.md) est rejetée) :** GitHub n'affiche pas les vues
+LikeC4. On les ouvre en local avec `npx likec4@1.62.0 start docs/architecture/model`. LikeC4 n'est
+pas une dépendance du dépôt, et la CI ne valide pas le modèle.
 
 ## Consequences
 
 ### Positive
 
-- An agent finds the system's context, building blocks and deployment in
-  one known file instead of rebuilding them from the code.
-- Fixed section files make a gap visible: an empty Deployment View is a
-  question someone has to answer.
-- With LikeC4, a change to the architecture and to its diagrams lands in the
-  same diff, and the views cannot disagree with each other.
-- Every diagram is text, so an agent can read and change all of them.
+- Un agent trouve le contexte, la structure et le déploiement à un endroit connu.
+- Une section vide ou périmée se voit.
 
 ### Negative
 
-- The document has to be kept up to date by hand; nothing flags it when the
-  code moves away from it.
-- Without a shipped template, each repository creates the twelve files by
-  hand from the table above.
-- LikeC4 is one more tool and one more language to learn, and its views need
-  a build step to be seen as images.
-- Two diagram languages, LikeC4 for structure and Mermaid for behaviour, and
-  a rule to keep them from overlapping that only review enforces.
+- Rien ne signale qu'une section ne correspond plus au code.
+- Voir une vue du modèle demande de lancer une commande.
 
 ### Neutral
 
-- The pattern itself is asked by ADR-0003; this ADR only says where it is
-  described.
+- Les séquences sont en Mermaid, que GitHub affiche.
 
 ## Alternatives Considered
 

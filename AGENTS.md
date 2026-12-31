@@ -64,6 +64,15 @@ branching:
   prefixes: [feat, fix, docs, perf, style]
 ```
 
+### Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
+
+```yaml
+architecture:
+  document: arc42
+  model: likec4
+  diagrams: mermaid
+```
+
 ### Forge and continuous integration (ontrack-engineering/ADR-0011-forge-and-ci)
 
 ```yaml
@@ -178,7 +187,6 @@ agent:
 ### Not yet decided
 
 - Software architecture (ontrack-engineering/ADR-0003-architecture)
-- Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)
 - Writing (ontrack-engineering/ADR-0028-writing)

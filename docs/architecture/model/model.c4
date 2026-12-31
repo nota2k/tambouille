@@ -1,0 +1,138 @@
+// Ce qui existe, et ce qui dépend de quoi. Un `module` par dossier de backend/src.
+// Un lien entre deux modules est un import, à vérifier avec :
+//   grep -rn "from '\.\./" backend/src --include=*.ts
+// Les liens vers `common` et `prisma` ne sont pas tracés : presque tous les modules les ont.
+model {
+  visitor = actor "Visiteur ou membre" {
+    description "Écoute, dépose, commente"
+  }
+  podcastClient = actor "Client de podcast" {
+    description "Lit les flux RSS"
+  }
+  previewBot = actor "Robot d'aperçu" {
+    description "Facebook, Discord, Slack, Mastodon…"
+  }
+
+  tambouille = system "Tambouille" {
+    description "Partage et écoute de mixs audio"
+
+    web = container "Site" {
+      technology "Vue 3, Vite, Pinia"
+      description "Application monopage, en fichiers statiques"
+    }
+
+    api = container "API" {
+      technology "NestJS"
+      description "Toutes les routes sont sous /api"
+
+      auth = module "auth" {
+        description "Inscription, connexion, JWT, Google, Keycloak, mot de passe oublié"
+      }
+      users = module "users" {
+        description "Profils, abonnements"
+      }
+      mixes = module "mixes" {
+        description "Dépôt, liste, détail, favoris, écoutes, suppression"
+      }
+      playlists = module "playlists" {
+        description "Playlists et leur ordre"
+      }
+      comments = module "comments" {
+        description "Commentaires, avec leur minutage"
+      }
+      imports = module "imports" {
+        description "Un importeur par source"
+      }
+      mixcloud = module "mixcloud" {
+        description "Accès à l'API Mixcloud"
+      }
+      veille = module "veille" {
+        description "Sources suivies et leur dernier instantané"
+      }
+      incongrues = module "incongrues" {
+        description "Synchronisation avec le forum Musiques Incongrues"
+      }
+      feeds = module "feeds" {
+        description "Les quatre flux RSS"
+      }
+      seo = module "seo" {
+        description "Plan de site et aperçus de partage"
+      }
+      mail = module "mail" {
+        description "Envois transactionnels"
+      }
+
+      auth -> mail "envoie les liens par"
+      comments -> auth "protège ses routes avec"
+      comments -> users "importe"
+      imports -> auth "protège ses routes avec"
+      imports -> mixcloud "lit Mixcloud par"
+      incongrues -> imports "lit le forum par"
+      incongrues -> mixes "crée les mix par"
+      incongrues -> veille "reprend la durée de cache de"
+      mixes -> auth "protège ses routes avec"
+      mixes -> imports "relit une source par"
+      mixes -> incongrues "déclenche la synchronisation de"
+      mixes -> mixcloud "importe"
+      playlists -> auth "protège ses routes avec"
+      playlists -> mixes "importe"
+      seo -> feeds "reprend l'adresse du site de"
+      users -> auth "protège ses routes avec"
+      users -> incongrues "vérifie un pseudo par"
+      users -> playlists "liste les playlists par"
+      veille -> auth "protège ses routes avec"
+      veille -> imports "lit les flux par"
+    }
+
+    db = database "Base de données" {
+      technology "PostgreSQL"
+      description "Comptes, mix, playlists, commentaires, sources suivies"
+    }
+  }
+
+  r2 = external "Cloudflare R2" {
+    description "Fichiers audio et images, lisibles publiquement"
+  }
+  sources = external "Sources audio" {
+    description "Mixcloud, SoundCloud, Archive.org, Ouïedire, LYL Radio, The Brain, Bandcamp, flux de podcast"
+  }
+  forum = external "Forum Musiques Incongrues" {
+    description "Flarum, lu par son API publique"
+  }
+  n8n = external "n8n" {
+    description "Surveille le flux du forum et prévient l'API"
+  }
+  keycloak = external "Keycloak" {
+    description "Carte de membre du club"
+  }
+  google = external "Google" {
+    description "Connexion par compte Google"
+  }
+  smtp = external "Relais SMTP" {
+    description "Envoi des courriels"
+  }
+
+  visitor -> tambouille.web "utilise"
+  podcastClient -> tambouille.api.feeds "s'abonne à"
+  previewBot -> tambouille.web "demande une page à"
+  previewBot -> tambouille.api.seo "est redirigé vers"
+
+  tambouille.web -> tambouille.api "appelle en HTTP"
+  tambouille.web -> r2 "lit l'audio et les images de"
+  tambouille.web -> sources "joue par widget ou en direct"
+  tambouille.web -> keycloak "ouvre la connexion de"
+  tambouille.web -> google "ouvre la connexion de"
+
+  tambouille.api -> tambouille.db "lit et écrit par Prisma"
+  tambouille.api.mixes -> r2 "dépose l'audio et les pochettes dans"
+  tambouille.api.users -> r2 "dépose les avatars et bannières dans"
+  tambouille.api.imports -> sources "lit"
+  tambouille.api.mixcloud -> sources "lit"
+  tambouille.api.veille -> sources "lit"
+  tambouille.api.imports -> forum "lit"
+  tambouille.api.auth -> keycloak "vérifie les jetons de"
+  tambouille.api.auth -> google "vérifie les jetons de"
+  tambouille.api.mail -> smtp "envoie par"
+  n8n -> forum "surveille"
+  n8n -> tambouille.api.incongrues "prévient"
+}

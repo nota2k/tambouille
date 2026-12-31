@@ -90,6 +90,7 @@ tambouille/
 ├── deploy/             # script exécuté sur le serveur
 ├── openspec/           # specs et changements en cours (voir OpenSpec)
 ├── docs/adr/           # décisions et conventions (voir Conventions)
+├── docs/architecture/  # architecture (arc42) et son modèle LikeC4
 ├── mise.toml           # outils hors npm : gitleaks, zizmor
 └── docker-compose.yml  # PostgreSQL
 ```
