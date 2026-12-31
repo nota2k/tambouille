@@ -32,8 +32,8 @@ function day({ mix }: Arrival): string {
              assez haute pour le doigt. -->
         <RouterLink :to="target(arrival)" class="group block py-2.5 text-sm leading-snug">
           <template v-if="arrival.count === 1">
-            <b class="group-hover:underline">{{ arrival.mix.title }}</b
-            >, par {{ arrival.mix.user.displayName }}
+            <b class="group-hover:underline">{{ arrival.mix.title }}</b>, par
+            {{ arrival.mix.user.displayName }}
           </template>
           <template v-else>
             <b>{{ arrival.mix.user.displayName }}</b> a ajouté {{ arrival.count }} mix<template
