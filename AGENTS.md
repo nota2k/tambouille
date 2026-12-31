@@ -111,7 +111,6 @@ tools:
 - License (ontrack-engineering/ADR-0023-license)
 - Code scanning (ontrack-engineering/ADR-0024-code-scanning)
 - Agent identity (ontrack-engineering/ADR-0026-agent-identity)
-- Infrastructure (ontrack-engineering/ADR-0027-infrastructure)
 - Writing (ontrack-engineering/ADR-0028-writing)
 - Reading load (ontrack-engineering/ADR-0029-reading-load)
 - Pipeline optimization (ontrack-engineering/ADR-0030-pipeline-optimization)
