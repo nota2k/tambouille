@@ -24,6 +24,10 @@ les fournées de `main`** ([ADR-0002 locale, livraison par version](../docs/adr/
 Un correctif parti par une branche et pas encore dans `main` disparaît à la
 version suivante.
 
+La proposition de version est ouverte par GitHub Actions. Sa CI attend donc un
+clic sur « Approve workflows to run », en bas de la proposition, et de nouveau à
+chaque mise à jour. Il faut le droit d'écriture sur le dépôt.
+
 ```
 push sur main ──▶ backend · frontend · e2e          les trois vérifications
                     │

@@ -72,6 +72,9 @@ jobs:
   backend:
     name: backend
     needs: cible
+    # Sur une proposition, ces tâches tournent même si `cible` échoue : GitHub
+    # compte une tâche ignorée comme réussie, et rien ne serait testé.
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.cible.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -143,6 +146,7 @@ jobs:
   frontend:
     name: frontend
     needs: cible
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.cible.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -183,6 +187,7 @@ jobs:
   e2e:
     name: e2e
     needs: cible
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.cible.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
