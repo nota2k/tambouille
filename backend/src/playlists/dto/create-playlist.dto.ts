@@ -1,13 +1,9 @@
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { z } from 'zod';
+import { zodDto } from '../../common/zod-dto';
 
-export class CreatePlaylistDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(120)
-  title!: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  description?: string;
-}
+export class CreatePlaylistDto extends zodDto(
+  z.strictObject({
+    title: z.string().min(1).max(120),
+    description: z.string().max(2000).optional(),
+  }),
+) {}

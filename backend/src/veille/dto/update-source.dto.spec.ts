@@ -1,24 +1,17 @@
-import { plainToInstance } from 'class-transformer';
-import { validate } from 'class-validator';
 import { UpdateSourceDto } from './update-source.dto';
 
 describe('UpdateSourceDto — label (P2)', () => {
-  it('refuse un label qui n’est qu’une chaîne d’espaces', async () => {
-    // `@MinLength(1)` seul ne coupe pas les espaces : une chaîne d'espaces a
-    // une longueur non nulle et passerait la validation sans le `Transform`.
-    const dto = plainToInstance(UpdateSourceDto, { label: '   ' });
+  it('refuse un label qui n’est qu’une chaîne d’espaces', () => {
+    // `min(1)` seul ne coupe pas les espaces : une chaîne d'espaces a une
+    // longueur non nulle et passerait la validation sans le `trim`.
+    const { error } = UpdateSourceDto.schema.safeParse({ label: '   ' });
 
-    const errors = await validate(dto);
-
-    expect(errors.some((e) => e.property === 'label')).toBe(true);
+    expect(error?.issues.some((e) => e.path[0] === 'label')).toBe(true);
   });
 
-  it('coupe les espaces autour d’un label valide avant de le stocker', async () => {
-    const dto = plainToInstance(UpdateSourceDto, { label: '  Nota  ' });
-
-    const errors = await validate(dto);
-
-    expect(errors).toHaveLength(0);
-    expect(dto.label).toBe('Nota');
+  it('coupe les espaces autour d’un label valide avant de le stocker', () => {
+    expect(UpdateSourceDto.schema.parse({ label: '  Nota  ' }).label).toBe(
+      'Nota',
+    );
   });
 });

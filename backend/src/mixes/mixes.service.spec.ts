@@ -184,7 +184,7 @@ describe('MixesService', () => {
       await expect(
         service.create(
           USER_ID,
-          { title: 'A mix', sourceType: '', sourceRef: '' },
+          { title: 'A mix', sourceType: '' as never, sourceRef: '' },
           {},
         ),
       ).rejects.toThrow(
@@ -480,7 +480,10 @@ describe('MixesService', () => {
       });
 
       await expect(
-        service.update(MIX_ID, USER_ID, { sourceType: '', sourceRef: '' }),
+        service.update(MIX_ID, USER_ID, {
+          sourceType: '' as never,
+          sourceRef: '',
+        }),
       ).rejects.toThrow(
         'A mix must have either an audio file or a remote source',
       );
