@@ -198,7 +198,7 @@ onBeforeUnmount(dropPreview)
             class="w-full tb-field"
           />
           <p class="mt-1.5 break-all text-xs text-tambouille-muted">
-            <template v-if="playlist?.slug">
+            <template v-if="playlist">
               Son adresse, /playlists/{{ playlist.user.username }}/{{ playlist.slug }}, ne change
               pas.
             </template>

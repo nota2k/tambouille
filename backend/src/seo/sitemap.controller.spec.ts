@@ -104,7 +104,7 @@ describe('SitemapController', () => {
     prisma.playlist.findMany.mockResolvedValue([
       {
         id: 'pl-1',
-        slug: null,
+        slug: 'pour-la-route',
         updatedAt: new Date('2026-08-22T10:00:00.000Z'),
         user: { username: 'nelly' },
       },
@@ -121,7 +121,7 @@ describe('SitemapController', () => {
       'https://tambouille.example/a-propos',
       'https://tambouille.example/mixes/mix-1',
       'https://tambouille.example/users/nelly',
-      'https://tambouille.example/playlists/pl-1',
+      'https://tambouille.example/playlists/nelly/pour-la-route',
     ]);
     // Repéré par son adresse et non par son rang : un index se décale au
     // premier ajout dans la liste, et le test casse alors sans qu'aucune

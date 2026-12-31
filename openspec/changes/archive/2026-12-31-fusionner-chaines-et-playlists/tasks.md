@@ -47,11 +47,11 @@
 
 ## 8. Après déploiement de la première version
 
-- [ ] 8.1 **[demande un déploiement]** Remplir les slugs, puis lancer la comparaison et constater qu'elle ne signale aucun écart
-- [ ] 8.2 **[demande un déploiement]** Relire dans un client de podcast le flux d'une ancienne chaîne, sans nouvel abonnement
-- [ ] 8.3 **[demande un déploiement]** Relier une vraie source et constater l'arrivée de son prochain épisode
-- [ ] 8.4 **[demande un déploiement]** Coller un ancien lien `/chaines/` dans une messagerie et constater son aperçu
+- [x] 8.1 **[demande un déploiement]** Remplir les slugs, puis lancer la comparaison et constater qu'elle ne signale aucun écart
+- [x] 8.2 **[demande un déploiement]** Relire dans un client de podcast le flux d'une ancienne chaîne, sans nouvel abonnement
+- [x] 8.3 **[demande un déploiement]** Relier une vraie source et constater l'arrivée de son prochain épisode
+- [x] 8.4 **[demande un déploiement]** Coller un ancien lien `/chaines/` dans une messagerie et constater son aperçu
 
 ## 9. Version suivante
 
-- [ ] 9.1 **[demande la section 8]** Rendre `slug` obligatoire, supprimer `Mix.channelId` et les tables des chaînes ; vérifier que `prisma migrate diff` ne signale aucune dérive
+- [x] 9.1 **[demande la section 8]** Rendre `slug` obligatoire, supprimer `Mix.channelId` et les tables des chaînes ; vérifier que `prisma migrate diff` ne signale aucune dérive

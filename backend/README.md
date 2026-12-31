@@ -367,22 +367,6 @@ Relancé, le script saute les épisodes de même titre et de même date déjà d
 Il affiche l'adresse de chaque mix créé. S'il crée la playlist, elle est rangée par date.
 `--channel` reste accepté à la place de `--playlist`.
 
-### Finir la fusion des chaînes et des playlists
-
-La migration `playlists_absorbent_les_chaines` copie chaque chaîne dans une playlist, avec
-son identifiant. Deux commandes la complètent, juste après la mise en ligne, depuis le
-dossier de l'API :
-
-```
-node dist/src/scripts/backfill-playlist-slugs.js            # à blanc
-node dist/src/scripts/backfill-playlist-slugs.js --apply
-node dist/src/scripts/compare-channels.js
-```
-
-La première donne une adresse lisible aux playlists d'avant la fusion. La seconde cherche ce
-qui manquerait à la copie, sans rien modifier, et sort en erreur au premier écart. Les tables
-des chaînes restent en base jusqu'à la version suivante, qui les supprimera.
-
 ### Reprendre les images déjà stockées
 
 `src/scripts/backfill-webp.ts` convertit l'existant : les pochettes de mix, les
@@ -395,11 +379,12 @@ npm run backfill:webp -- --apply --keep-original
 npm run backfill:webp -- --apply
 ```
 
-En production, `ts-node` n'est pas installé (`npm install --omit=dev`) : depuis
-`~/tambouille/backend`, nodevenv activé, lancer le code déjà déployé —
+En production, `ts-node` n'est pas installé (`npm install --omit=dev`) et `node` n'est pas
+dans le chemin de root. Tout script déjà déployé se lance ainsi, en root, depuis le dossier
+de l'API :
 
 ```
-node dist/src/scripts/backfill-webp.js --apply
+sudo -u tambouille /opt/plesk/node/22/bin/node dist/src/scripts/backfill-webp.js --apply
 ```
 
 Pour chaque image : écrire la nouvelle, PUIS mettre à jour la colonne, PUIS

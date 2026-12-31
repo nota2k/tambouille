@@ -35,14 +35,12 @@ export function mixEditRoute(mix: MixLocalisable): RouteLocationNamedRaw {
 /** Une playlist se désigne comme un mix : son slug n'est unique que par compte. */
 export type PlaylistLocalisable = PlaylistRef & { user: Pick<AuthorSummary, 'username'> }
 
-/** L'adresse publique d'une playlist ; par identifiant tant qu'elle n'a pas de slug. */
-export function playlistRoute({ id, slug, user }: PlaylistLocalisable): RouteLocationNamedRaw {
-  return slug
-    ? { name: 'playlist-detail', params: { username: user.username, slug } }
-    : { name: 'playlist-by-id', params: { id } }
+/** L'adresse publique d'une playlist. */
+export function playlistRoute({ slug, user }: PlaylistLocalisable): RouteLocationNamedRaw {
+  return { name: 'playlist-detail', params: { username: user.username, slug } }
 }
 
-/** L'adresse de son formulaire d'édition. Sans slug, l'identifiant en tient lieu. */
-export function playlistEditRoute({ id, slug, user }: PlaylistLocalisable): RouteLocationNamedRaw {
-  return { name: 'playlist-edit', params: { username: user.username, slug: slug ?? id } }
+/** L'adresse de son formulaire d'édition. */
+export function playlistEditRoute({ slug, user }: PlaylistLocalisable): RouteLocationNamedRaw {
+  return { name: 'playlist-edit', params: { username: user.username, slug } }
 }

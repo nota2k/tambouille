@@ -70,19 +70,19 @@ export async function playlistCover(
 }
 
 /**
- * L'adresse publique d'une playlist. Par identifiant quand il lui manque un
- * slug, ou un nom à son compte : la page se lit des deux façons.
+ * L'adresse publique d'une playlist. Par identifiant quand son
+ * compte n'a pas de nom : la page se lit des deux façons.
  */
 export function playlistPageUrl(
   site: string,
   playlist: {
     id: string;
-    slug: string | null;
+    slug: string;
     user: { username: string | null };
   },
 ): string {
   const { id, slug, user } = playlist;
-  return slug && user.username
+  return user.username
     ? `${site}/playlists/${encodeURIComponent(user.username)}/${encodeURIComponent(slug)}`
     : `${site}/playlists/${id}`;
 }

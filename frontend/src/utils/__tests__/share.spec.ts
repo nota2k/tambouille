@@ -12,8 +12,6 @@ describe('les liens de partage', () => {
     expect(mixShareUrl(aMix())).toBe(`${origin}/mixes/nelly/fond-de-casserole`)
     expect(mixEmbedUrl(aMix())).toBe(`${origin}/embed/mixes/nelly/fond-de-casserole`)
     expect(playlistShareUrl(aPlaylist())).toBe(`${origin}/playlists/nelly/dimanche`)
-    // Sans adresse lisible encore, l'identifiant.
-    expect(playlistShareUrl(aPlaylist({ slug: null }))).toBe(`${origin}/playlists/p1`)
     expect(playlistEmbedUrl('p1')).toBe(`${origin}/embed/playlists/p1`)
   })
 
