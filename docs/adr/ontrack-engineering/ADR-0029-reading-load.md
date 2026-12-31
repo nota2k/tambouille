@@ -6,10 +6,10 @@ summary: >-
   Every text an agent writes has a reading budget, met by moving text to
   its layer. References name their subject, and inline code stays sparse.
   Vale warns on files.
-status: proposed
+status: accepted
 revision: 1
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0029
 instructions:
@@ -18,21 +18,21 @@ instructions:
 traits:
   reading:
     budget:
-      adr:
-      change:
-      docs:
-      pull_request:
-      track:
-      issue:
-      comment:
-    code_spans:
+      adr: 2
+      change: 2
+      docs: none
+      pull_request: 1
+      track: none
+      issue: 2
+      comment: 1
+    code_spans: 5
 ---
 
 # Reading load
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -89,72 +89,29 @@ Blocking is left to a later one, once the track's own ADRs comply.
 | `reading.budget.comment` | `1` | a comment answers one point |
 | `reading.code_spans` | `5` | inline code spans per 100 words of prose, tables and code blocks left out. It is the track's median, so half the track rewrites |
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001, ADRs](ADR-0001-record-architecture-decisions.md).
+Recommandation suivie, avec un écart :
 
-**Wire Vale**, in the same pull request. If you ruled ADR-0028 before its
-revision 7, give `reading.budget` the values of `writing.reading_time`.
-Your rules and sections stay as they are.
+- **`reading.budget.docs: none`**, car le dépôt n'a pas de documentation utilisateur
+  ([ADR-0008, documentation](ADR-0008-documentation.md)). Les README et l'architecture n'ont donc
+  pas de durée maximale.
+- **`reading.budget.track: none`** : le dépôt ne publie pas de catalogue.
 
-1. Commit the rules `ontrack check` prints, for each budget ruled as a
-   number: `.vale/styles/ReadingTime/Adr.yml`, `Change.yml`, `Docs.yml` and
-   `Track.yml`. Commit `.vale/styles/ReadingLoad/References.yml`, and
-   `CodeSpans.yml` unless `code_spans` is `none`.
-2. Enable them in `.vale.ini`, at `MinAlertLevel = warning`:
-
-   ```ini
-   [docs/adr/local/*.md]
-   ReadingTime.Adr = YES
-   ReadingLoad.References = YES
-   ReadingLoad.CodeSpans = YES
-
-   # Vale's * crosses folders: name the files, then keep the archive out.
-   [openspec/changes/*/{proposal,design,tasks}.md]
-   ReadingTime.Change = YES
-
-   [openspec/changes/archive/**/*.md]
-   ReadingTime.Change = NO
-
-   # With docs.root: docs. The ADRs stay out: adr covers your own.
-   [docs/**/*.{md,mdx}]
-   ReadingTime.Docs = YES
-
-   [docs/adr/*/*.md]
-   ReadingTime.Docs = NO
-
-   # In a repository that publishes a track, its ADR folder (ontrack.adr).
-   [adr/*.md]
-   ReadingTime.Track = YES
-   ```
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it. For each budget ruled as a number, it fails when the rule is
-missing or does not match, or when no section enables it. The same holds
-for the two density rules. It prints what to write. `change` needs
-ADR-0016's `changes.framework: openspec`, `docs` needs ADR-0008's
-`docs.root`, and `track` needs `ontrack.adr` in `package.json`. Issues,
-pull requests and comments are not files: only the instructions carry
-their budgets. It does not run Vale; CI does.
+Vale avertit sur les fichiers OpenSpec en cours, sans bloquer. Au 2026-12-31, ils dépassent tous
+2 minutes.
 
 ## Consequences
 
 ### Positive
 
-- A text over its budget, or too dense, is reported in the pull request
-  that makes it.
-- Issues and comments get a budget, and a way to meet it.
+- Un agent sait quand déplacer du texte au lieu d'en ajouter.
 
 ### Negative
 
-- A budget counts words, not clarity: a short text can still be
-  unreadable.
-- Folding can be gamed: everything goes in `<details>`. Review catches it.
+- Les fichiers OpenSpec déjà écrits donnent des avertissements tant qu'on ne les raccourcit pas.
 
 ### Neutral
 
-- Parentheses and nested asides are left to the reviewer: too noisy for a
-  check.
+- La durée des issues, des propositions de fusion et des commentaires n'est pas vérifiée.
 
 ## Alternatives Considered
 
