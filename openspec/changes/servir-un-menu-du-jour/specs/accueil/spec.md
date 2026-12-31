@@ -33,6 +33,23 @@ jusqu'à minuit, heure de Paris. Un mix MUST NOT y figurer deux fois.
 - **WHEN** un mix du menu est supprimé
 - **THEN** il quitte le menu, et les autres y restent
 
+### Requirement: Mix à la une
+
+Le premier mix du menu du jour MUST être mis en avant « À la une », et les autres listés dessous. Les écoutes
+MUST NOT intervenir dans ce choix.
+
+#### Scenario: Une nouvelle une chaque jour
+- **WHEN** un visiteur ouvre l'accueil deux jours de suite
+- **THEN** la une vient chaque jour d'un nouveau tirage
+
+#### Scenario: Aucun dépôt récent
+- **WHEN** aucun mix n'a été déposé depuis un mois
+- **THEN** un mix du catalogue est tout de même à la une
+
+#### Scenario: Mix à la une supprimé
+- **WHEN** le mix à la une est supprimé dans la journée
+- **THEN** le suivant du menu prend sa place
+
 ### Requirement: Égalité entre contributeurs
 
 Le tirage MUST répartir les places à tour de rôle entre les contributeurs qui ont au moins un mix, dans
@@ -115,4 +132,4 @@ L'échec d'une section de l'accueil MUST NOT empêcher les autres de s'afficher.
 
 #### Scenario: Menu indisponible
 - **WHEN** le menu ne peut pas être chargé
-- **THEN** la une, les nouveautés et le reste de l'accueil s'affichent
+- **THEN** les nouveautés et le reste de l'accueil s'affichent

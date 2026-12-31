@@ -44,7 +44,8 @@ Motivation et suppositions : voir `proposal.md`. Ce que le code et les données 
 3. Dans ce groupe, tirer au sort parmi les mix jamais servis. S'il n'y en a plus, prendre le plus anciennement servi.
 4. S'arrêter à six, ou quand il ne reste rien.
 
-À deux contributeurs, chacun a donc trois mix. À plus de six, chacun a la même chance d'être servi.
+Le premier mix servi est à la une. À deux contributeurs, chacun a donc trois mix, et une chance sur deux
+d'être à la une. À plus de six, chacun a la même chance d'être servi.
 
 ### 2. Le menu est enregistré, à la première visite du jour
 
@@ -79,9 +80,12 @@ Celle de droite s'ouvre sur « Nouveautés », avant « Au hasard », les tags e
 menu, les nouveautés seraient en bas de page, et un nouveau dépôt passerait inaperçu. Sur téléphone, où
 il n'y a qu'une colonne, elles suivent directement le menu.
 
-Un mix à la une n'est pas répété dans le menu, qui en montre alors cinq. Les onglets deviennent « Au
+« À la une » et le menu viennent de la même requête : aucun mix ne peut y être deux fois. Les onglets deviennent « Au
 menu », « Récents » et « Plus écoutés ». Le menu garde les lignes actuelles : même
-format avec ou sans pochette. Si une des routes échoue, seule sa section disparaît.
+format avec ou sans pochette. Si une des routes échoue, seules ses sections disparaissent.
+
+Le paramètre `sinceDays` de `GET /mixes` ne servait qu'à l'ancienne une. Il est retiré dans la version
+suivante, pour ne pas casser les pages ouvertes pendant le déploiement.
 
 ### 6. Savoir si le menu donne envie
 
@@ -91,9 +95,10 @@ mix ses écoutes par jour avant et après son passage. Si rien ne bouge, il manq
 ## Risks / Trade-offs
 
 - [Un contributeur n'a qu'un mix] → il revient presque chaque jour tant que les contributeurs sont peu nombreux. C'est le prix de l'égalité, et un accueil pour les nouveaux.
+- [Un mix à la une n'a ni pochette ni écoute] → il y reste : c'est le même tirage, avec les mêmes chances.
 - [Une émission n'a qu'un épisode] → même effet, au sein de son compte.
 - [Les archives importées sont peu attirantes : pas de pochette, un numéro pour titre] → décision de Tristan, elles gardent leur chance.
-- [Un mix du menu est supprimé dans la journée] → il disparaît, sans être remplacé.
+- [Un mix du menu est supprimé dans la journée] → il disparaît, sans être remplacé. Si c'est celui à la une, le suivant prend sa place.
 - [Trop peu d'écoutes pour conclure après un mois] → le dire, et prolonger la mesure.
 
 ## Migration Plan

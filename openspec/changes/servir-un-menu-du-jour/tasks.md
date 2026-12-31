@@ -13,7 +13,7 @@
 
 ## 3. Accueil
 
-- [ ] 3.1 Remplacer « Derniers mix » par le menu, sans répéter la une ; vérifier au navigateur, sur ordinateur et téléphone, avec et sans pochette
+- [ ] 3.1 Remplacer la une et « Derniers mix » par le menu du jour ; vérifier au navigateur, sur ordinateur et téléphone, avec et sans pochette
 - [ ] 3.2 Ajouter « Nouveautés » en haut de la colonne de droite, et après le menu sur téléphone ; vérifier les deux écrans et les trois destinations d'une ligne
 - [ ] 3.3 Brancher « Au hasard » sur sa route, et la colonne sur le menu ; vérifier par test
 - [ ] 3.4 Ajouter l'onglet « Au menu » et paginer « Récents » ; vérifier au clavier et au navigateur
@@ -33,3 +33,7 @@
 
 - [ ] 6.1 **[demande un déploiement]** Constater le même menu depuis deux appareils, puis son renouvellement le lendemain
 - [ ] 6.2 **[demande un déploiement et un mois de menus]** Comparer les écoutes par jour avant et après le passage au menu, et décider s'il faut une accroche
+
+## 7. Version suivante
+
+- [ ] 7.1 **[demande la section 6]** Retirer `sinceDays` de `GET /mixes` ; vérifier que plus rien ne l'emploie
