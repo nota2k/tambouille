@@ -150,7 +150,6 @@ agent:
 - Documentation (ontrack-engineering/ADR-0008-documentation)
 - Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
 - Work tracking (ontrack-engineering/ADR-0014-work-tracking)
-- Vulnerabilities (ontrack-engineering/ADR-0019-vulnerabilities)
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)
 - Code scanning (ontrack-engineering/ADR-0024-code-scanning)

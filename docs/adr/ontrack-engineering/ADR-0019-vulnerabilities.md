@@ -6,27 +6,22 @@ summary: >-
   Scan dependencies for known vulnerabilities, and publish an SBOM with
   each release. Recommended: Grype on CycloneDX, blocking on a critical
   finding with a fix.
-status: proposed
+status: rejected
 revision: 5
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0019
 instructions:
   - "Never turn a failing vulnerability scan green by silencing it: no ignore rule, no lower `vulnerabilities.fail_on`, no removed or skipped job. Fix it by updating the dependency. When no fix exists or the vulnerable code is not reachable, propose one ignore rule that names the vulnerability and its reason, in a pull request of its own, and leave it to a person to approve and merge, whatever `review.by` says."
   - "Never describe a vulnerability that is not yet public in an issue, a change, a pull request, a commit message or a release note. It goes to the forge's private channel until its advisory is published: a draft security advisory on GitHub, a confidential issue on GitLab. Sort a finding by what you can name: the lower-trust principal, its input, the control, the boundary crossed and the result. All five make a vulnerability; neither a principal nor a boundary makes a hardening note, which may be public; anything in between, write nothing public and ask a person."
-traits:
-  vulnerabilities:
-    sbom:
-    scanner:
-    fail_on:
 ---
 
 # Vulnerabilities
 
 ## Status
 
-Proposed
+Rejected
 
 ## Context
 
@@ -179,48 +174,26 @@ Grype refuses to scan with a database older than five days by default
 (`db.max-allowed-built-age`). Leave it: a stale database is a green check
 that knows nothing.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+**Rejeté le 2026-12-31 par Tristan, sans raison donnée.** Aucun outil ne cherche les failles connues
+dans les dépendances, et le dépôt ne publie pas d'inventaire de ses composants.
 
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root. With `scanner: grype`, it reads the
-workflows. It fails unless one runs Grype (`anchore/scan-action`, or `grype`
-in a `run:`) on `pull_request`, and one on `schedule`. Each that runs Grype
-must set `SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES` to `true` (rule 2). A
-tracked `.syft.yaml` that sets `javascript.include-dev-dependencies: true`
-does too. It reads the text, not the steps: it does not follow which
-SBOM Grype scans. With another scanner, or with ADR-0011's
-`forge.vendor: gitlab`, it says so and passes.
+Dependabot met à jour les dépendances chaque semaine ([ADR-0018](ADR-0018-dependencies.md)). Il ne
+dit pas si une version déjà en production a une faille connue.
 
 ## Consequences
 
 ### Positive
 
-- An agent facing a red scan knows its move: update the dependency, or
-  propose an ignore rule for a person to approve or merge. Never silence it.
-- Every release says what it contains, in a file a scanner reads, so a CVE
-  published later can be checked against releases already shipped.
-- The weekly scan finds vulnerabilities in code nobody touched.
+- Aucun contrôle de plus à maintenir ni à lire.
 
 ### Negative
 
-- The scheduled scan can turn the default branch red without any change;
-  someone has to read it.
-- `critical` lets high vulnerabilities merge with only a report; the SARIF
-  upload is where they are seen, if anyone looks.
-- `--only-fixed` hides from the gate a critical vulnerability with no fix,
-  however exploitable; reading the report is the only defence.
-- Ignore rules accumulate, and Grype gives them no expiry date: they are
-  reviewed by reading `.grype.yaml`, or not at all.
-- A fix under rule 8 skips the public change and its review until the
-  advisory is published; it is written up then.
+- Une faille publiée sur une version en production ne fait rien échouer.
+- Aucune règle ne dit à un agent où signaler une faille non publiée.
 
 ### Neutral
 
-- Dependabot alerts and GitHub's own SBOM export (SPDX, from the
-  dependency graph) may run alongside; neither is the gate this ADR asks
-  for.
+- `npm audit` reste utilisable à la main dans `backend/` et `frontend/`.
 
 ## Alternatives Considered
 
