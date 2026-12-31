@@ -1,4 +1,6 @@
-jest.mock('../common/upload.utils', () => ({ deleteFromR2: jest.fn() }));
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../common/upload.utils', () => ({ deleteFromR2: vi.fn() }));
 
 import {
   BadGatewayException,
@@ -16,20 +18,20 @@ const URL_FLUX = 'https://www.radio.test/rss';
 function harnais() {
   const prisma = {
     playlistSource: {
-      count: jest.fn().mockResolvedValue(0),
-      deleteMany: jest.fn(),
-      create: jest.fn().mockResolvedValue({ id: 's1' }),
+      count: vi.fn().mockResolvedValue(0),
+      deleteMany: vi.fn(),
+      create: vi.fn().mockResolvedValue({ id: 's1' }),
     },
-    playlistSourceItem: { createMany: jest.fn() },
-    playlist: { update: jest.fn() },
-    $queryRaw: jest.fn(),
-    $transaction: jest.fn(),
+    playlistSourceItem: { createMany: vi.fn() },
+    playlist: { update: vi.fn() },
+    $queryRaw: vi.fn(),
+    $transaction: vi.fn(),
   };
   prisma.$transaction.mockImplementation((travail: (tx: unknown) => unknown) =>
     travail(prisma),
   );
   const imports = {
-    resolve: jest.fn().mockResolvedValue({
+    resolve: vi.fn().mockResolvedValue({
       kind: 'list',
       items: [
         { ref: 'podcast:1', title: 'Un' },
@@ -39,7 +41,7 @@ function harnais() {
       ],
     }),
   };
-  const playlists = { requireOwned: jest.fn().mockResolvedValue({}) };
+  const playlists = { requireOwned: vi.fn().mockResolvedValue({}) };
   const service = new PlaylistSourceService(
     prisma as never,
     imports as never,

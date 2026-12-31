@@ -1,11 +1,20 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type MockedFunction,
+} from 'vitest';
 import { Logger } from '@nestjs/common';
 import { createTransport } from 'nodemailer';
 import type { ConfigService } from '@nestjs/config';
 import { MailService } from './mail.service';
 
-jest.mock('nodemailer', () => ({ createTransport: jest.fn() }));
+vi.mock('nodemailer', () => ({ createTransport: vi.fn() }));
 
-const createTransportMock = createTransport as jest.MockedFunction<
+const createTransportMock = createTransport as MockedFunction<
   typeof createTransport
 >;
 
@@ -26,8 +35,8 @@ const MESSAGE = {
 
 function createTransporterMock() {
   return {
-    verify: jest.fn().mockResolvedValue(true),
-    sendMail: jest.fn().mockResolvedValue({ messageId: 'test' }),
+    verify: vi.fn().mockResolvedValue(true),
+    sendMail: vi.fn().mockResolvedValue({ messageId: 'test' }),
   };
 }
 
@@ -53,7 +62,7 @@ function build(overrides: Record<string, string | undefined> = {}) {
 }
 
 /** The first message handed to sendMail, typed so assertions stay checked. */
-function sentMessage(transporter: { sendMail: jest.Mock }) {
+function sentMessage(transporter: { sendMail: Mock }) {
   const calls = transporter.sendMail.mock.calls as Array<
     [{ html?: string; text: string; from: string; to: string }]
   >;
@@ -66,7 +75,7 @@ async function trigger(service: MailService): Promise<boolean> {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 describe('MailService laziness', () => {
@@ -88,7 +97,7 @@ describe('MailService laziness', () => {
   });
 
   it('caches nothing after a failed build, so a corrected config needs no restart', async () => {
-    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     const env: Record<string, string | undefined> = {
       ...BASE_ENV,
       SMTP_HOST: '',
@@ -254,9 +263,7 @@ describe('MailService configuration errors', () => {
 
 describe('MailService startup verification', () => {
   it('logs and does not throw when the transport verifies', async () => {
-    const log = jest
-      .spyOn(Logger.prototype, 'log')
-      .mockImplementation(() => {});
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
     const { service, transporter } = build();
 
     await expect(service.onModuleInit()).resolves.toBeUndefined();
@@ -266,7 +273,7 @@ describe('MailService startup verification', () => {
   });
 
   it('logs an error but still resolves when the transport is unreachable', async () => {
-    const error = jest
+    const error = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
     const { service, transporter } = build();
@@ -284,7 +291,7 @@ describe('MailService startup verification', () => {
   it('still resolves when the configuration itself is invalid', async () => {
     // The load-bearing one. This is the failure that took production down
     // when it was raised while the module graph was being built.
-    const error = jest
+    const error = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
     const { service } = build({ SMTP_HOST: '' });
@@ -305,7 +312,7 @@ describe('MailService.send', () => {
   });
 
   it('returns false when the relay rejects the message', async () => {
-    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     const { service, transporter } = build();
     transporter.sendMail.mockRejectedValue(new Error('550 rejected'));
 
@@ -313,7 +320,7 @@ describe('MailService.send', () => {
   });
 
   it('returns false rather than throwing when the configuration is invalid', async () => {
-    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     const { service } = build({ SMTP_FROM: undefined });
 
     await expect(service.send(MESSAGE)).resolves.toBe(false);
@@ -345,7 +352,7 @@ describe('MailService.send', () => {
   });
 
   it('masks the recipient local-part in the failure log', async () => {
-    const error = jest
+    const error = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
     const { service, transporter } = build();

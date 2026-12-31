@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { VeilleService } from './veille.service';
 import { CACHE_TTL_MS } from './veille.types';
@@ -19,34 +20,34 @@ function source(over: Partial<Record<string, unknown>> = {}) {
 
 describe('VeilleService', () => {
   let prisma: {
-    user: { findUnique: jest.Mock };
+    user: { findUnique: Mock };
     watchedSource: {
-      findMany: jest.Mock;
-      count: jest.Mock;
-      create: jest.Mock;
-      update: jest.Mock;
-      updateMany: jest.Mock;
-      findFirst: jest.Mock;
-      delete: jest.Mock;
+      findMany: Mock;
+      count: Mock;
+      create: Mock;
+      update: Mock;
+      updateMany: Mock;
+      findFirst: Mock;
+      delete: Mock;
     };
   };
-  let resolver: { resolve: jest.Mock; refresh: jest.Mock };
+  let resolver: { resolve: Mock; refresh: Mock };
   let service: VeilleService;
 
   beforeEach(() => {
     prisma = {
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'u-1' }) },
       watchedSource: {
-        findMany: jest.fn(),
-        count: jest.fn().mockResolvedValue(0),
-        create: jest.fn(),
-        update: jest.fn(),
-        updateMany: jest.fn(),
-        findFirst: jest.fn(),
-        delete: jest.fn(),
+        findMany: vi.fn(),
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn(),
+        update: vi.fn(),
+        updateMany: vi.fn(),
+        findFirst: vi.fn(),
+        delete: vi.fn(),
       },
     };
-    resolver = { resolve: jest.fn(), refresh: jest.fn() };
+    resolver = { resolve: vi.fn(), refresh: vi.fn() };
     service = new VeilleService(prisma as never, resolver as never);
   });
 
@@ -598,7 +599,9 @@ describe('VeilleService', () => {
   });
 
   it("trace dans les logs l'échec d'écriture du cache, plutôt que de l'avaler sans trace", async () => {
-    const spy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const spy = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
     prisma.watchedSource.findMany.mockResolvedValue([
       source({ fetchedAt: new Date(Date.now() - CACHE_TTL_MS - 1000) }),
     ]);

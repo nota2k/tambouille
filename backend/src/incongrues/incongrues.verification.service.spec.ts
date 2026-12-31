@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { IncongruesVerificationService } from './incongrues.verification.service';
 
@@ -16,15 +17,15 @@ function userRow(overrides: Record<string, unknown> = {}) {
 
 function harnais(over: { user?: Record<string, unknown> } = {}) {
   const flarum = {
-    listPostsByAuthor: jest.fn().mockResolvedValue([]),
-    findUserId: jest.fn().mockResolvedValue(null),
-    readProfileAnswers: jest.fn().mockResolvedValue([]),
+    listPostsByAuthor: vi.fn().mockResolvedValue([]),
+    findUserId: vi.fn().mockResolvedValue(null),
+    readProfileAnswers: vi.fn().mockResolvedValue([]),
   };
   const prisma = {
     user: {
-      findUniqueOrThrow: jest.fn().mockResolvedValue(userRow(over.user ?? {})),
-      update: jest.fn().mockResolvedValue(userRow(over.user ?? {})),
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      findUniqueOrThrow: vi.fn().mockResolvedValue(userRow(over.user ?? {})),
+      update: vi.fn().mockResolvedValue(userRow(over.user ?? {})),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
   };
   const sujet = new IncongruesVerificationService(

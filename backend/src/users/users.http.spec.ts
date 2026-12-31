@@ -1,7 +1,17 @@
-jest.mock('../common/upload.utils', () => ({
-  deleteFromR2: jest.fn(),
-  r2StorageFor: jest.fn().mockReturnValue(undefined),
-  fileFilterFor: jest.fn(
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+vi.mock('../common/upload.utils', () => ({
+  deleteFromR2: vi.fn(),
+  r2StorageFor: vi.fn().mockReturnValue(undefined),
+  fileFilterFor: vi.fn(
     () =>
       (
         _req: unknown,
@@ -25,16 +35,16 @@ import {
 describe('UsersController, par ses routes', () => {
   let client: Client;
   const users = {
-    search: jest.fn(),
-    getPublicProfile: jest.fn(),
-    listFollowers: jest.fn(),
-    listFollowing: jest.fn(),
-    follow: jest.fn(),
-    unfollow: jest.fn(),
-    updateProfile: jest.fn(),
-    deleteAccount: jest.fn(),
-    updateAvatar: jest.fn(),
-    updateCover: jest.fn(),
+    search: vi.fn(),
+    getPublicProfile: vi.fn(),
+    listFollowers: vi.fn(),
+    listFollowing: vi.fn(),
+    follow: vi.fn(),
+    unfollow: vi.fn(),
+    updateProfile: vi.fn(),
+    deleteAccount: vi.fn(),
+    updateAvatar: vi.fn(),
+    updateCover: vi.fn(),
   };
 
   beforeAll(async () => {

@@ -1,3 +1,12 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { CommentsController } from './comments.controller';
 import { MixCommentsController } from './mix-comments.controller';
 import { CommentsService } from './comments.service';
@@ -9,7 +18,7 @@ import {
 
 describe('Les routes de commentaires', () => {
   let client: Client;
-  const service = { list: jest.fn(), create: jest.fn(), remove: jest.fn() };
+  const service = { list: vi.fn(), create: vi.fn(), remove: vi.fn() };
 
   beforeAll(async () => {
     client = await monterControleurs(

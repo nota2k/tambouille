@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { r2KeysOnly } from './r2-keys';
 
 describe('r2KeysOnly', () => {

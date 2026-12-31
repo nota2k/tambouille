@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { AudioLinkImporter, titleFromAudioPath } from './audio-link.importer';
 
 describe('AudioLinkImporter', () => {
@@ -46,7 +47,7 @@ describe('titleFromAudioPath', () => {
     ['/Ma%20%C3%A9mission.mp3', 'Ma émission'],
     ['/a/b/c.d.mp3', 'c.d'],
     ['/%E0%A4%A.mp3', '%E0%A4%A'],
-  ])('reads %p as %p', (path, expected) => {
+  ])('reads %s as %s', (path, expected) => {
     expect(titleFromAudioPath(path)).toBe(expected);
   });
 });

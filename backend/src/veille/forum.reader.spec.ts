@@ -1,12 +1,13 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FlarumClient } from '../imports/flarum.client';
 import { ForumReader } from './forum.reader';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
-const fetchMock = safeFetch as jest.Mock;
+const fetchMock = safeFetch as Mock;
 const FORUM = 'https://www.musiques-incongrues.net';
 
 /** Le vrai client, sur la vraie réponse gelée du forum : 24 discussions de

@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { XMLParser } from 'fast-xml-parser';
@@ -11,9 +20,9 @@ const parser = new XMLParser({ isArray: (name) => name === 'url' });
 
 function createPrismaMock() {
   return {
-    mix: { findMany: jest.fn().mockResolvedValue([]) },
-    user: { findMany: jest.fn().mockResolvedValue([]) },
-    playlist: { findMany: jest.fn().mockResolvedValue([]) },
+    mix: { findMany: vi.fn().mockResolvedValue([]) },
+    user: { findMany: vi.fn().mockResolvedValue([]) },
+    playlist: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
 

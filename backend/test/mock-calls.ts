@@ -1,4 +1,4 @@
-/** Un mock dont on relit les appels : `jest.fn()` comme `jest.spyOn()`. */
+/** Un mock dont on relit les appels : `vi.fn()` comme `vi.spyOn()`. */
 interface WithCalls {
   mock: { calls: unknown[][] };
 }

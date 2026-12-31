@@ -1,5 +1,7 @@
-jest.mock('../common/upload.utils', () => ({ deleteFromR2: jest.fn() }));
-jest.mock('./playlist-items', () => ({ appendMix: jest.fn() }));
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../common/upload.utils', () => ({ deleteFromR2: vi.fn() }));
+vi.mock('./playlist-items', () => ({ appendMix: vi.fn() }));
 
 import { Logger, NotFoundException } from '@nestjs/common';
 import { appendMix } from './playlist-items';
@@ -41,11 +43,11 @@ function harnais(options: { items?: SourceItem[]; registre?: Ligne[] } = {}) {
 
   const prisma = {
     playlistSource: {
-      findMany: jest.fn(() =>
+      findMany: vi.fn(() =>
         Promise.resolve(source.fetchedAt < ilYA(HEURE) ? [source] : []),
       ),
-      findUnique: jest.fn().mockResolvedValue(source),
-      updateMany: jest.fn(
+      findUnique: vi.fn().mockResolvedValue(source),
+      updateMany: vi.fn(
         ({
           where,
           data,
@@ -62,8 +64,8 @@ function harnais(options: { items?: SourceItem[]; registre?: Ligne[] } = {}) {
       ),
     },
     playlistSourceItem: {
-      findMany: jest.fn(() => Promise.resolve(registre.map((l) => ({ ...l })))),
-      create: jest.fn(({ data }: { data: Ligne }) => {
+      findMany: vi.fn(() => Promise.resolve(registre.map((l) => ({ ...l })))),
+      create: vi.fn(({ data }: { data: Ligne }) => {
         if (registre.some((l) => l.ref === data.ref)) {
           return Promise.reject(
             Object.assign(new Error('unique'), { code: 'P2002' }),
@@ -72,7 +74,7 @@ function harnais(options: { items?: SourceItem[]; registre?: Ligne[] } = {}) {
         registre.push({ ...data, updatedAt: new Date() });
         return Promise.resolve();
       }),
-      updateMany: jest.fn(
+      updateMany: vi.fn(
         ({
           where,
           data,
@@ -93,7 +95,7 @@ function harnais(options: { items?: SourceItem[]; registre?: Ligne[] } = {}) {
       ),
     },
     mix: {
-      findFirst: jest.fn(({ where }: { where: { sourceRef: string } }) =>
+      findFirst: vi.fn(({ where }: { where: { sourceRef: string } }) =>
         Promise.resolve(
           mixes.find((m) => m.sourceRef === where.sourceRef) ?? null,
         ),
@@ -101,15 +103,15 @@ function harnais(options: { items?: SourceItem[]; registre?: Ligne[] } = {}) {
     },
   };
   const imports = {
-    resolve: jest.fn((): Promise<unknown> =>
+    resolve: vi.fn((): Promise<unknown> =>
       Promise.resolve({ kind: 'list', items: liste.items }),
     ),
-    importItem: jest.fn((ref: string) =>
+    importItem: vi.fn((ref: string) =>
       Promise.resolve({ title: ref, sourceRef: `https://audio/${ref}` }),
     ),
   };
   const mixesService = {
-    createFromImport: jest.fn(
+    createFromImport: vi.fn(
       (_u: string, imp: { sourceRef: string }, playlistId: string) => {
         mixes.push({
           id: `m${mixes.length}`,
@@ -161,7 +163,7 @@ const connu = (ref: string): Ligne => ({
 
 describe('PlaylistSyncService', () => {
   beforeEach(() => {
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   });
 
   it('importe le seul épisode nouveau, daté comme sa source le dit', async () => {

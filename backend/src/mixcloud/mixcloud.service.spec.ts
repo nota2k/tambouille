@@ -1,4 +1,14 @@
 import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   BadGatewayException,
   BadRequestException,
   NotFoundException,
@@ -92,11 +102,11 @@ function cloudcastFixture(overrides: Record<string, unknown> = {}) {
 }
 
 describe('MixcloudService', () => {
-  let fetchMock: jest.Mock;
+  let fetchMock: Mock;
   let service: MixcloudService;
 
   beforeEach(() => {
-    fetchMock = jest
+    fetchMock = vi
       .fn()
       .mockResolvedValue(jsonResponse({ data: [cloudcastFixture()] }));
     global.fetch = fetchMock;
@@ -104,7 +114,7 @@ describe('MixcloudService', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   afterAll(() => {
@@ -420,7 +430,7 @@ describe('MixcloudService', () => {
      * request open for as long as it likes.
      */
     it('aborts a body that stalls after the headers have arrived', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       let signal: AbortSignal | undefined;
       fetchMock.mockImplementation((_url: string, options: RequestInit) => {
         signal = options.signal as AbortSignal;
@@ -432,7 +442,7 @@ describe('MixcloudService', () => {
       const settled = expect(
         service.listCloudcasts('Notamusic'),
       ).rejects.toBeInstanceOf(BadGatewayException);
-      await jest.advanceTimersByTimeAsync(PAST_THE_DEADLINE_MS);
+      await vi.advanceTimersByTimeAsync(PAST_THE_DEADLINE_MS);
 
       expect(signal?.aborted).toBe(true);
       await settled;

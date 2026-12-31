@@ -1,3 +1,12 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type MockInstance,
+} from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 
 /**
@@ -6,7 +15,7 @@ import { BadRequestException } from '@nestjs/common';
  * test should need credentials: everything it exports here only configures the
  * route decorators, and nothing in these tests uploads.
  */
-jest.mock('../common/upload.utils', () => ({
+vi.mock('../common/upload.utils', () => ({
   AUDIO_MIME_TYPES: [],
   IMAGE_MIME_TYPES: [],
   COVER_MAX_BYTES: 0,
@@ -14,11 +23,11 @@ jest.mock('../common/upload.utils', () => ({
   r2StorageByField: () => ({}),
   fileFilterFor: () => () => undefined,
   fileFilterByField: () => () => undefined,
-  putBufferToR2: jest.fn(),
+  putBufferToR2: vi.fn(),
   // Imported by `mixes.service`, which this file pulls in for
   // `assertExactlyOneAudioSource`. Absent from the mock, it would be
   // `undefined` and only blow up the day someone adds a delete test here.
-  deleteFromR2: jest.fn().mockResolvedValue(undefined),
+  deleteFromR2: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { MixesController } from './mixes.controller';
@@ -39,14 +48,14 @@ import type { IncongruesSyncService } from '../incongrues/incongrues.sync.servic
  */
 function createServiceMock() {
   return {
-    update: jest.fn().mockResolvedValue({ id: 'mix-1' }),
-    assertCanEdit: jest.fn().mockResolvedValue(undefined),
-    assertOwnPlaylist: jest.fn().mockResolvedValue(undefined),
+    update: vi.fn().mockResolvedValue({ id: 'mix-1' }),
+    assertCanEdit: vi.fn().mockResolvedValue(undefined),
+    assertOwnPlaylist: vi.fn().mockResolvedValue(undefined),
     // Faithful to the real service: it enforces the same rule, so removing the
     // controller's early check does not make this request start succeeding —
     // it only makes it succeed *later*, after the cover has been written. That
     // is what leaves the ordering assertion below as the one that fails.
-    create: jest.fn(
+    create: vi.fn(
       (
         userId: string,
         dto: { sourceType?: string; sourceRef?: string },
@@ -60,8 +69,8 @@ function createServiceMock() {
         return Promise.resolve({ id: 'new-mix', ...dto, ...files });
       },
     ),
-    findBySource: jest.fn().mockResolvedValue(null),
-    findAll: jest.fn().mockResolvedValue({ items: [], total: 0 }),
+    findBySource: vi.fn().mockResolvedValue(null),
+    findAll: vi.fn().mockResolvedValue({ items: [], total: 0 }),
   };
 }
 
@@ -72,8 +81,8 @@ function createServiceMock() {
  */
 function createIncongruesMock() {
   return {
-    syncDepuisSonnerie: jest.fn().mockResolvedValue(0),
-    syncAllRattrapageHoraire: jest.fn().mockResolvedValue(0),
+    syncDepuisSonnerie: vi.fn().mockResolvedValue(0),
+    syncAllRattrapageHoraire: vi.fn().mockResolvedValue(0),
   };
 }
 
@@ -86,7 +95,7 @@ function createIncongruesMock() {
  */
 function createCoverImportMock() {
   const service = new CoverImportService();
-  jest.spyOn(service, 'importFromUrl').mockResolvedValue('covers/imported.jpg');
+  vi.spyOn(service, 'importFromUrl').mockResolvedValue('covers/imported.jpg');
   return service;
 }
 
@@ -106,18 +115,18 @@ const QUERY_PAR_DEFAUT: QueryMixesDto = {};
 describe('MixesController', () => {
   let mixesService: ReturnType<typeof createServiceMock>;
   let coverImport: ReturnType<typeof createCoverImportMock>;
-  let importFromUrl: jest.SpyInstance;
+  let importFromUrl: MockInstance;
   let incongrues: ReturnType<typeof createIncongruesMock>;
-  let playlistSync: { refreshDue: jest.Mock };
+  let playlistSync: { refreshDue: Mock };
   let controller: MixesController;
 
   beforeEach(() => {
     mixesService = createServiceMock();
     coverImport = createCoverImportMock();
     // Déjà simulée ci-dessus : `spyOn` rend le même mock, sans le remplacer.
-    importFromUrl = jest.spyOn(coverImport, 'importFromUrl');
+    importFromUrl = vi.spyOn(coverImport, 'importFromUrl');
     incongrues = createIncongruesMock();
-    playlistSync = { refreshDue: jest.fn() };
+    playlistSync = { refreshDue: vi.fn() };
     controller = new MixesController(
       mixesService as unknown as MixesService,
       coverImport,
@@ -174,7 +183,7 @@ describe('MixesController', () => {
     });
 
     it("dit quand la pochette demandée n'a pas pu être importée", async () => {
-      (coverImport.importFromUrl as jest.Mock).mockResolvedValue(null);
+      (coverImport.importFromUrl as Mock).mockResolvedValue(null);
       await expect(
         controller.update('mix-1', USER_ID, {
           coverSourceUrl: COVER_SOURCE_URL,
@@ -195,7 +204,7 @@ describe('MixesController', () => {
     });
 
     it('un import raté laisse la pochette actuelle', async () => {
-      (coverImport.importFromUrl as jest.Mock).mockResolvedValue(null);
+      (coverImport.importFromUrl as Mock).mockResolvedValue(null);
       await controller.update('mix-1', USER_ID, {
         coverSourceUrl: COVER_SOURCE_URL,
       });

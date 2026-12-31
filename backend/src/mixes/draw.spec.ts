@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { type Candidate, drawMixes } from './draw';
 
 /** Un hasard qui se rejoue : le même départ donne la même suite. */

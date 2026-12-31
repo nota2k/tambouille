@@ -1,10 +1,20 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+  type MockedFunction,
+} from 'vitest';
+
 /**
  * `upload.utils` builds its R2 client at module load and demands the R2_*
  * variables. The service now imports it for cleanup; no unit test should need
  * credentials, and none of these tests delete anything for real.
  */
-jest.mock('../common/upload.utils', () => ({
-  deleteFromR2: jest.fn().mockResolvedValue(undefined),
+vi.mock('../common/upload.utils', () => ({
+  deleteFromR2: vi.fn().mockResolvedValue(undefined),
 }));
 
 import {
@@ -27,7 +37,7 @@ import { callArg } from '../../test/mock-calls';
 /** `createFromImport` ne touche jamais R2 lui-même : la résolution de
  *  pochette est déléguée, donc simulée ici sans vrai fetch. */
 function createCoverImportMock() {
-  return { resolveCoverUrl: jest.fn().mockResolvedValue(undefined) };
+  return { resolveCoverUrl: vi.fn().mockResolvedValue(undefined) };
 }
 
 /**
@@ -39,34 +49,34 @@ function createCoverImportMock() {
 function createPrismaMock() {
   return {
     mix: {
-      findUnique: jest.fn(),
+      findUnique: vi.fn(),
       // `create` interroge les slugs déjà pris du compte avant d'en choisir un.
       // Sans valeur par défaut, chaque test de création devrait s'en occuper
       // alors qu'aucun ne parle de slug : `null` veut dire « la place est libre ».
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn(),
-      count: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn(),
+      count: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
     },
     favorite: {
-      findMany: jest.fn(),
-      count: jest.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
     },
     playHistory: {
-      upsert: jest.fn(),
-      findMany: jest.fn(),
-      groupBy: jest.fn(),
+      upsert: vi.fn(),
+      findMany: vi.fn(),
+      groupBy: vi.fn(),
     },
     follow: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
-    playlist: { findUnique: jest.fn(), findMany: jest.fn() },
-    playlistItem: { findFirst: jest.fn().mockResolvedValue(null) },
-    $queryRaw: jest.fn(),
+    playlist: { findUnique: vi.fn(), findMany: vi.fn() },
+    playlistItem: { findFirst: vi.fn().mockResolvedValue(null) },
+    $queryRaw: vi.fn(),
     deletedSource: {
-      upsert: jest.fn(),
+      upsert: vi.fn(),
     },
   };
 }
@@ -238,12 +248,10 @@ describe('MixesService', () => {
       sourcePageUrl: 'https://www.musiques-incongrues.net/d/15617-x',
     };
 
-    let creer: jest.SpyInstance;
+    let creer: MockInstance;
 
     beforeEach(() => {
-      creer = jest
-        .spyOn(service, 'create')
-        .mockResolvedValue(mixRow() as never);
+      creer = vi.spyOn(service, 'create').mockResolvedValue(mixRow() as never);
     });
 
     it('encode les tags en chaîne et la tracklist en JSON, comme le formulaire', async () => {
@@ -1407,7 +1415,7 @@ describe('assertExactlyOneAudioSource', () => {
 });
 
 describe('remove', () => {
-  const asMock = deleteFromR2 as jest.MockedFunction<typeof deleteFromR2>;
+  const asMock = deleteFromR2 as MockedFunction<typeof deleteFromR2>;
 
   beforeEach(() => {
     asMock.mockClear();
@@ -1421,7 +1429,7 @@ describe('remove', () => {
       prisma,
       service: new MixesService(
         prisma as unknown as PrismaService,
-        { resolveCoverUrl: jest.fn() } as unknown as CoverImportService,
+        { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
       ),
     };
   }
@@ -1541,7 +1549,7 @@ describe('remove', () => {
     prisma.mix.findUnique.mockResolvedValue(null);
     const service = new MixesService(
       prisma as unknown as PrismaService,
-      { resolveCoverUrl: jest.fn() } as unknown as CoverImportService,
+      { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
     );
 
     await expect(service.remove(MIX_ID, USER_ID)).rejects.toBeInstanceOf(
@@ -1552,7 +1560,7 @@ describe('remove', () => {
 });
 
 describe('update — the cover it replaces', () => {
-  const asMock = deleteFromR2 as jest.MockedFunction<typeof deleteFromR2>;
+  const asMock = deleteFromR2 as MockedFunction<typeof deleteFromR2>;
   const OLD_COVER = 'covers/old-1111.jpg';
   const NEW_COVER = 'covers/new-2222.jpg';
 
@@ -1567,7 +1575,7 @@ describe('update — the cover it replaces', () => {
       prisma,
       service: new MixesService(
         prisma as unknown as PrismaService,
-        { resolveCoverUrl: jest.fn() } as unknown as CoverImportService,
+        { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
       ),
     };
   }
@@ -1627,7 +1635,7 @@ describe('update — the cover it replaces', () => {
     prisma.mix.update.mockRejectedValue(new Error('write failed'));
     const service = new MixesService(
       prisma as unknown as PrismaService,
-      { resolveCoverUrl: jest.fn() } as unknown as CoverImportService,
+      { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
     );
 
     await expect(
@@ -1659,7 +1667,7 @@ describe('MixesService.resolveAudio', () => {
     prisma.mix.findUnique.mockResolvedValue(mix);
     return new MixesService(
       prisma as unknown as PrismaService,
-      { resolveCoverUrl: jest.fn() } as unknown as CoverImportService,
+      { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
     );
   }
 
@@ -1749,16 +1757,14 @@ describe('MixesService — favoris, écoutes récentes, adresses et tags', () =>
     const prisma = {
       ...createPrismaMock(),
       favorite: {
-        upsert: jest.fn(),
-        deleteMany: jest.fn(),
+        upsert: vi.fn(),
+        deleteMany: vi.fn(),
       },
       playHistory: {
-        findMany: jest.fn().mockResolvedValue([{ mix: mixRow() }]),
-        count: jest.fn().mockResolvedValue(21),
+        findMany: vi.fn().mockResolvedValue([{ mix: mixRow() }]),
+        count: vi.fn().mockResolvedValue(21),
       },
-      $queryRaw: jest
-        .fn()
-        .mockResolvedValue([{ tag: 'dub' }, { tag: 'house' }]),
+      $queryRaw: vi.fn().mockResolvedValue([{ tag: 'dub' }, { tag: 'house' }]),
     };
     return {
       prisma,

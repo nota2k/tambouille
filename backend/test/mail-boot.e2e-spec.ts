@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INestApplication, type Type } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
@@ -6,10 +7,9 @@ import { Test, TestingModule } from '@nestjs/testing';
  * reads its R2 variables at module scope, so a static import here would
  * evaluate them before `beforeAll` had a chance to set them.
  */
-function loadAppModule(): Type<unknown> {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const loaded = require('./../src/app.module') as { AppModule: Type<unknown> };
-  return loaded.AppModule;
+async function loadAppModule(): Promise<Type<unknown>> {
+  const { AppModule } = await import('./../src/app.module.js');
+  return AppModule;
 }
 
 /**
@@ -59,7 +59,7 @@ describe('Mail boot (e2e)', () => {
   });
 
   it('starts even though the SMTP relay is unreachable', async () => {
-    const AppModule = loadAppModule();
+    const AppModule = await loadAppModule();
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -76,7 +76,7 @@ describe('Mail boot (e2e)', () => {
     // value survives where an absent one would not.
     process.env.SMTP_PORT = 'abc';
 
-    const AppModule = loadAppModule();
+    const AppModule = await loadAppModule();
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();

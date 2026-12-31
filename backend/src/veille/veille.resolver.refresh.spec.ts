@@ -1,22 +1,23 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { VeilleResolver } from './veille.resolver';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 
 // Fichier séparé de `veille.resolver.spec.ts` (déjà en cours de modification
 // dans une autre session sur cette branche) plutôt que d'y ajouter ce cas :
 // il ne touche qu'à `refresh`, une méthode que ce fichier ne teste pas encore.
 describe('VeilleResolver.refresh — I4', () => {
-  let bandcamp: { matches: jest.Mock; read: jest.Mock };
-  let imports: { resolve: jest.Mock; importerFor: jest.Mock };
-  let forum: { matches: jest.Mock; read: jest.Mock };
+  let bandcamp: { matches: Mock; read: Mock };
+  let imports: { resolve: Mock; importerFor: Mock };
+  let forum: { matches: Mock; read: Mock };
   let resolver: VeilleResolver;
 
   beforeEach(() => {
-    forum = { matches: jest.fn().mockReturnValue(false), read: jest.fn() };
-    bandcamp = { matches: jest.fn().mockReturnValue(false), read: jest.fn() };
+    forum = { matches: vi.fn().mockReturnValue(false), read: vi.fn() };
+    bandcamp = { matches: vi.fn().mockReturnValue(false), read: vi.fn() };
     imports = {
-      resolve: jest.fn(),
-      importerFor: jest.fn().mockReturnValue({ name: 'podcast' }),
+      resolve: vi.fn(),
+      importerFor: vi.fn().mockReturnValue({ name: 'podcast' }),
     };
     resolver = new VeilleResolver(
       bandcamp as never,

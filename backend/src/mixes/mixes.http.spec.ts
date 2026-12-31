@@ -1,4 +1,14 @@
-jest.mock('../common/upload.utils', () => ({
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+vi.mock('../common/upload.utils', () => ({
   AUDIO_MIME_TYPES: [],
   IMAGE_MIME_TYPES: [],
   COVER_MAX_BYTES: 0,
@@ -6,7 +16,7 @@ jest.mock('../common/upload.utils', () => ({
   r2StorageByField: () => undefined,
   fileFilterFor: () => undefined,
   fileFilterByField: () => undefined,
-  deleteFromR2: jest.fn(),
+  deleteFromR2: vi.fn(),
 }));
 
 import { MenuController } from './menu.controller';
@@ -29,30 +39,30 @@ const DEFAUTS = { page: 1, limit: 20 };
 describe('MixesController, par ses routes', () => {
   let client: Client;
   const mixes = {
-    findAll: jest.fn(),
-    listFavorites: jest.fn(),
-    listRecentlyPlayed: jest.fn(),
-    listFollowingFeed: jest.fn(),
-    findAllTags: jest.fn(),
-    findBySource: jest.fn(),
-    findBySlug: jest.fn(),
-    findOne: jest.fn(),
-    resolveAudio: jest.fn(),
-    listSuggestions: jest.fn(),
-    listByArtist: jest.fn(),
-    registerPlay: jest.fn(),
-    addFavorite: jest.fn(),
-    removeFavorite: jest.fn(),
-    remove: jest.fn(),
+    findAll: vi.fn(),
+    listFavorites: vi.fn(),
+    listRecentlyPlayed: vi.fn(),
+    listFollowingFeed: vi.fn(),
+    findAllTags: vi.fn(),
+    findBySource: vi.fn(),
+    findBySlug: vi.fn(),
+    findOne: vi.fn(),
+    resolveAudio: vi.fn(),
+    listSuggestions: vi.fn(),
+    listByArtist: vi.fn(),
+    registerPlay: vi.fn(),
+    addFavorite: vi.fn(),
+    removeFavorite: vi.fn(),
+    remove: vi.fn(),
   };
   const menu = {
-    findToday: jest.fn(),
-    findRandom: jest.fn(),
-    listArrivals: jest.fn(),
+    findToday: vi.fn(),
+    findRandom: vi.fn(),
+    listArrivals: vi.fn(),
   };
-  const source = { refetch: jest.fn() };
-  const playlistSync = { refreshDue: jest.fn() };
-  const incongrues = { syncAllRattrapageHoraire: jest.fn() };
+  const source = { refetch: vi.fn() };
+  const playlistSync = { refreshDue: vi.fn() };
+  const incongrues = { syncAllRattrapageHoraire: vi.fn() };
 
   const r2PublicUrl = process.env.R2_PUBLIC_URL;
 

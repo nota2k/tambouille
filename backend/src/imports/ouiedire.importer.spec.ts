@@ -1,3 +1,5 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+
 // Fixtures frozen from https://ouiedire.net/emission/ailleurs-331 (2026, carries
 // both FLAC and MP3) and .../ailleurs-52 (2014, MP3 only). Between them they
 // cover the two shapes the site has served over twelve years.
@@ -11,7 +13,7 @@ import {
 } from './ouiedire.importer';
 import { parseTimecode } from '../common/timecode';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
 function fixture(name: string): string {
@@ -48,7 +50,7 @@ describe('parseTimecode', () => {
     ['3:00', 180],
     ['', null],
     ['pas un timecode', null],
-  ])('reads %p as %p', (raw, expected) => {
+  ])('reads %s as %s', (raw, expected) => {
     expect(parseTimecode(raw)).toBe(expected);
   });
 });
@@ -241,8 +243,8 @@ describe('parseEmissionPage', () => {
  */
 describe('OuiedireImporter.resolve', () => {
   beforeEach(() => {
-    (safeFetch as jest.Mock).mockReset();
-    (safeFetch as jest.Mock).mockResolvedValue({
+    (safeFetch as Mock).mockReset();
+    (safeFetch as Mock).mockResolvedValue({
       body: Buffer.from(RECENT, 'utf8'),
     });
   });
@@ -265,7 +267,7 @@ describe('OuiedireImporter.resolve', () => {
   });
 
   it("laisse l'artiste vide quand le titre de la page n'en donne pas", async () => {
-    (safeFetch as jest.Mock).mockResolvedValue({
+    (safeFetch as Mock).mockResolvedValue({
       body: Buffer.from(
         `<html><head>
           <meta property="og:title" content="Ouïedire Ailleurs - Émission #001 : Sans auteur" />

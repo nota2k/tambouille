@@ -1,3 +1,4 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   extractEmbed,
   forumMember,
@@ -156,21 +157,21 @@ function discussion(over: Partial<FlarumDiscussion> = {}): FlarumDiscussion {
 function importeur(
   over: {
     discussion?: FlarumDiscussion;
-    mixcloud?: jest.Mock;
-    soundcloud?: jest.Mock;
+    mixcloud?: Mock;
+    soundcloud?: Mock;
   } = {},
 ) {
   const flarum = {
-    getDiscussion: jest.fn().mockResolvedValue(over.discussion ?? discussion()),
-    listByAuthor: jest.fn(),
+    getDiscussion: vi.fn().mockResolvedValue(over.discussion ?? discussion()),
+    listByAuthor: vi.fn(),
   };
   const mixcloud = {
-    importItem: over.mixcloud ?? jest.fn().mockResolvedValue(DEPUIS_MIXCLOUD),
+    importItem: over.mixcloud ?? vi.fn().mockResolvedValue(DEPUIS_MIXCLOUD),
   };
   const soundcloud = {
     importItem:
       over.soundcloud ??
-      jest
+      vi
         .fn()
         .mockResolvedValue({ ...DEPUIS_MIXCLOUD, sourceType: 'soundcloud' }),
   };
@@ -230,7 +231,7 @@ describe('MusiquesIncongruesImporter', () => {
     const dix = Array.from({ length: 10 }, (_, i) => `tag${i}`);
     const { sujet } = importeur({
       discussion: discussion({ termNames: ['Radio'] }),
-      mixcloud: jest.fn().mockResolvedValue({ ...DEPUIS_MIXCLOUD, tags: dix }),
+      mixcloud: vi.fn().mockResolvedValue({ ...DEPUIS_MIXCLOUD, tags: dix }),
     });
     const mix = await sujet.importItem('15617');
 

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { stripHtml } from './strip-html';
 
 describe('stripHtml', () => {

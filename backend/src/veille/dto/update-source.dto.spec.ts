@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { UpdateSourceDto } from './update-source.dto';
 
 describe('UpdateSourceDto — label (P2)', () => {

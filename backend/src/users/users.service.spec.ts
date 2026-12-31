@@ -1,4 +1,6 @@
-jest.mock('../common/upload.utils', () => ({ deleteFromR2: jest.fn() }));
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../common/upload.utils', () => ({ deleteFromR2: vi.fn() }));
 
 import {
   BadRequestException,
@@ -17,7 +19,7 @@ describe('UsersService.getPublicProfile', () => {
   function harnais() {
     const prisma = {
       user: {
-        findUnique: jest.fn().mockResolvedValue({
+        findUnique: vi.fn().mockResolvedValue({
           id: 'u1',
           username: 'nota',
           displayName: 'Nota',
@@ -35,10 +37,10 @@ describe('UsersService.getPublicProfile', () => {
         }),
       },
       mix: {
-        aggregate: jest.fn().mockResolvedValue({ _sum: { durationSec: null } }),
-        findMany: jest.fn().mockResolvedValue([]),
+        aggregate: vi.fn().mockResolvedValue({ _sum: { durationSec: null } }),
+        findMany: vi.fn().mockResolvedValue([]),
       },
-      follow: { findUnique: jest.fn().mockResolvedValue(null) },
+      follow: { findUnique: vi.fn().mockResolvedValue(null) },
     };
     return { sujet: new UsersService(prisma as never), prisma };
   }
@@ -112,25 +114,25 @@ describe('UsersService', () => {
   function harnais() {
     const prisma = {
       user: {
-        findUnique: jest.fn().mockResolvedValue(COMPTE),
-        findUniqueOrThrow: jest.fn().mockResolvedValue(COMPTE),
-        findMany: jest.fn().mockResolvedValue([]),
-        update: jest.fn(),
-        delete: jest.fn(),
+        findUnique: vi.fn().mockResolvedValue(COMPTE),
+        findUniqueOrThrow: vi.fn().mockResolvedValue(COMPTE),
+        findMany: vi.fn().mockResolvedValue([]),
+        update: vi.fn(),
+        delete: vi.fn(),
       },
       mix: {
-        aggregate: jest.fn().mockResolvedValue({ _sum: { durationSec: 7200 } }),
-        findMany: jest.fn().mockResolvedValue([{ tags: ['dub'] }]),
+        aggregate: vi.fn().mockResolvedValue({ _sum: { durationSec: 7200 } }),
+        findMany: vi.fn().mockResolvedValue([{ tags: ['dub'] }]),
       },
       follow: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
-        count: jest.fn().mockResolvedValue(0),
-        upsert: jest.fn(),
-        deleteMany: jest.fn(),
+        findUnique: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
+        upsert: vi.fn(),
+        deleteMany: vi.fn(),
       },
       playlist: {
-        findMany: jest.fn().mockResolvedValue([{ coverUrl: 'covers/c.webp' }]),
+        findMany: vi.fn().mockResolvedValue([{ coverUrl: 'covers/c.webp' }]),
       },
     };
     return { sujet: new UsersService(prisma as never), prisma };

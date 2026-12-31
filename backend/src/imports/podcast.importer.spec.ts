@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 // Fixture frozen from https://ouiedire.net/feed — the radio named in the design
 // doc. The path given in the plan (/feed/podcast) answers 404; this one serves
 // `application/rss+xml`. Worth knowing what it does NOT carry: no `itunes:`
@@ -21,7 +23,7 @@ describe('parseItunesDuration', () => {
     ['', undefined],
     [undefined, undefined],
     ['not a duration', undefined],
-  ])('reads %p as %p', (raw, expected) => {
+  ])('reads %s as %s', (raw, expected) => {
     expect(parseItunesDuration(raw)).toBe(expected);
   });
 });

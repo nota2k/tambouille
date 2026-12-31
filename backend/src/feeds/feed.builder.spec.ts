@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { XMLParser } from 'fast-xml-parser';
 import { buildRssFeed } from './feed.builder';
 import type { FeedChannel, FeedItem } from './feed.types';

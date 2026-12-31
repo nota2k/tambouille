@@ -1,3 +1,5 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+
 // Fixture gelée depuis https://squarepusher.bandcamp.com/music (curl, 2026-08-29).
 // Elle porte la forme moderne : un <ol id="music-grid" data-client-items='[…]'>
 // dont chaque entrée a `page_url`, `title`, `art_id`. Les pages de label
@@ -46,10 +48,10 @@ import {
   parseBandcampMusicPage,
 } from './bandcamp.reader';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
-const fetchMock = safeFetch as jest.Mock;
+const fetchMock = safeFetch as Mock;
 
 const MUSIC = readFileSync(
   join(__dirname, '__fixtures__', 'bandcamp-music.html'),

@@ -1,30 +1,43 @@
-const prisma = {
-  user: { findFirst: jest.fn() },
-  playlist: { findFirst: jest.fn() },
-  mix: { findFirst: jest.fn() },
-  $disconnect: jest.fn(),
-};
-const r2 = { putStreamToR2: jest.fn(), deleteFromR2: jest.fn() };
-const createMix = jest.fn();
-const createPlaylist = jest.fn();
-const getPost = jest.fn();
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-jest.mock('../prisma/prisma.service', () => ({
-  PrismaService: jest.fn(() => prisma),
+const { prisma, r2, createMix, createPlaylist, getPost } = vi.hoisted(() => {
+  const prisma = {
+    user: { findFirst: vi.fn() },
+    playlist: { findFirst: vi.fn() },
+    mix: { findFirst: vi.fn() },
+    $disconnect: vi.fn(),
+  };
+  const r2 = { putStreamToR2: vi.fn(), deleteFromR2: vi.fn() };
+  const createMix = vi.fn();
+  const createPlaylist = vi.fn();
+  const getPost = vi.fn();
+  return { prisma, r2, createMix, createPlaylist, getPost };
+});
+
+vi.mock('../prisma/prisma.service', () => ({
+  PrismaService: vi.fn(function () {
+    return prisma;
+  }),
 }));
-jest.mock('../common/upload.utils', () => r2);
-jest.mock('../mixes/mixes.service', () => ({
-  MixesService: jest.fn(() => ({ create: createMix })),
+vi.mock('../common/upload.utils', () => r2);
+vi.mock('../mixes/mixes.service', () => ({
+  MixesService: vi.fn(function () {
+    return { create: createMix };
+  }),
 }));
-jest.mock('../mixes/cover-import.service', () => ({
-  CoverImportService: jest.fn(),
+vi.mock('../mixes/cover-import.service', () => ({
+  CoverImportService: vi.fn(),
 }));
-jest.mock('../playlists/playlists.service', () => ({
-  PlaylistsService: jest.fn(() => ({ create: createPlaylist })),
+vi.mock('../playlists/playlists.service', () => ({
+  PlaylistsService: vi.fn(function () {
+    return { create: createPlaylist };
+  }),
 }));
-jest.mock('../imports/flarum.client', () => ({
+vi.mock('../imports/flarum.client', () => ({
   FORUM_ORIGIN: 'https://www.musiques-incongrues.net',
-  FlarumClient: jest.fn(() => ({ getPost })),
+  FlarumClient: vi.fn(function () {
+    return { getPost };
+  }),
 }));
 
 import { mkdtemp, rm, writeFile } from 'fs/promises';
@@ -63,7 +76,7 @@ const EPISODES = [
 ];
 
 beforeEach(async () => {
-  jest.clearAllMocks();
+  vi.clearAllMocks();
   dossier = await mkdtemp(join(tmpdir(), 'archives-'));
   await writeFile(join(dossier, 'a.mp3'), 'aaaa');
   await writeFile(join(dossier, 'b.mp3'), 'bb');
@@ -151,12 +164,12 @@ it('refuse un manifeste qui sortirait du dossier', () => {
 
 describe('openAudio en WebDAV', () => {
   const repond = (corps: string, type: string) =>
-    jest.spyOn(global, 'fetch').mockResolvedValue(
+    vi.spyOn(global, 'fetch').mockResolvedValue(
       new Response(corps, {
         headers: { 'content-type': type, 'content-length': '4' },
       }),
     );
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('encode le nom du fichier', async () => {
     const appel = repond('aaaa', 'audio/mpeg');

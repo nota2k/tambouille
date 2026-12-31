@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ForbiddenException,
@@ -8,9 +9,9 @@ import type { PrismaService } from '../prisma/prisma.service';
 import type { ImportsService } from '../imports/imports.service';
 
 function harnais(mix: Record<string, unknown> | null) {
-  const prisma = { mix: { findUnique: jest.fn().mockResolvedValue(mix) } };
+  const prisma = { mix: { findUnique: vi.fn().mockResolvedValue(mix) } };
   const imports = {
-    refetch: jest.fn().mockResolvedValue({
+    refetch: vi.fn().mockResolvedValue({
       title: 'relu',
       sourceRef: 'https://ouiedire.net/a.mp3',
     }),
