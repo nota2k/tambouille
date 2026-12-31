@@ -12,6 +12,13 @@ updates:
     commit-message: { prefix: "fix(backend)", prefix-development: "chore(backend)" }
     groups:
       mineures: { update-types: [minor, patch] }
+      # Les paquets NestJS exigent la même majeure : séparés, ils ne s'installent pas.
+      nestjs: { patterns: ["@nestjs/*"] }
+    # `@types/node` décrit le Node du serveur (22, Plesk) : une majeure de plus laisserait
+    # passer au typage des fonctions absentes en production.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -20,6 +27,13 @@ updates:
     commit-message: { prefix: "fix(frontend)", prefix-development: "chore(frontend)" }
     groups:
       mineures: { update-types: [minor, patch] }
+      # `@vitest/coverage-v8` exige la version exacte de `vitest`.
+      vitest: { patterns: ["vitest", "@vitest/*"] }
+    # `@types/node` décrit le Node du serveur (22, Plesk) : une majeure de plus laisserait
+    # passer au typage des fonctions absentes en production.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /

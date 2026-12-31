@@ -291,8 +291,7 @@ onBeforeUnmount(dropPreview)
               target="_blank"
               rel="noopener noreferrer"
               class="font-bold hover:underline"
-              >{{ playlist.source.label }}</a
-            ><template v-if="playlist.source.fetchedAt"
+              >{{ playlist.source.label }}</a><template v-if="playlist.source.fetchedAt"
               >, relue le {{ formatMoment(playlist.source.fetchedAt) }}</template
             >.
           </p>
