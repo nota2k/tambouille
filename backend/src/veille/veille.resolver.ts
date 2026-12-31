@@ -3,6 +3,7 @@ import { ImportsService } from '../imports/imports.service';
 import { safeFetch } from '../common/safe-fetch';
 import type { SourceItem } from '../imports/source-importer';
 import { BandcampReader } from './bandcamp.reader';
+import { ForumReader } from './forum.reader';
 import {
   MAX_ITEMS_PER_SOURCE,
   type ResolvedSource,
@@ -112,6 +113,7 @@ export class VeilleResolver {
   constructor(
     private readonly bandcamp: BandcampReader,
     private readonly imports: ImportsService,
+    private readonly forum: ForumReader,
   ) {}
 
   async resolve(rawUrl: string): Promise<ResolvedSource> {
@@ -135,6 +137,9 @@ export class VeilleResolver {
 
     if (this.bandcamp.matches(parsed)) {
       return this.bandcamp.read(parsed);
+    }
+    if (this.forum.matches(parsed)) {
+      return this.forum.read(parsed);
     }
 
     const direct = await this.viaImports(url);

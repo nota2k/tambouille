@@ -65,10 +65,12 @@ describe('canonicalUrl', () => {
 describe('VeilleResolver', () => {
   let bandcamp: { matches: jest.Mock; read: jest.Mock };
   let imports: { resolve: jest.Mock; importerFor: jest.Mock };
+  let forum: { matches: jest.Mock; read: jest.Mock };
   let resolver: VeilleResolver;
 
   beforeEach(() => {
     fetchMock.mockReset();
+    forum = { matches: jest.fn().mockReturnValue(false), read: jest.fn() };
     bandcamp = { matches: jest.fn().mockReturnValue(false), read: jest.fn() };
     // Par défaut le fourre-tout réclame l'URL, comme `PodcastImporter` le fait
     // réellement pour toute adresse https : ça garde le sens des tests qui ne
@@ -77,7 +79,11 @@ describe('VeilleResolver', () => {
       resolve: jest.fn(),
       importerFor: jest.fn().mockReturnValue({ name: 'podcast' }),
     };
-    resolver = new VeilleResolver(bandcamp as never, imports as never);
+    resolver = new VeilleResolver(
+      bandcamp as never,
+      imports as never,
+      forum as never,
+    );
   });
 
   it('passe la main à Bandcamp quand l’hôte est le sien', async () => {
@@ -167,6 +173,18 @@ describe('VeilleResolver', () => {
     );
     expect(resolved.url).toBe('https://blog.test/rss.xml');
     expect(resolved.items).toHaveLength(1);
+  });
+
+  it('passe la main au forum pour l’adresse d’un membre', async () => {
+    forum.matches.mockReturnValue(true);
+    forum.read.mockResolvedValue({ resolver: 'musiques-incongrues' });
+
+    const resolved = await resolver.resolve(
+      'https://www.musiques-incongrues.net/atom/u/mbertier/posts',
+    );
+
+    expect(resolved.resolver).toBe('musiques-incongrues');
+    expect(imports.resolve).not.toHaveBeenCalled();
   });
 
   it('dit quoi donner quand aucun maillon ne trouve de liste', async () => {

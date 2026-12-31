@@ -8,15 +8,21 @@ jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
 describe('VeilleResolver.refresh — I4', () => {
   let bandcamp: { matches: jest.Mock; read: jest.Mock };
   let imports: { resolve: jest.Mock; importerFor: jest.Mock };
+  let forum: { matches: jest.Mock; read: jest.Mock };
   let resolver: VeilleResolver;
 
   beforeEach(() => {
+    forum = { matches: jest.fn().mockReturnValue(false), read: jest.fn() };
     bandcamp = { matches: jest.fn().mockReturnValue(false), read: jest.fn() };
     imports = {
       resolve: jest.fn(),
       importerFor: jest.fn().mockReturnValue({ name: 'podcast' }),
     };
-    resolver = new VeilleResolver(bandcamp as never, imports as never);
+    resolver = new VeilleResolver(
+      bandcamp as never,
+      imports as never,
+      forum as never,
+    );
   });
 
   it('relit l’URL stockée telle quelle, query comprise, sans la recanonicaliser', async () => {
