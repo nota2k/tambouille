@@ -1,4 +1,10 @@
-# Proposal
+---
+summary: >-
+  Un compte peut réunir les épisodes d'une émission dans une chaîne, qui se suit seule.
+  Elle a sa page et son flux RSS, et peut se remplir depuis une source reliée.
+---
+
+Issue served: none
 
 ## Why
 
