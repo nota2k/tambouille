@@ -17,7 +17,24 @@ Motivation, décisions et suppositions : voir proposal.md. Ce que le code impose
 - **Mixcloud ne liste que 50 cloudcasts**, donc une liste est une fenêtre, pas un historique.
 - **`findBySource` cherche dans tous les comptes**, et sert à la fois au formulaire et à la
   synchronisation du forum.
+- **Un défaut à corriger avant** : `findBySource` compare aussi l'adresse de la page source. Pour un
+  podcast c'est celle du flux : dès qu'un épisode est en ligne, le formulaire refuse tous les
+  autres. Un item Archive.org à plusieurs fichiers est dans le même cas. Constaté à la lecture, pas
+  reproduit. Ce défaut existe sans les chaînes et mérite sa propre PR.
 - Au déploiement, l'ancien code tourne un instant sur le nouveau schéma.
+
+### Si une supposition est refusée
+
+| # | Ce qui change |
+|---|---|
+| S1 | Une table de liaison, et un choix de la chaîne affichée sur la page du mix |
+| S2 | Un import de l'historique à concevoir : volume, étalement, accueil inondé |
+| S3 | Une copie sur R2, avec son coût et la question des droits |
+| S4 | Le premier à relier une émission la bloque pour son auteur |
+| S5 | Ces mix sont exclus des listes du site, ou y sont signalés |
+| S6 | D'autres plafonds, ou une contrainte d'unicité de moins |
+| S7 | La règle de « Chez tes abonnements » est à revoir |
+| S8 | Un refus par source, donc un rôle d'administration, qui n'existe pas |
 
 ## Goals / Non-Goals
 
@@ -144,12 +161,18 @@ anglais ; le site dit `/chaines/:username/:slug`.
 
 - **`by-slug` en préfixe**, comme pour les mix : `/channels/:username/:slug` aurait la même forme que
   `/channels/:id/mixes`, et une chaîne intitulée « Mixes » ou « RSS » deviendrait inatteignable.
-- **Le flux est désigné par l'identifiant**, comme celui d'une playlist : l'adresse gardée par un
-  client de podcast survit aussi à un changement de nom d'utilisateur.
+- **Le flux est désigné par l'identifiant**, comme celui d'une playlist : `/channels/:username/:slug/rss`
+  serait aussi stable, mais ferait une seconde façon de désigner une chaîne dans l'API.
 - **`PUT` pour la source**, parce qu'une chaîne en a une au plus. Relier ailleurs remplace la source
   et repart d'un registre neuf, donc sans importer l'historique de la nouvelle.
 - **`source` rend `label` et `url` à tous**, `fetchedAt` et `lastError` au seul titulaire.
 - Aucune route ne déclenche une relecture à la demande : elle contournerait la borne horaire.
+
+Les entrées passent par `zodDto`, avec les bornes des playlists : `title` de 1 à 120 caractères,
+`description` jusqu'à 2000. `CreateMixDto` et `UpdateMixDto` sont des `strictObject` : tant que
+`channelId` n'y est pas déclaré, l'API refuse tout le formulaire. Le backend part donc avant ou avec
+le frontend. Les réponses des sources sont déjà validées par les importeurs, et le registre ne lit
+que des `SourceItem` : il n'ajoute aucun schéma de réponse tierce.
 
 Le type `FeedChannel` des flux désigne le `<channel>` RSS et n'a pas de rapport ; il garde son nom. Le
 flux est un cinquième résolveur dans `FeedsService`, sans toucher au constructeur XML. `toFeedItem`
@@ -172,7 +195,7 @@ date aujourd'hui sur `createdAt` : la date devient un paramètre, que seul ce p�
 
 ## Migration Plan
 
-1. Fusionner d'abord la correction du contrôle de doublon (proposal.md, Prérequis).
+1. Fusionner d'abord la correction du contrôle de doublon (voir Context).
 2. La migration est additive : tables neuves, `channelId` nullable, `publishedAt` et
    `importedAutomatically` avec défaut. L'ancien code continue de lire et d'écrire. Un mix déposé
    entre la migration et le nouveau code reçoit l'heure du dépôt, qui est la bonne valeur.

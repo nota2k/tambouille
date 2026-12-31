@@ -19,11 +19,13 @@ Ne rien commencer avant que les suppositions S1 à S8 de `proposal.md` soient tr
 
 ## 4. API des chaînes
 
-- [ ] 4.1 Créer le module `channels` : création, lecture, liste par compte, modification, suppression, slug figé ; vérifier par un test par scénario de « Créer », « Seul le titulaire » et « Supprimer »
+- [ ] 4.1 Créer le module `channels` avec ses DTO `zodDto` : création, lecture, liste par compte, modification, suppression, slug figé ; vérifier par un test par scénario de « Créer », « Seul le titulaire » et « Supprimer »
 - [ ] 4.2 Gérer la pochette : envoi, remplacement, effacement de R2, repli sur le dernier mix ; vérifier par des tests, y compris à la suppression du compte
 - [ ] 4.3 Accepter `channelId` au dépôt et à l'édition d'un mix, en refusant la chaîne d'autrui ; vérifier par les scénarios de « Ranger un mix »
 - [ ] 4.4 Rendre la chaîne dans la réponse d'un mix et paginer les mix d'une chaîne par `publishedAt` ; vérifier par un test d'ordre 2015 / 2026
 - [ ] 4.5 Suivre et ne plus suivre, lister les chaînes suivies, et étendre `listFollowingFeed` ; vérifier par les scénarios de « Suivre une chaîne » et le cas d'un compte qui ne suit que des chaînes
+
+- [ ] 4.6 Ajouter `channels` au modèle LikeC4 et au README, et le terme « chaîne » au glossaire ; vérifier que `npm run conventions` et `npm run lint:docs` passent
 
 ## 5. Flux et partage
 
@@ -51,7 +53,7 @@ Ne rien commencer avant que les suppositions S1 à S8 de `proposal.md` soient tr
 ## 8. Contrôle d'ensemble
 
 - [ ] 8.1 Parcours complet en local : relier un flux servi localement, y ajouter un épisode, constater son arrivée dans la chaîne, dans « Chez tes abonnements » d'un second compte et dans le flux RSS
-- [ ] 8.2 Tests, builds, prettier et e2e verts sur les deux paquets
+- [ ] 8.2 Tests, builds, prettier et e2e verts sur les deux paquets, avec 90 % de lignes testées au moins sur chacun
 
 ## 9. Après déploiement
 
