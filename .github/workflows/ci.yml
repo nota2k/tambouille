@@ -90,7 +90,8 @@ jobs:
       # intégralement dans un environnement entièrement vierge et sans base
       # joignable. (Le nombre de tests n'est pas cité ici : il change, et un
       # commentaire qui vieillit mal vaut moins que pas de commentaire.)
-      - run: npm test
+      # Échoue sous 90 % de lignes testées (ADR-0007). Le seuil vit avec les tests.
+      - run: npm run test:cov
         working-directory: backend
 
       - run: npm run build
@@ -137,7 +138,8 @@ jobs:
       - run: npm run format:check
         working-directory: frontend
 
-      - run: npm test
+      # Échoue sous 90 % de lignes testées (ADR-0007). Le seuil vit avec les tests.
+      - run: npm run test:cov
         working-directory: frontend
 
       # `build` enchaîne `vue-tsc --build` et `vite build` par `run-p`, donc le

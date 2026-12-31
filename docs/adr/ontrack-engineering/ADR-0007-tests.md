@@ -60,9 +60,10 @@ stands.
 
 Recommandation adoptée telle quelle : 90 % des lignes, en tests unitaires, sur le code écrit à la main.
 
-**Pas encore suivi.** Aucun seuil n'est configuré dans Jest ni dans Vitest. Le 2026-12-31, le
-backend couvre 77 % des lignes. Le frontend n'est pas mesuré : il lui manque un outil de couverture.
-La CI ne vérifie donc pas encore cette cible.
+**Suivi depuis le 2026-12-31 (issue #69) :** `npm run test:cov` échoue sous 90 % de lignes, dans
+`backend` comme dans `frontend`, et la CI le lance à chaque proposition de fusion. Le seuil est écrit
+dans `backend/package.json` et dans `frontend/vite.config.ts`. Il porte sur l'ensemble du paquet, pas
+sur chaque fichier. Les composants et les pages Vue comptent.
 
 ## Consequences
 
@@ -73,8 +74,8 @@ La CI ne vérifie donc pas encore cette cible.
 
 ### Negative
 
-- Il faut écrire des tests avant de pouvoir imposer le seuil dans la CI.
-- D'ici là, rien n'empêche la couverture de baisser.
+- Une proposition qui fait passer un paquet sous le seuil est bloquée, même urgente.
+- Le seuil est global : un fichier peu testé peut se cacher derrière les autres.
 
 ### Neutral
 
