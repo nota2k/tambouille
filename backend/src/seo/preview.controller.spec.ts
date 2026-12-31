@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -8,10 +17,10 @@ import { PreviewService } from './preview.service';
 
 function createPrismaMock() {
   return {
-    mix: { findUnique: jest.fn(), findFirst: jest.fn() },
-    user: { findUnique: jest.fn() },
-    playlist: { findFirst: jest.fn() },
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    mix: { findUnique: vi.fn(), findFirst: vi.fn() },
+    user: { findUnique: vi.fn() },
+    playlist: { findFirst: vi.fn() },
+    $queryRaw: vi.fn().mockResolvedValue([]),
   };
 }
 

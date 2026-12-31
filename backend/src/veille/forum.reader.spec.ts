@@ -1,12 +1,13 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FlarumClient } from '../imports/flarum.client';
 import { ForumReader, forumMember } from './forum.reader';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
-const fetchMock = safeFetch as jest.Mock;
+const fetchMock = safeFetch as Mock;
 const FORUM = 'https://www.musiques-incongrues.net';
 
 describe('forumMember', () => {
@@ -20,7 +21,7 @@ describe('forumMember', () => {
     [`${FORUM}/atom/discussions`, null],
     [`${FORUM}/d/15617-japanese-synth-pop`, null],
     ['https://ailleurs.test/u/mbertier', null],
-  ])('%s → %p', (url, expected) => {
+  ])('%s → %s', (url, expected) => {
     expect(forumMember(new URL(url))).toBe(expected);
   });
 });

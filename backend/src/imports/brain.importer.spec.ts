@@ -1,3 +1,12 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockedFunction,
+} from 'vitest';
+
 // Fixture figée depuis https://www.thebrainradio.com/listen.php?episode=213,
 // tracklist ramenée à quatre lignes — il s'agit de couvrir les formes, pas
 // d'archiver l'émission. La quatrième est réécrite en « Jingle » pour tenir le
@@ -12,10 +21,10 @@ import {
   parseTrackLabel,
 } from './brain.importer';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
-const safeFetchMock = safeFetch as jest.MockedFunction<typeof safeFetch>;
+const safeFetchMock = safeFetch as MockedFunction<typeof safeFetch>;
 
 function fixture(): string {
   return readFileSync(

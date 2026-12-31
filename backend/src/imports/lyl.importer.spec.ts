@@ -1,3 +1,5 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+
 // Fixtures frozen from the LYL Strapi API (2026-08-19):
 //   /api/episodes?filters[slug][$eq]=temple-of-faitiche-2026-08-13&populate=…
 //   /api/episodes?filters[show][slug][$eq]=temple-of-faitiche&sort=startAt:desc
@@ -10,25 +12,25 @@ import {
   parseLylTracks,
 } from './lyl.importer';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
 const fixture = (name: string) =>
   readFileSync(join(__dirname, '__fixtures__', name), 'utf8');
 
 function answerWith(name: string) {
-  (safeFetch as jest.Mock).mockResolvedValue({
+  (safeFetch as Mock).mockResolvedValue({
     body: Buffer.from(fixture(name), 'utf8'),
   });
 }
 
 function answerWithJson(payload: unknown) {
-  (safeFetch as jest.Mock).mockResolvedValue({
+  (safeFetch as Mock).mockResolvedValue({
     body: Buffer.from(JSON.stringify(payload), 'utf8'),
   });
 }
 
-beforeEach(() => (safeFetch as jest.Mock).mockReset());
+beforeEach(() => (safeFetch as Mock).mockReset());
 
 describe('parseLylUrl', () => {
   it.each([
@@ -86,7 +88,7 @@ describe('parseLylDuration', () => {
     // `CreateMixDto` caps duration at 24 h; a longer one is a bad reading, not
     // a long show, and passing it on would fail validation downstream.
     ['25:00:00', undefined],
-  ])('reads %p as %p', (raw, expected) => {
+  ])('reads %s as %s', (raw, expected) => {
     expect(parseLylDuration(raw)).toBe(expected);
   });
 });
@@ -136,7 +138,7 @@ describe('parseLylTracks', () => {
   });
 
   it.each([[''], [null], [undefined], [42]])(
-    'answers %p with an empty tracklist rather than failing',
+    'answers %s with an empty tracklist rather than failing',
     (raw) => {
       expect(parseLylTracks(raw)).toEqual([]);
     },
@@ -218,7 +220,7 @@ describe('LylImporter.resolve on an episode', () => {
       new URL('https://lyl.live/episode/temple-of-faitiche-2026-08-13'),
     );
 
-    const [endpoint] = (safeFetch as jest.Mock).mock.calls[0] as [string];
+    const [endpoint] = (safeFetch as Mock).mock.calls[0] as [string];
     expect(endpoint).toContain('strapi.lyl.live/api/episodes');
     expect(endpoint).toContain(
       encodeURIComponent('temple-of-faitiche-2026-08-13'),
@@ -253,7 +255,7 @@ describe('LylImporter.resolve on an episode', () => {
   });
 
   it('reports an unreadable answer as coming from the source', async () => {
-    (safeFetch as jest.Mock).mockResolvedValue({
+    (safeFetch as Mock).mockResolvedValue({
       body: Buffer.from('<html>maintenance</html>', 'utf8'),
     });
 
@@ -343,12 +345,12 @@ describe('LylImporter.importItem', () => {
     'pas un slug/du tout',
     '../../users',
     'https://lyl.live/episode/x',
-  ])('refuses %p without calling the API', async (ref) => {
+  ])('refuses %s without calling the API', async (ref) => {
     // `POST /imports/item` is reachable with any `lyl:<whatever>`, which never
     // passes through `matches()`. The guard has to be here too.
     await expect(new LylImporter().importItem(ref)).rejects.toThrow(
       /Référence LYL/i,
     );
-    expect(safeFetch as jest.Mock).not.toHaveBeenCalled();
+    expect(safeFetch as Mock).not.toHaveBeenCalled();
   });
 });

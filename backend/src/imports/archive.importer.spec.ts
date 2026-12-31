@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 // Fixture frozen from https://archive.org/metadata/shakedownstreet2024-08-30.akg481.flac
 // The identifier named in the plan (gd1977-05-08.sbd.hicks.4982.sbeok.shnf) no
 // longer exists — Archive.org answers it with `200 {}`. This one is a live
@@ -57,7 +59,7 @@ describe('parseLength', () => {
     [42, undefined],
     ['not a duration', undefined],
     ['0', undefined],
-  ])('reads %p as %p', (raw, expected) => {
+  ])('reads %s as %s', (raw, expected) => {
     expect(parseLength(raw)).toBe(expected);
   });
 });

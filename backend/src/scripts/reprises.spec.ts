@@ -1,40 +1,45 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 /**
  * Les cinq reprises, menées de bout en bout sur des doubles de la base et de
  * R2. Leur promesse commune est dangereuse à casser sans bruit : à blanc, rien
  * n'est écrit ; et un élément en échec n'arrête pas les autres.
  */
-const prisma = {
-  mix: { findMany: jest.fn(), update: jest.fn() },
-  user: { findMany: jest.fn(), update: jest.fn() },
-  $disconnect: jest.fn(),
-};
-const r2 = {
-  R2_CACHE_CONTROL: 'public, max-age=31536000, immutable',
-  deleteFromR2: jest.fn(),
-  enTetesDeR2: jest.fn(),
-  getBufferFromR2: jest.fn(),
-  listerClesR2: jest.fn(),
-  poserCacheControlR2: jest.fn(),
-  putBufferToR2: jest.fn(),
-  putBufferToR2At: jest.fn(),
-};
-const image = { toWebp: jest.fn(), toWebpLargeur: jest.fn() };
-const disque = {
-  readFile: jest.fn(),
-  writeFile: jest.fn(),
-  unlink: jest.fn(),
-};
+const { prisma, r2, image, disque } = vi.hoisted(() => {
+  const prisma = {
+    mix: { findMany: vi.fn(), update: vi.fn() },
+    user: { findMany: vi.fn(), update: vi.fn() },
+    $disconnect: vi.fn(),
+  };
+  const r2 = {
+    R2_CACHE_CONTROL: 'public, max-age=31536000, immutable',
+    deleteFromR2: vi.fn(),
+    enTetesDeR2: vi.fn(),
+    getBufferFromR2: vi.fn(),
+    listerClesR2: vi.fn(),
+    poserCacheControlR2: vi.fn(),
+    putBufferToR2: vi.fn(),
+    putBufferToR2At: vi.fn(),
+  };
+  const image = { toWebp: vi.fn(), toWebpLargeur: vi.fn() };
+  const disque = {
+    readFile: vi.fn(),
+    writeFile: vi.fn(),
+    unlink: vi.fn(),
+  };
+  return { prisma, r2, image, disque };
+});
 
-jest.mock('../../generated/prisma/client', () => ({
-  PrismaClient: jest.fn(function () {
+vi.mock('../../generated/prisma/client', () => ({
+  PrismaClient: vi.fn(function () {
     return prisma;
   }),
 }));
-jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: jest.fn() }));
-jest.mock('../common/upload.utils', () => r2);
-jest.mock('../common/image', () => image);
-jest.mock('fs/promises', () => ({
-  ...jest.requireActual<object>('fs/promises'),
+vi.mock('@prisma/adapter-pg', () => ({ PrismaPg: vi.fn() }));
+vi.mock('../common/upload.utils', () => r2);
+vi.mock('../common/image', () => image);
+vi.mock('fs/promises', async () => ({
+  ...(await vi.importActual<object>('fs/promises')),
   ...disque,
 }));
 
@@ -55,7 +60,7 @@ function bucket(contenu: Record<string, string[]>) {
 }
 
 beforeEach(() => {
-  jest.mocked(PrismaClient).mockImplementation(function () {
+  vi.mocked(PrismaClient).mockImplementation(function () {
     return prisma as never;
   });
   for (const double of [

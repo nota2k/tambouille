@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { ImportsService } from './imports.service';
 import type { SourceImporter } from './source-importer';

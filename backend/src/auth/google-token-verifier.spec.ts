@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GoogleTokenVerifier } from './google-token-verifier';
@@ -11,10 +12,10 @@ import { GoogleTokenVerifier } from './google-token-verifier';
  * The mock factory may only reach variables whose names start with `mock`,
  * hence the prefixes below.
  */
-const mockVerifyIdToken = jest.fn();
-const mockOAuth2ClientConstructor = jest.fn();
+const mockVerifyIdToken = vi.fn();
+const mockOAuth2ClientConstructor = vi.fn();
 
-jest.mock('google-auth-library', () => ({
+vi.mock('google-auth-library', () => ({
   OAuth2Client: class {
     verifyIdToken = mockVerifyIdToken;
     constructor(...args: unknown[]) {
@@ -29,7 +30,7 @@ const CLIENT_ID = 'tambouille-client-id.apps.googleusercontent.com';
 // "GOOGLE_CLIENT_ID is unset", and a default would silently substitute the
 // configured id, turning the misconfiguration test into a no-op.
 function createVerifier(clientId: string | undefined) {
-  const config = { get: jest.fn().mockReturnValue(clientId) };
+  const config = { get: vi.fn().mockReturnValue(clientId) };
   return new GoogleTokenVerifier(config as unknown as ConfigService);
 }
 

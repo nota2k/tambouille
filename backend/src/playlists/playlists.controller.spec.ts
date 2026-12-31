@@ -1,9 +1,19 @@
-jest.mock('../common/upload.utils', () => ({
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+vi.mock('../common/upload.utils', () => ({
   IMAGE_MIME_TYPES: [],
   COVER_MAX_BYTES: 1000,
   r2StorageFor: () => undefined,
   fileFilterFor: () => undefined,
-  deleteFromR2: jest.fn(),
+  deleteFromR2: vi.fn(),
 }));
 
 import { XMLParser } from 'fast-xml-parser';
@@ -28,27 +38,27 @@ const MIX_ID = '7b0f2c1e-3a55-4d0e-9a61-0c5e8f0f4b11';
 describe('Les playlists, par leurs routes', () => {
   let client: Client;
   const service = {
-    listMine: jest.fn(),
-    findOne: jest.fn(),
-    findBySlug: jest.fn(),
-    listMixes: jest.fn(),
-    listByUsername: jest.fn(),
-    listFollowedBy: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    remove: jest.fn(),
-    addMix: jest.fn(),
-    removeMix: jest.fn(),
-    moveMix: jest.fn(),
-    follow: jest.fn(),
-    unfollow: jest.fn(),
+    listMine: vi.fn(),
+    findOne: vi.fn(),
+    findBySlug: vi.fn(),
+    listMixes: vi.fn(),
+    listByUsername: vi.fn(),
+    listFollowedBy: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    addMix: vi.fn(),
+    removeMix: vi.fn(),
+    moveMix: vi.fn(),
+    follow: vi.fn(),
+    unfollow: vi.fn(),
   };
-  const sources = { link: jest.fn(), unlink: jest.fn() };
-  const sync = { refreshPlaylist: jest.fn() };
+  const sources = { link: vi.fn(), unlink: vi.fn() };
+  const sync = { refreshPlaylist: vi.fn() };
   const prisma = {
-    playlist: { findUnique: jest.fn() },
-    playlistItem: { findMany: jest.fn() },
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    playlist: { findUnique: vi.fn() },
+    playlistItem: { findMany: vi.fn() },
+    $queryRaw: vi.fn().mockResolvedValue([]),
   };
   const avant = {
     r2: process.env.R2_PUBLIC_URL,

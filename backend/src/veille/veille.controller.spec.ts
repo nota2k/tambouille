@@ -1,15 +1,16 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VeilleController } from './veille.controller';
 
 describe('VeilleController', () => {
   const service = {
-    getFeed: jest.fn(),
-    addSource: jest.fn(),
-    updateSource: jest.fn(),
-    removeSource: jest.fn(),
+    getFeed: vi.fn(),
+    addSource: vi.fn(),
+    updateSource: vi.fn(),
+    removeSource: vi.fn(),
   };
   const controller = new VeilleController(service as never);
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('passe l’identité du visiteur au service, pour qu’il décide de lastError', async () => {
     await controller.getFeed('nota', 'u-1');

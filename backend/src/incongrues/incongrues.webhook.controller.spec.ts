@@ -1,18 +1,20 @@
+import { describe, expect, it, vi } from 'vitest';
+
 /**
  * `IncongruesWebhookController` importe `IncongruesSyncService`, qui importe
  * `MixesService` pour son seul typage — mais ce module construit son client
  * R2 au chargement et exige les variables R2_* : sans ce mock, ce test
  * échouerait pour une raison qui ne le concerne pas.
  */
-jest.mock('../common/upload.utils', () => ({
-  deleteFromR2: jest.fn().mockResolvedValue(undefined),
+vi.mock('../common/upload.utils', () => ({
+  deleteFromR2: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { NotFoundException } from '@nestjs/common';
 import { IncongruesWebhookController } from './incongrues.webhook.controller';
 
 function harnais(secret?: string) {
-  const sync = { syncDepuisSonnerie: jest.fn().mockResolvedValue(2) };
+  const sync = { syncDepuisSonnerie: vi.fn().mockResolvedValue(2) };
   const precedent = process.env.INCONGRUES_WEBHOOK_SECRET;
   if (secret === undefined) delete process.env.INCONGRUES_WEBHOOK_SECRET;
   else process.env.INCONGRUES_WEBHOOK_SECRET = secret;

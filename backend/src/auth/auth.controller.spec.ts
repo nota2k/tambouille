@@ -1,3 +1,12 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { PasswordResetService } from './password-reset.service';
@@ -17,17 +26,17 @@ const INSCRIPTION = {
 describe('AuthController', () => {
   let client: Client;
   const auth = {
-    register: jest.fn(),
-    login: jest.fn(),
-    loginWithGoogle: jest.fn(),
-    linkGoogle: jest.fn(),
-    loginWithKeycloak: jest.fn(),
-    linkKeycloak: jest.fn(),
-    me: jest.fn(),
-    setUsername: jest.fn(),
-    setPassword: jest.fn(),
+    register: vi.fn(),
+    login: vi.fn(),
+    loginWithGoogle: vi.fn(),
+    linkGoogle: vi.fn(),
+    loginWithKeycloak: vi.fn(),
+    linkKeycloak: vi.fn(),
+    me: vi.fn(),
+    setUsername: vi.fn(),
+    setPassword: vi.fn(),
   };
-  const reset = { forgot: jest.fn(), reset: jest.fn() };
+  const reset = { forgot: vi.fn(), reset: vi.fn() };
 
   beforeAll(async () => {
     client = await monterControleurs(

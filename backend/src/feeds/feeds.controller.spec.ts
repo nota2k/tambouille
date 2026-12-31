@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { XMLParser } from 'fast-xml-parser';
@@ -17,8 +26,8 @@ const parser = new XMLParser({
 
 function createPrismaMock() {
   return {
-    mix: { findMany: jest.fn().mockResolvedValue([]) },
-    user: { findUnique: jest.fn() },
+    mix: { findMany: vi.fn().mockResolvedValue([]) },
+    user: { findUnique: vi.fn() },
   };
 }
 
@@ -309,7 +318,7 @@ describe('FeedsController', () => {
     };
 
     function fourneesDisponibles(...liste: (typeof FOURNEE)[]) {
-      jest.spyOn(fournees, 'readFournees').mockReturnValue(liste);
+      vi.spyOn(fournees, 'readFournees').mockReturnValue(liste);
     }
 
     it("suit l'ordre du fichier, et titre le flux avec son numéro", async () => {
@@ -385,7 +394,7 @@ describe('FeedsController', () => {
     });
 
     it('répond par une erreur serveur nommant le fichier illisible', async () => {
-      jest.spyOn(fournees, 'readFournees').mockImplementation(() => {
+      vi.spyOn(fournees, 'readFournees').mockImplementation(() => {
         throw new fournees.FourneeParseError(
           '2026-hiver.md',
           'frontmatter absent',
@@ -399,7 +408,7 @@ describe('FeedsController', () => {
     });
 
     it("n'empêche pas les autres flux de servir", async () => {
-      jest.spyOn(fournees, 'readFournees').mockImplementation(() => {
+      vi.spyOn(fournees, 'readFournees').mockImplementation(() => {
         throw new fournees.FourneeParseError(
           '2026-hiver.md',
           'frontmatter absent',

@@ -1,4 +1,14 @@
-jest.mock('../common/upload.utils', () => ({}));
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+vi.mock('../common/upload.utils', () => ({}));
 
 import { ImportsController } from './imports.controller';
 import { ImportsService } from './imports.service';
@@ -6,7 +16,7 @@ import { monterControleurs, type Client } from '../../test/http-harness';
 
 describe('ImportsController', () => {
   let client: Client;
-  const service = { resolve: jest.fn(), importItem: jest.fn() };
+  const service = { resolve: vi.fn(), importItem: vi.fn() };
 
   beforeAll(async () => {
     client = await monterControleurs(

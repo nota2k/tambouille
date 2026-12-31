@@ -1,20 +1,21 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SoundcloudImporter } from './soundcloud.importer';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
 const fixture = (name: string) =>
   readFileSync(join(__dirname, '__fixtures__', name), 'utf8');
 
 function answerWith(name: string) {
-  (safeFetch as jest.Mock).mockResolvedValue({
+  (safeFetch as Mock).mockResolvedValue({
     body: Buffer.from(fixture(name), 'utf8'),
   });
 }
 
-beforeEach(() => (safeFetch as jest.Mock).mockReset());
+beforeEach(() => (safeFetch as Mock).mockReset());
 
 describe('SoundcloudImporter.matches', () => {
   const importer = new SoundcloudImporter();
@@ -105,7 +106,7 @@ describe('SoundcloudImporter.resolve', () => {
   });
 
   it('traduit une réponse illisible en erreur de passerelle', async () => {
-    (safeFetch as jest.Mock).mockResolvedValue({
+    (safeFetch as Mock).mockResolvedValue({
       body: Buffer.from('<html>nope</html>', 'utf8'),
     });
     await expect(
@@ -131,7 +132,7 @@ describe('SoundcloudImporter — nettoyage des champs oEmbed', () => {
       unknown
     >;
     modified.title = 'Stand by Me by Forss';
-    (safeFetch as jest.Mock).mockResolvedValue({
+    (safeFetch as Mock).mockResolvedValue({
       body: Buffer.from(JSON.stringify(modified), 'utf8'),
     });
 
@@ -148,7 +149,7 @@ describe('SoundcloudImporter — nettoyage des champs oEmbed', () => {
       unknown
     >;
     modified.title = 'Flickermood';
-    (safeFetch as jest.Mock).mockResolvedValue({
+    (safeFetch as Mock).mockResolvedValue({
       body: Buffer.from(JSON.stringify(modified), 'utf8'),
     });
 

@@ -1,10 +1,11 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { canonicalUrl, VeilleResolver } from './veille.resolver';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
-const fetchMock = safeFetch as jest.Mock;
+const fetchMock = safeFetch as Mock;
 
 describe('canonicalUrl', () => {
   it.each([
@@ -63,21 +64,21 @@ describe('canonicalUrl', () => {
 });
 
 describe('VeilleResolver', () => {
-  let bandcamp: { matches: jest.Mock; read: jest.Mock };
-  let imports: { resolve: jest.Mock; importerFor: jest.Mock };
-  let forum: { matches: jest.Mock; read: jest.Mock };
+  let bandcamp: { matches: Mock; read: Mock };
+  let imports: { resolve: Mock; importerFor: Mock };
+  let forum: { matches: Mock; read: Mock };
   let resolver: VeilleResolver;
 
   beforeEach(() => {
     fetchMock.mockReset();
-    forum = { matches: jest.fn().mockReturnValue(false), read: jest.fn() };
-    bandcamp = { matches: jest.fn().mockReturnValue(false), read: jest.fn() };
+    forum = { matches: vi.fn().mockReturnValue(false), read: vi.fn() };
+    bandcamp = { matches: vi.fn().mockReturnValue(false), read: vi.fn() };
     // Par défaut le fourre-tout réclame l'URL, comme `PodcastImporter` le fait
     // réellement pour toute adresse https : ça garde le sens des tests qui ne
     // s'intéressent pas à cette distinction.
     imports = {
-      resolve: jest.fn(),
-      importerFor: jest.fn().mockReturnValue({ name: 'podcast' }),
+      resolve: vi.fn(),
+      importerFor: vi.fn().mockReturnValue({ name: 'podcast' }),
     };
     resolver = new VeilleResolver(
       bandcamp as never,

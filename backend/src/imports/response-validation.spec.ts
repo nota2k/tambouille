@@ -1,13 +1,22 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type MockInstance,
+} from 'vitest';
 import { BadGatewayException, Logger } from '@nestjs/common';
 import { ArchiveImporter } from './archive.importer';
 import { FlarumClient } from './flarum.client';
 import { LylImporter } from './lyl.importer';
 import { SoundcloudImporter } from './soundcloud.importer';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
-const mockSafeFetch = safeFetch as jest.Mock;
+const mockSafeFetch = safeFetch as Mock;
 
 function answerWith(payload: unknown) {
   mockSafeFetch.mockResolvedValue({
@@ -17,11 +26,13 @@ function answerWith(payload: unknown) {
   });
 }
 
-let journal: jest.SpyInstance;
+let journal: MockInstance;
 
 beforeEach(() => {
   mockSafeFetch.mockReset();
-  journal = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+  journal = vi
+    .spyOn(Logger.prototype, 'warn')
+    .mockImplementation(() => undefined);
 });
 
 describe('SoundCloud : réponse oEmbed', () => {

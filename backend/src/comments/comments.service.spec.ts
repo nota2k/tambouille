@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ForbiddenException,
@@ -14,14 +15,14 @@ import { callArg } from '../../test/mock-calls';
 function createPrismaMock() {
   return {
     comment: {
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
-      create: jest.fn(),
-      delete: jest.fn(),
-      count: jest.fn(),
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      delete: vi.fn(),
+      count: vi.fn(),
     },
     mix: {
-      findUnique: jest.fn(),
+      findUnique: vi.fn(),
     },
   };
 }

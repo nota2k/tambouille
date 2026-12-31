@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from 'pg';
@@ -97,14 +98,10 @@ describe('Playlists, sur une vraie base (e2e)', () => {
     for (const nom of noms.filter((n) => n > FUSION)) await migrer(nom);
 
     // Après `DATABASE_URL` : `upload.utils` lit aussi les siennes à l'import.
-    /* eslint-disable @typescript-eslint/no-require-imports */
-    const { PrismaService } =
-      require('../src/prisma/prisma.service') as typeof import('../src/prisma/prisma.service');
+    const { PrismaService } = await import('../src/prisma/prisma.service.js');
     const { PlaylistsService } =
-      require('../src/playlists/playlists.service') as typeof import('../src/playlists/playlists.service');
-    const { MixesService } =
-      require('../src/mixes/mixes.service') as typeof import('../src/mixes/mixes.service');
-    /* eslint-enable @typescript-eslint/no-require-imports */
+      await import('../src/playlists/playlists.service.js');
+    const { MixesService } = await import('../src/mixes/mixes.service.js');
     prisma = new PrismaService();
     playlists = new PlaylistsService(prisma);
     mixes = new MixesService(prisma, {} as never);

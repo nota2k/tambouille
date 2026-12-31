@@ -1,6 +1,7 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { KeyLike } from 'jose';
+import { SignJWT, exportSPKI, generateKeyPair, type KeyLike } from 'jose';
 import { OidcTokenVerifier } from './oidc-token-verifier';
 
 /**
@@ -13,24 +14,17 @@ import { OidcTokenVerifier } from './oidc-token-verifier';
  * reduce the algorithm test below to "was the right argument passed", which
  * proves nothing about what happens to a token that lies about how it was
  * signed. Here the forged token is actually built and actually refused.
- *
- * The mock factory may only reach variables whose names start with `mock`.
  */
-const mockCreateRemoteJWKSet = jest.fn();
+const mockCreateRemoteJWKSet = vi.fn();
 
-jest.mock('jose', () => {
-  const actual = jest.requireActual<typeof import('jose')>('jose');
+vi.mock('jose', async () => {
+  const actual = await vi.importActual<typeof import('jose')>('jose');
   return {
     ...actual,
     createRemoteJWKSet: (...args: unknown[]) =>
       mockCreateRemoteJWKSet(...args) as unknown,
   };
 });
-
-// Imported after the mock is registered, and from the real module, so the test
-// signs with the same implementation the subject verifies with.
-const { SignJWT, generateKeyPair, exportSPKI } =
-  jest.requireActual<typeof import('jose')>('jose');
 
 const ISSUER = 'https://cartemembre.jeancloude.club/realms/jeancloude.club';
 const CLIENT_ID = 'tambouille';
@@ -43,7 +37,7 @@ let privateKey: KeyLike;
 // turning the misconfiguration tests into no-ops.
 function createVerifier(env: { issuer?: string; clientId?: string }) {
   const config = {
-    get: jest.fn((key: string) =>
+    get: vi.fn((key: string) =>
       key === 'KEYCLOAK_ISSUER'
         ? env.issuer
         : key === 'KEYCLOAK_CLIENT_ID'

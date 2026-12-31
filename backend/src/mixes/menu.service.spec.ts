@@ -1,4 +1,6 @@
-jest.mock('../common/upload.utils', () => ({ deleteFromR2: jest.fn() }));
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../common/upload.utils', () => ({ deleteFromR2: vi.fn() }));
 
 import type { PrismaService } from '../prisma/prisma.service';
 import { MenuService, parisDay } from './menu.service';
@@ -19,9 +21,9 @@ describe('parisDay', () => {
 describe('MenuService', () => {
   const row = { mix: { id: 'm1', _count: { favorites: 2, comments: 0 } } };
   const prisma = {
-    menuItem: { findMany: jest.fn(), createMany: jest.fn() },
-    mix: { findMany: jest.fn(), findUnique: jest.fn() },
-    $queryRaw: jest.fn(),
+    menuItem: { findMany: vi.fn(), createMany: vi.fn() },
+    mix: { findMany: vi.fn(), findUnique: vi.fn() },
+    $queryRaw: vi.fn(),
   };
   const service = new MenuService(prisma as unknown as PrismaService);
   const candidate = { id: 'm1', userId: 'u', showId: null, playsCount: 4 };

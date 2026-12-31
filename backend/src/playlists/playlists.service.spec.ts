@@ -1,4 +1,6 @@
-jest.mock('../common/upload.utils', () => ({ deleteFromR2: jest.fn() }));
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+
+vi.mock('../common/upload.utils', () => ({ deleteFromR2: vi.fn() }));
 
 import {
   BadRequestException,
@@ -35,27 +37,27 @@ function harnais() {
     Promise.resolve(ligne(data as never));
   const prisma = {
     playlist: {
-      create: jest.fn(ecrire),
-      update: jest.fn(ecrire),
-      findUnique: jest.fn().mockResolvedValue(null),
-      findUniqueOrThrow: jest.fn(),
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([ligne()]),
-      count: jest.fn().mockResolvedValue(1),
-      delete: jest.fn(),
+      create: vi.fn(ecrire),
+      update: vi.fn(ecrire),
+      findUnique: vi.fn().mockResolvedValue(null),
+      findUniqueOrThrow: vi.fn(),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([ligne()]),
+      count: vi.fn().mockResolvedValue(1),
+      delete: vi.fn(),
     },
     playlistItem: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
-      upsert: jest.fn(),
-      deleteMany: jest.fn(),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn(),
+      deleteMany: vi.fn(),
     },
-    playlistFollow: { upsert: jest.fn(), deleteMany: jest.fn() },
-    mix: { findUnique: jest.fn() },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: OWNER }) },
-    $queryRaw: jest.fn().mockResolvedValue([]),
-    $executeRaw: jest.fn(),
-    $transaction: jest.fn(),
+    playlistFollow: { upsert: vi.fn(), deleteMany: vi.fn() },
+    mix: { findUnique: vi.fn() },
+    user: { findUnique: vi.fn().mockResolvedValue({ id: OWNER }) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $executeRaw: vi.fn(),
+    $transaction: vi.fn(),
   };
   prisma.$transaction.mockImplementation((travail: (tx: unknown) => unknown) =>
     travail(prisma),
@@ -75,7 +77,7 @@ function harnais() {
 }
 
 describe('PlaylistsService', () => {
-  beforeEach(() => (deleteFromR2 as jest.Mock).mockClear());
+  beforeEach(() => (deleteFromR2 as Mock).mockClear());
 
   describe('créer', () => {
     it('tire l’adresse du titre, parmi celles du compte seulement', async () => {

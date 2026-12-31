@@ -1,3 +1,12 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockedFunction,
+} from 'vitest';
+
 // Fixture figée le 30 août 2026 depuis
 // https://www.musiques-incongrues.net/api/discussions?filter[author]=nota
 // — un compte réel, ses 24 discussions à cette date. Représentative tant que
@@ -7,10 +16,10 @@ import { join } from 'node:path';
 import { BadGatewayException } from '@nestjs/common';
 import { FlarumClient } from './flarum.client';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
-const mockSafeFetch = safeFetch as jest.MockedFunction<typeof safeFetch>;
+const mockSafeFetch = safeFetch as MockedFunction<typeof safeFetch>;
 
 function fixture(name: string): Buffer {
   return readFileSync(join(__dirname, '__fixtures__', name));

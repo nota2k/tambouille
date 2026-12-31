@@ -12,7 +12,7 @@ context: |
   titres de sections (Purpose, Requirements, Requirement, Scenario, Why, What
   Changes…), MUST, WHEN, THEN.
 
-  Tests : Jest côté backend, Vitest côté frontend. La CI bloque sur prettier, les
+  Tests : Vitest, backend et frontend. La CI bloque sur prettier, les
   tests, les builds et l'e2e ; eslint n'est qu'un rapport.
 
   Déploiement : la production (Plesk, par SSH) sert une version, publiée en

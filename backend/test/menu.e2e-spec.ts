@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from 'pg';
@@ -86,12 +87,8 @@ describe('Menu du jour, sur une vraie base (e2e)', () => {
     for (let n = 4; n < 8; n++)
       await deposer(`n${n}`, 'nelly', `2026-01-0${n}T12:00:00`);
 
-    /* eslint-disable @typescript-eslint/no-require-imports */
-    const { PrismaService } =
-      require('../src/prisma/prisma.service') as typeof import('../src/prisma/prisma.service');
-    const { MenuService } =
-      require('../src/mixes/menu.service') as typeof import('../src/mixes/menu.service');
-    /* eslint-enable @typescript-eslint/no-require-imports */
+    const { PrismaService } = await import('../src/prisma/prisma.service.js');
+    const { MenuService } = await import('../src/mixes/menu.service.js');
     prisma = new PrismaService();
     menu = new MenuService(prisma);
   }, 60_000);

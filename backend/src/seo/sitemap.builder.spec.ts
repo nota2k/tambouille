@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { buildSitemap, SITEMAP_MAX_URLS } from './sitemap.builder';
 
 describe('buildSitemap', () => {

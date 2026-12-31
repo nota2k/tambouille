@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lancerScript } from '../../test/script-harness';
 import { main } from './check-env';
 
