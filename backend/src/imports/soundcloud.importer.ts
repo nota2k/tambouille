@@ -3,7 +3,9 @@ import {
   BadRequestException,
   Injectable,
 } from '@nestjs/common';
+import { z } from 'zod';
 import { safeFetch } from '../common/safe-fetch';
+import { texteFacultatif, validateResponse } from './validate-response';
 import {
   type MixImport,
   type SourceImporter,
@@ -12,6 +14,18 @@ import {
 
 const OEMBED_MAX_BYTES = 256 * 1024;
 const FETCH_TIMEOUT_MS = 10_000;
+
+/** Un `description` non-chaîne ferait planter `htmlToText`, et un
+ *  `thumbnail_url` non-chaîne partirait tel quel en `coverSourceUrl` : seul
+ *  `title` est obligatoire, le reste est facultatif mais typé. */
+const oembedResponse = z.object({
+  title: z.string(),
+  description: texteFacultatif,
+  thumbnail_url: texteFacultatif,
+  author_name: texteFacultatif,
+});
+
+type OembedResponse = z.infer<typeof oembedResponse>;
 
 /**
  * L'API SoundCloud existe et ses inscriptions sont ouvertes — mais elle exige
@@ -73,8 +87,8 @@ export class SoundcloudImporter implements SourceImporter {
       // L'oEmbed ne donne aucun tag libre. Le nom du compte, lui, est connu et
       // part dans son propre champ.
       tags: [],
-      artist: oembed.author_name,
-      coverSourceUrl: oembed.thumbnail_url,
+      artist: oembed.author_name ?? undefined,
+      coverSourceUrl: oembed.thumbnail_url ?? undefined,
       tracklist: [],
       sourceType: 'soundcloud',
       // L'URL de page, et non celle de l'API : `MixDetailView` reconstruit le
@@ -101,36 +115,8 @@ export class SoundcloudImporter implements SourceImporter {
       throw new BadGatewayException('Réponse illisible depuis SoundCloud');
     }
 
-    const candidate = parsed as Partial<Record<keyof OembedResponse, unknown>>;
-    if (typeof candidate?.title !== 'string') {
-      throw new BadGatewayException('Réponse inattendue depuis SoundCloud');
-    }
-    // Seul `title` était vérifié jusqu'ici. Un `description` non-chaîne ferait
-    // planter `htmlToText` sur `.replace` (500 au lieu du 502 attendu), et un
-    // `thumbnail_url` non-chaîne partirait tel quel en `coverSourceUrl`.
-    return {
-      title: candidate.title,
-      description:
-        typeof candidate.description === 'string'
-          ? candidate.description
-          : undefined,
-      thumbnail_url:
-        typeof candidate.thumbnail_url === 'string'
-          ? candidate.thumbnail_url
-          : undefined,
-      author_name:
-        typeof candidate.author_name === 'string'
-          ? candidate.author_name
-          : undefined,
-    };
+    return validateResponse(oembedResponse, parsed, 'depuis SoundCloud');
   }
-}
-
-interface OembedResponse {
-  title: string;
-  description?: string;
-  thumbnail_url?: string;
-  author_name?: string;
 }
 
 /**
@@ -138,7 +124,7 @@ interface OembedResponse {
  * non pour un formulaire. Le suffixe ne tombe que s'il correspond exactement :
  * un titre qui contient « by » ailleurs ne doit pas être amputé.
  */
-function stripAuthorSuffix(title: string, author?: string): string {
+function stripAuthorSuffix(title: string, author?: string | null): string {
   if (!author) return title.trim();
   const suffix = ` by ${author}`;
   return title.endsWith(suffix)

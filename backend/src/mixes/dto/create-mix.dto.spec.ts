@@ -1,5 +1,3 @@
-import { plainToInstance } from 'class-transformer';
-import { validateSync } from 'class-validator';
 import { CreateMixDto } from './create-mix.dto';
 
 /**
@@ -8,15 +6,14 @@ import { CreateMixDto } from './create-mix.dto';
  * cliquer. D'où une spec dédiée à ce seul champ.
  */
 function erreursSurLaPage(sourcePageUrl: string): string[] {
-  const dto = plainToInstance(CreateMixDto, {
+  const resultat = CreateMixDto.schema.safeParse({
     title: 'A mix',
     sourceType: 'remote',
     sourceRef: 'https://exemple.test/mix.mp3',
     sourcePageUrl,
   });
-  return validateSync(dto)
-    .filter((erreur) => erreur.property === 'sourcePageUrl')
-    .map((erreur) => erreur.property);
+  const champs = (resultat.error?.issues ?? []).map((e) => e.path.join('.'));
+  return [...new Set(champs)].filter((champ) => champ === 'sourcePageUrl');
 }
 
 describe('CreateMixDto — sourcePageUrl', () => {

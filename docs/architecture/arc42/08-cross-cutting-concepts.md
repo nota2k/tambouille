@@ -8,9 +8,12 @@ Le site l'envoie dans l'en-tête `Authorization`. `JwtAuthGuard` exige un compte
 
 ## Validation
 
-Un `ValidationPipe` global refuse tout champ inconnu
-([ADR-0005](../../adr/ontrack-engineering/ADR-0005-validation.md)). Les réponses des sources
-n'ont pas de schéma : chaque importeur les lit avec prudence.
+Tout ce qui entre est validé par un schéma `zod`
+([ADR locale 0001](../../adr/local/ADR-0001-validation-zod.md)).
+
+- **Requêtes de l'API :** `ZodValidationPipe` lit le schéma du DTO et refuse tout champ inconnu.
+- **Réponses des sites tiers :** `validateResponse` arrête l'import si LYL, SoundCloud, Archive.org
+  ou le forum change de format. Mixcloud et Bandcamp n'ont pas encore de schéma.
 
 ## Lire une adresse donnée par un membre
 

@@ -1,11 +1,9 @@
-import { SourceRefConstraint } from './source-ref.constraint';
+import { sourceRefValide } from './source-ref.constraint';
 
 const check = (sourceType: string | undefined, sourceRef: string) =>
-  new SourceRefConstraint().validate(sourceRef, {
-    object: { sourceType },
-  } as never);
+  sourceRefValide(sourceRef, sourceType);
 
-describe('SourceRefConstraint', () => {
+describe('sourceRefValide', () => {
   it('accepts a valid cloudcast key when the type is mixcloud', () => {
     expect(check('mixcloud', '/Notamusic/antimythes/')).toBe(true);
   });

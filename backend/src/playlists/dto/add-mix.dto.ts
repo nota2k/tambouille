@@ -1,7 +1,8 @@
-import { IsString, IsUUID } from 'class-validator';
+import { z } from 'zod';
+import { zodDto } from '../../common/zod-dto';
 
-export class AddMixDto {
-  @IsString()
-  @IsUUID()
-  mixId!: string;
-}
+export class AddMixDto extends zodDto(
+  z.strictObject({
+    mixId: z.uuid(),
+  }),
+) {}

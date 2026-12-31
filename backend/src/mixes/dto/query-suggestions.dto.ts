@@ -1,5 +1,5 @@
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { z } from 'zod';
+import { entierParDefaut, zodDto } from '../../common/zod-dto';
 
 /**
  * DTO dédié plutôt que `QueryMixesDto` : celui-ci porte `limit = 20` par défaut, qui
@@ -13,11 +13,8 @@ import { IsInt, IsOptional, Max, Min } from 'class-validator';
  * Le plafond est bas parce que la route est publique et que `limit` sert de `take` sur un
  * groupBy : trois cartes suffisent à l'usage, douze couvrent une éventuelle grille plus large.
  */
-export class QuerySuggestionsDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(12)
-  limit?: number = 3;
-}
+export class QuerySuggestionsDto extends zodDto(
+  z.strictObject({
+    limit: entierParDefaut(3, 1, 12),
+  }),
+) {}

@@ -1,22 +1,9 @@
-import { Type } from 'class-transformer';
-import {
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  Min,
-  MinLength,
-} from 'class-validator';
+import { z } from 'zod';
+import { entierParDefaut, zodDto } from '../../common/zod-dto';
 
-export class SearchUsersDto {
-  @IsString()
-  @MinLength(2)
-  q: string;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(20)
-  limit?: number = 5;
-}
+export class SearchUsersDto extends zodDto(
+  z.strictObject({
+    q: z.string().min(2),
+    limit: entierParDefaut(5, 1, 20),
+  }),
+) {}
