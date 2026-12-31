@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/nota2k/tambouille/compare/v0.1.0...v0.2.0) (2026-12-31)
+
+
+### Nouveautés
+
+* **imports:** importer des archives dans une chaîne ([#100](https://github.com/nota2k/tambouille/issues/100)) ([a2c34be](https://github.com/nota2k/tambouille/commit/a2c34be82dcbdb493d768d871ecf3ee563e7b6ee))
+
 ## 0.1.0 (2026-12-31)
 
 
