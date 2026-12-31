@@ -21,6 +21,7 @@ const featured = aMix({
   title: 'À la une',
   artist: 'Ron Trent',
   tags: ['house'],
+  channel: { id: 'c1', title: 'Nuits blanches', slug: 'nuits-blanches' },
   tracklist: [{ id: 't', artist: 'A', title: 'B', timecodeSec: 0 }],
 })
 const latest = [
@@ -49,6 +50,7 @@ describe('DiscoverView, l’accueil', () => {
     const { wrapper, player, click } = await render(DiscoverView)
     expect(wrapper.get('h2').text()).toBe('À la une')
     expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['Le dernier', 'Un autre'])
+    expect(wrapper.text()).toMatch(/dans la chaîne\s*Nuits blanches/)
     expect(wrapper.text()).not.toContain('Chez tes abonnements')
     await click('Écouter')
     expect(player.currentMix?.id).toBe('une')

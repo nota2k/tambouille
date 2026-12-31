@@ -5,7 +5,7 @@ import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayerStore } from '@/stores/player'
 import { feedUrl, mediaSrcset, mediaUrl } from '@/utils/media'
-import { mixRoute } from '@/utils/routes'
+import { channelRoute, mixRoute } from '@/utils/routes'
 import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
 import MixListItem from '@/components/MixListItem.vue'
@@ -589,6 +589,14 @@ onMounted(loadSections)
                   >
                     {{ featuredMix.user.displayName }} </RouterLink
                   >· {{ formatDate(featuredMix.createdAt) }}
+                  <template v-if="featuredMix.channel">
+                    · dans la chaîne
+                    <RouterLink
+                      :to="channelRoute({ ...featuredMix.channel, user: featuredMix.user })"
+                      class="font-bold hover:underline"
+                      >{{ featuredMix.channel.title }}</RouterLink
+                    >
+                  </template>
                 </p>
 
                 <p class="flex flex-wrap items-baseline gap-x-2 pb-4 text-sm">
