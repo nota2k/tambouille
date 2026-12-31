@@ -151,8 +151,9 @@ function play(event: Event) {
         v-if="!credit.secondary"
         :to="profileRoute"
         class="artiste relative z-10 font-bold hover:underline"
-        >{{ credit.primary }}</RouterLink
-      ><span v-else class="artiste font-bold">{{ credit.primary }}</span
+        >{{ credit.primary }}</RouterLink><span v-else class="artiste font-bold">{{
+        credit.primary
+      }}</span
       ><template v-if="duration"> · {{ duration }}</template>
       <span v-if="credit.secondary" class="block text-tambouille-muted">
         importé par

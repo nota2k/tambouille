@@ -599,8 +599,8 @@ async function submitDelete() {
               <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
             </svg>
             <span class="text-sm text-tambouille-muted">
-              Compte lié et vérifié : <strong>{{ authStore.user.incongruesUsername }}</strong
-              >. Les mix que vous postez sur le forum paraissent ici automatiquement.
+              Compte lié et vérifié : <strong>{{ authStore.user.incongruesUsername }}</strong>. Les
+              mix que vous postez sur le forum paraissent ici automatiquement.
             </span>
           </div>
           <button
