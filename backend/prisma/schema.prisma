@@ -155,11 +155,31 @@ model Mix {
   playHistory   PlayHistory[]
   playlistItems PlaylistItem[]
   comments      Comment[]
+  menuItems     MenuItem[]
 
   @@unique([userId, slug])
   @@index([userId])
   @@index([createdAt])
   @@map("mixes")
+}
+
+/// Un mix servi par l'accueil, un jour donné. Le menu s'enregistre à la première
+/// visite du jour : il ne bouge plus jusqu'au lendemain, et l'historique dit
+/// quels mix ne sont pas encore passés.
+model MenuItem {
+  /// Le jour à Paris, pas en temps universel.
+  day         DateTime @db.Date
+  /// 0 est le mix à la une.
+  position    Int
+  /// Les écoutes au moment du tirage, pour voir ce que le passage a changé.
+  playsBefore Int
+
+  mixId String
+  mix   Mix    @relation(fields: [mixId], references: [id], onDelete: Cascade)
+
+  @@id([day, position])
+  @@unique([mixId, day])
+  @@map("menu_items")
 }
 
 /// Une sélection de mix, ceux de son titulaire ou d'autres comptes.

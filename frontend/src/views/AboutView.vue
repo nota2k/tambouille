@@ -101,7 +101,7 @@ useSeo({
       Une fournée est une sélection de quelques mix, numérotée, présentée par la personne qui l'a
       composée. Elle occupe le haut de l'accueil pendant sa saison, puis laisse la place à la
       suivante. C'est la seule chose du site qui soit choisie à la main plutôt que classée par une
-      date ou un compteur.
+      date ou un compteur, ou tirée au sort.
     </p>
 
     <!-- ── Retrouver ────────────────────────────────────────────────────── -->
@@ -113,7 +113,12 @@ useSeo({
     </p>
     <p class="mt-3 leading-relaxed">
       Un cœur met un mix de côté, et suivre un compte ou une playlist rassemble ses nouveautés sur
-      l'accueil. Le mix à la une de l'accueil est le plus écouté du dernier mois.
+      l'accueil.
+    </p>
+    <p class="mt-3 leading-relaxed">
+      L'accueil sert chaque jour un menu de six mix, tirés au sort dans tout le catalogue et les
+      mêmes pour tout le monde. Chaque contributeur y a la même place, qu'il ait déposé un mix ou
+      deux cents. « Au hasard » pioche de la même façon, à chaque clic.
     </p>
 
     <!-- ── Emporter ─────────────────────────────────────────────────────── -->

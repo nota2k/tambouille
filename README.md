@@ -35,7 +35,11 @@ passent.
 
 **Parcourir** — recherche plein texte sur les titres, descriptions et artistes,
 et sur les comptes. Filtres par tags cumulables, tri par date ou par écoutes.
-Le mix à la une de l'accueil est le plus écouté du dernier mois.
+
+**Proposer** — l'accueil sert un menu du jour : six mix tirés au sort dans tout le
+catalogue, les mêmes pour tout le monde jusqu'à minuit. Le premier est à la une. Les
+places se partagent entre contributeurs, quel que soit leur nombre de mix. Les
+nouveautés s'annoncent à côté, une ligne par dépôt.
 
 **Rassembler** — favoris, playlists, abonnement à un compte.
 

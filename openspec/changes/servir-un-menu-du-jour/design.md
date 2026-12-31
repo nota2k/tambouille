@@ -67,6 +67,9 @@ le changerait en pleine journée, et S4 demande de savoir ce qui a déjà été 
 
 Elles se déclarent avant `GET /mixes/:id`, qui les prendrait sinon pour des identifiants.
 
+Une visite de l'accueil relève aujourd'hui le forum et les sources des playlists, par `GET /mixes`. L'accueil
+ne lit plus cette route. `GET /mixes/arrivals` prend donc le relais.
+
 ### 4. Un dépôt groupé
 
 Même compte, même jour à Paris, et même émission ou absence d'émission. Le regroupement se fait en SQL.
@@ -90,7 +93,8 @@ suivante, pour ne pas casser les pages ouvertes pendant le déploiement.
 ### 6. Savoir si le menu donne envie
 
 `playsBefore` retient le compteur d'écoutes au moment du tirage. Après un mois, on compare pour chaque
-mix ses écoutes par jour avant et après son passage. Si rien ne bouge, il manque une accroche.
+mix ses écoutes par jour avant et après son passage. Seuls comptent les mix hébergés ici : le site ne
+compte pas les écoutes de ceux qui viennent de Mixcloud ou d'ailleurs. Si rien ne bouge, il manque une accroche.
 
 ## Risks / Trade-offs
 

@@ -6,6 +6,8 @@ import { IncongruesModule } from '../incongrues/incongrues.module';
 import { PlaylistsModule } from '../playlists/playlists.module';
 import { ImportsModule } from '../imports/imports.module';
 import { MixSourceService } from './mix-source.service';
+import { MenuController } from './menu.controller';
+import { MenuService } from './menu.service';
 
 @Module({
   // `IncongruesModule` importe déjà `MixesModule` (Task 7) : le contrôleur a
@@ -18,8 +20,9 @@ import { MixSourceService } from './mix-source.service';
     forwardRef(() => PlaylistsModule),
     ImportsModule,
   ],
-  controllers: [MixesController],
-  providers: [MixesService, CoverImportService, MixSourceService],
+  // Le menu d'abord : `GET /mixes/:id` prendrait `menu` pour un identifiant.
+  controllers: [MenuController, MixesController],
+  providers: [MixesService, CoverImportService, MixSourceService, MenuService],
   exports: [MixesService, CoverImportService],
 })
 export class MixesModule {}
