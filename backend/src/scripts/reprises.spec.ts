@@ -57,7 +57,7 @@ function bucket(contenu: Record<string, string[]>) {
 beforeEach(() => {
   jest.mocked(PrismaClient).mockImplementation(function () {
     return prisma as never;
-  } as never);
+  });
   for (const double of [
     prisma.mix.findMany,
     prisma.mix.update,

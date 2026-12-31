@@ -113,7 +113,7 @@ describe('MixesController', () => {
     incongrues = createIncongruesMock();
     controller = new MixesController(
       mixesService as unknown as MixesService,
-      coverImport as unknown as CoverImportService,
+      coverImport,
       incongrues as unknown as IncongruesSyncService,
       {} as unknown as MixSourceService,
     );

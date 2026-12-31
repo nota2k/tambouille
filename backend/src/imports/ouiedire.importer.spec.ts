@@ -133,8 +133,8 @@ describe('parseEmissionPage', () => {
     // Strictly increasing: a timecode that went backwards would mean the
     // markup was misread rather than that the show is odd.
     for (let i = 1; i < tracklist.length; i++) {
-      expect(tracklist[i]!.timecodeSec).toBeGreaterThanOrEqual(
-        tracklist[i - 1]!.timecodeSec,
+      expect(tracklist[i].timecodeSec).toBeGreaterThanOrEqual(
+        tracklist[i - 1].timecodeSec,
       );
     }
   });
@@ -142,7 +142,7 @@ describe('parseEmissionPage', () => {
   it('reads the tracklist of a 2014 page too', () => {
     const { tracklist } = parseEmissionPage(OLD);
     expect(tracklist.length).toBeGreaterThan(10);
-    expect(tracklist[0]!.artist).toBeTruthy();
+    expect(tracklist[0].artist).toBeTruthy();
   });
 
   it('keeps a track whose title contains a dash', () => {
@@ -200,7 +200,7 @@ describe('parseEmissionPage', () => {
       <ol class="mejs-smartplaylist-playlist">
         <li><a class="mejs-smartplaylist-time">00:00:10</a><span>Rock &amp; Roll</span> - D&eacute;j&agrave; vu</li>
       </ol></body></html>`);
-    expect(parsed.tracklist[0]!.artist).toBe('Rock & Roll');
+    expect(parsed.tracklist[0].artist).toBe('Rock & Roll');
   });
 
   it('accepts a page with no tracklist rather than failing', () => {

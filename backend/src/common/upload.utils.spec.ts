@@ -61,7 +61,7 @@ jest.mock('multer-s3', () => {
 // `require`, not `import`: jest hoists `import` above the assignments above,
 // and `upload.utils` reads those variables in its module body. The project is
 // on typescript-eslint v8, where the rule is `no-require-imports`.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+
 const {
   deleteFromR2,
   r2StorageFor,

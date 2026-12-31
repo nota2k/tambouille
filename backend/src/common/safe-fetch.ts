@@ -86,7 +86,7 @@ function isBlockedV4(ip: string): boolean {
  * answer.
  */
 function parseIPv6(ip: string): number[] | null {
-  const withoutZone = ip.split('%')[0]!;
+  const withoutZone = ip.split('%')[0];
   const doubleColon = withoutZone.indexOf('::');
   if (doubleColon !== -1 && withoutZone.indexOf('::', doubleColon + 1) !== -1)
     return null;
@@ -99,7 +99,7 @@ function parseIPv6(ip: string): number[] | null {
   const expand = (text: string): string[] | null => {
     if (text === '') return [];
     const groups = text.split(':');
-    const last = groups[groups.length - 1]!;
+    const last = groups[groups.length - 1];
     if (!last.includes('.')) return groups;
     // The last group is a dotted-decimal IPv4 tail: fold it into two 16-bit
     // hex groups so the rest of this function only ever deals with plain
@@ -113,8 +113,8 @@ function parseIPv6(ip: string): number[] | null {
       )
     )
       return null;
-    const hi = ((values[0]! << 8) | values[1]!).toString(16);
-    const lo = ((values[2]! << 8) | values[3]!).toString(16);
+    const hi = ((values[0] << 8) | values[1]).toString(16);
+    const lo = ((values[2] << 8) | values[3]).toString(16);
     return [...groups.slice(0, -1), hi, lo];
   };
 
@@ -446,7 +446,7 @@ export async function safeFetch(
       }
 
       const contentType = (response.headers.get('content-type') ?? '')
-        .split(';')[0]!
+        .split(';')[0]
         .trim()
         .toLowerCase();
       const declared = Number(response.headers.get('content-length'));

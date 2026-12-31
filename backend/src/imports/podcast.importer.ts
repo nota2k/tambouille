@@ -52,7 +52,7 @@ function text(value: unknown): string {
   if (typeof value === 'string') return value.trim();
   if (typeof value === 'number') return String(value);
   if (value && typeof value === 'object' && '#text' in value) {
-    return String((value as { '#text': unknown })['#text']).trim();
+    return String(value['#text']).trim();
   }
   return '';
 }

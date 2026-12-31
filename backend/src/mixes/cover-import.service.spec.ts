@@ -53,7 +53,7 @@ describe('importFromUrl', () => {
       buffer: CONVERTIE,
       contentType: 'image/webp',
       extension: '.webp',
-    } as never);
+    });
     jest.mocked(putBufferToR2).mockResolvedValue('covers/neuve.webp');
   });
 

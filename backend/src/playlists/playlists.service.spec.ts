@@ -209,7 +209,7 @@ describe('PlaylistsService', () => {
         },
       ]);
 
-      const [playlist] = (await service.listMine(OWNER)) as any[];
+      const [playlist] = await service.listMine(OWNER);
 
       expect(playlist.mixesCount).toBe(5);
       expect(playlist.coverUrls).toEqual(['/a.jpg']);

@@ -81,7 +81,7 @@ describe('PasswordResetService', () => {
     const mail = mailer.send.mock.calls[0][0] as { text: string };
     const match = /token=([A-Za-z0-9_%-]+)/.exec(mail.text);
     expect(match).not.toBeNull();
-    return decodeURIComponent(match![1]!);
+    return decodeURIComponent(match![1]);
   }
 
   describe('forgot', () => {

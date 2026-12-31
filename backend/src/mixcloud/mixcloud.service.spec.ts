@@ -98,7 +98,7 @@ describe('MixcloudService', () => {
     fetchMock = jest
       .fn()
       .mockResolvedValue(jsonResponse({ data: [cloudcastFixture()] }));
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
     service = new MixcloudService();
   });
 
