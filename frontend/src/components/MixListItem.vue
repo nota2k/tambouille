@@ -4,6 +4,7 @@ import { usePlayerStore } from '@/stores/player'
 import { mediaSrcset, mediaUrl } from '@/utils/media'
 import { mixRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
+import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
 import { mixCredit } from '@/composables/useMixCredit'
 import WaveformPlayer from '@/components/WaveformPlayer.vue'
@@ -14,7 +15,11 @@ import { mixEmbedUrl, mixShareUrl } from '@/utils/share'
 import { HAUTEUR_EMBED_MIX } from '@/utils/embed'
 import type { Mix } from '@/types'
 
-const props = defineProps<{ mix: Mix }>()
+const props = defineProps<{
+  mix: Mix
+  /** Dire quand l'épisode est paru : c'est ce qui range une chaîne. */
+  showPublished?: boolean
+}>()
 const playerStore = usePlayerStore()
 
 const duration = computed(() => formatDuration(props.mix.durationSec))
@@ -126,6 +131,10 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
              personne n'a écouté le dit. -->
         <span aria-hidden="true">·</span>
         <span>{{ mix.playsCount }} {{ mix.playsCount > 1 ? 'écoutes' : 'écoute' }}</span>
+        <template v-if="showPublished">
+          <span aria-hidden="true">·</span>
+          <span>paru le {{ formatDate(mix.publishedAt) }}</span>
+        </template>
       </p>
 
       <WaveformPlayer :mix="mix" class="relative z-10 mt-2" />

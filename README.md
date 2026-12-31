@@ -39,6 +39,12 @@ Le mix à la une de l'accueil est le plus écouté du dernier mois.
 
 **Rassembler** — favoris, playlists ordonnées, abonnement à un compte.
 
+**Tenir une chaîne** — une chaîne réunit les épisodes d'une émission, dans un
+compte. Elle a sa page, sa pochette, son flux RSS et ses abonnés. On y range ses
+mix à la main, ou on la relie à l'endroit où l'émission paraît déjà. Les nouveaux
+épisodes arrivent alors seuls, avec leur source citée et leur audio laissé chez
+elle. Le fonctionnement est décrit dans [`backend/README.md`](backend/README.md).
+
 **Suivre** — chaque compte enregistre jusqu'à dix sources : page d'artiste ou
 de label Bandcamp, compte Mixcloud, collection Archive.org, flux de podcast, ou
 n'importe quelle page qui déclare un flux dans son HTML. Son profil affiche
@@ -67,10 +73,11 @@ tambouille/
 │       ├── users/        # profils, abonnements
 │       ├── mixes/        # dépôt, liste, détail, favoris, suppression
 │       ├── playlists/    # playlists et leur ordre
+│       ├── channels/     # chaînes, abonnements et sources reliées
 │       ├── comments/     # commentaires, avec leur minutage
 │       ├── imports/      # un importeur par source (voir Fonctionnalités)
 │       ├── veille/       # sources suivies et leur dernier instantané
-│       ├── feeds/        # les quatre flux RSS
+│       ├── feeds/        # les cinq flux RSS
 │       ├── seo/          # plan de site et aperçus de partage
 │       ├── mail/         # envois transactionnels
 │       ├── mixcloud/     # accès à l'API Mixcloud
@@ -211,13 +218,14 @@ Relancer ensuite `npx ontrack apply`, qui met `AGENTS.md` à jour.
 
 ## Flux de syndication
 
-Quatre flux RSS podcast, publics, servis par l'API :
+Cinq flux RSS podcast, publics, servis par l'API :
 
 | URL | ce qu'elle contient |
 |---|---|
 | `/api/rss` | les mix les plus récents du site |
 | `/api/users/:username/rss` | les mix d'un curateur |
 | `/api/playlists/:id/rss` | une playlist, dans son ordre |
+| `/api/channels/:id/rss` | une chaîne, ses 50 derniers épisodes par date de parution |
 | `/api/fournees/:numero/rss` | une fournée, dans l'ordre du fichier |
 
 Chacun est plafonné à 50 items — un client de podcast tronque de lui-même au
@@ -242,7 +250,8 @@ Deux variables les concernent, décrites dans [`backend/.env.example`](backend/.
 Le `<head>` est écrit à la navigation par `useSeo` (`frontend/src/composables/useSeo.ts`) :
 titre, description, canonique, Open Graph, carte Twitter, et des données
 structurées schema.org par type de page — `MusicRecording` sur un mix,
-`ProfilePage` sur un profil, `MusicPlaylist` sur une playlist, `WebSite` avec sa
+`ProfilePage` sur un profil, `MusicPlaylist` sur une playlist,
+`PodcastSeries` sur une chaîne, `WebSite` avec sa
 recherche sur l'accueil. Les écrans de compte (connexion, réglages, upload,
 collection, édition) portent `noindex`. Le calcul est isolé dans
 `frontend/src/utils/seo.ts`, testé sans DOM comme le reste.
@@ -252,7 +261,7 @@ le front n'est qu'un paquet de fichiers statiques :
 
 | URL | ce qu'elle contient |
 |---|---|
-| `/api/sitemap.xml` | l'accueil, `/a-propos`, tous les mix, les profils publics, les playlists |
+| `/api/sitemap.xml` | l'accueil, `/a-propos`, tous les mix, les profils publics, les playlists, les chaînes qui ont un mix |
 
 `frontend/public/robots.txt` le déclare et vit, lui, sur le domaine du site :
 c'est cette déclaration qui autorise un plan hébergé ailleurs. Il faut donc y
@@ -278,6 +287,7 @@ pochette.
 | `/api/preview/mixes/:id` | la même chose par l'ancienne adresse, que des liens déjà partagés portent |
 | `/api/preview/users/:username` | un membre : nom, bio, avatar |
 | `/api/preview/playlists/:id` | une playlist : titre, auteur, première pochette |
+| `/api/preview/channels/:username/:slug` | une chaîne : titre, description, pochette |
 
 Ces documents portent `noindex` et renvoient tout de suite vers la page réelle,
 que leur `og:url` désigne : l'aperçu reste attribué au domaine du site.

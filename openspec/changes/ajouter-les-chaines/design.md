@@ -195,7 +195,7 @@ date aujourd'hui sur `createdAt` : la date devient un paramètre, que seul ce p�
 
 ## Migration Plan
 
-1. Fusionner d'abord la correction du contrôle de doublon (voir Context).
+1. La correction du contrôle de doublon part avec le reste (voir Context).
 2. La migration est additive : tables neuves, `channelId` nullable, `publishedAt` et
    `importedAutomatically` avec défaut. L'ancien code continue de lire et d'écrire. Un mix déposé
    entre la migration et le nouveau code reçoit l'heure du dépôt, qui est la bonne valeur.

@@ -123,6 +123,11 @@ async function changeSource(change: (id: string) => Promise<void>, fallback: str
 function link() {
   const url = sourceUrl.value.trim()
   if (!url) return
+  // Elle sera affichée en lien : le serveur n'en accepte pas d'autre.
+  if (!url.toLowerCase().startsWith('https://')) {
+    sourceError.value = 'L’adresse doit commencer par https://'
+    return
+  }
   return changeSource((id) => linkChannelSource(id, url), 'Cette source n’a pas pu être reliée')
 }
 

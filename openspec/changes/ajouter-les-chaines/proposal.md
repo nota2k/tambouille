@@ -20,7 +20,8 @@ Tristan a décidé trois points le 31 décembre 2026 :
 - ses épisodes arrivent à la main et automatiquement, dès le départ ;
 - tout le monde peut relier une source en la citant, sans prouver qu'elle est à lui.
 
-Le reste est **supposé, à trancher à la relecture**. `design.md` dit ce que chaque refus changerait.
+Le reste était supposé. Tristan a demandé l'application le même jour, avec l'accord de nota2k, sans
+reprendre ces points un par un. `design.md` dit ce que revenir sur chacun changerait.
 
 | # | Supposition |
 |---|---|
@@ -42,7 +43,7 @@ Le reste est **supposé, à trancher à la relecture**. `design.md` dit ce que c
 - Une liaison facultative à une source, citée sur la chaîne et relue toutes les heures.
 - Un contrôle de doublon qui ne bloque plus l'auteur d'un épisode relayé.
 
-Un défaut du contrôle de doublon est à corriger avant, à part : voir `design.md`, Context.
+Un défaut du contrôle de doublon est corrigé en premier, dans un commit à part : voir `design.md`, Context.
 
 ## Capabilities
 

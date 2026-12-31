@@ -78,9 +78,9 @@ describe('ChannelSourceService', () => {
       items: [{ ref: 'a:1', title: 'x', collectionLabel: 'La radio' }],
     });
     await service.link('c1', 'u1', URL_FLUX);
-    expect(prisma.channelSource.create.mock.calls[0][0].data.label).toBe(
-      'La radio',
-    );
+    expect(prisma.channelSource.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ label: 'La radio' }) as unknown,
+    });
   });
 
   it('refuse un seul épisode, une source illisible, une adresse à identifiants', async () => {

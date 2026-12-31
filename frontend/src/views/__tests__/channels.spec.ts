@@ -138,6 +138,11 @@ describe('EditChannelView', () => {
     await submit('form:not(#channel-form)')
     expect(api.to('PUT /channels/c1/source')).toHaveLength(0)
 
+    await wrapper.get('#channel-source').setValue('http://lyl.live')
+    await submit('form:not(#channel-form)')
+    expect(wrapper.text()).toContain('doit commencer par https://')
+    expect(api.to('PUT /channels/c1/source')).toHaveLength(0)
+
     await wrapper.get('#channel-source').setValue(source.url)
     api.on('PUT /channels/c1/source', failure(400, 'Il faut une liste d’épisodes'))
     await submit('form:not(#channel-form)')

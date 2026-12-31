@@ -10,7 +10,6 @@ import ShareButton from '@/components/ShareButton.vue'
 import { useSeo } from '@/composables/useSeo'
 import { poserLaPage } from '@/composables/useSmoothScroll'
 import { fetchChannel, fetchChannelMixes } from '@/utils/channels'
-import { formatDate } from '@/utils/date'
 import { feedUrl, mediaUrl } from '@/utils/media'
 import { PAR_PAGE } from '@/utils/pagination'
 import { channelEditRoute } from '@/utils/routes'
@@ -174,14 +173,9 @@ watch(() => [route.params.username, route.params.slug], load)
           </template>
         </p>
 
-        <ul v-else class="flex flex-col gap-3">
-          <li v-for="mix in mixes" :key="mix.id">
-            <MixListItem :mix="mix" />
-            <p class="pt-1 text-xs text-tambouille-muted">
-              Paru le {{ formatDate(mix.publishedAt) }}
-            </p>
-          </li>
-        </ul>
+        <template v-else>
+          <MixListItem v-for="mix in mixes" :key="mix.id" :mix="mix" show-published />
+        </template>
 
         <PaginationBar
           :page="page"
