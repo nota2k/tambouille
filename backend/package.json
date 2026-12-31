@@ -25,6 +25,7 @@
     "pretest": "prisma generate",
     "test": "jest",
     "test:watch": "jest --watch",
+    "pretest:cov": "prisma generate",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "pretest:e2e": "prisma generate",
@@ -124,6 +125,11 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
+    "coverageThreshold": {
+      "global": {
+        "lines": 90
+      }
+    },
     "testEnvironment": "node",
     "restoreMocks": true
   }
