@@ -202,7 +202,7 @@ reliable enough to block a pull request.
 
 **Ce que Vale relit :** les README de la racine et de `backend/`, le glossaire, l'architecture et
 OpenSpec, hors archive. Les fournées n'en font pas partie : ce sont des textes éditoriaux, publiés
-par commit direct. Le reste non plus : `TODOS.md` et `frontend/README.md` sont en anglais, les ADR
+par commit direct. Le reste non plus : `frontend/README.md` est en anglais, les ADR
 viennent du catalogue, et `docs/superpowers/` est de l'historique.
 
 La typographie n'est pas vérifiée dans OpenSpec, dont les gabarits imposent des « : » sans espace.

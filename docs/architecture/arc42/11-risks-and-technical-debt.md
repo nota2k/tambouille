@@ -1,8 +1,7 @@
 # 11. Risques et dette technique
 
 Relevé du 31 décembre 2026. Le travail à faire se suit dans les
-[issues](https://github.com/nota2k/tambouille/issues) et, d'ici leur reprise, dans
-[`TODOS.md`](../../../TODOS.md).
+[issues](https://github.com/nota2k/tambouille/issues).
 
 | Risque ou dette | Conséquence |
 | --- | --- |

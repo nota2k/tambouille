@@ -84,8 +84,8 @@ including `proposed` and `rejected`:
 
 Recommandation suivie : les issues du dépôt, à côté du code et des propositions de fusion.
 
-`TODOS.md` tenait la liste jusqu'ici, et le dépôt n'avait aucune issue au 2026-12-31. Le fichier
-reste en place tant que ses entrées n'ont pas été déplacées. Le travail nouveau va dans les issues.
+`TODOS.md` tenait la liste jusqu'au 2026-12-31. Ses entrées encore valables sont devenues des
+issues, et le fichier a été supprimé.
 
 ## Consequences
 
@@ -96,7 +96,6 @@ reste en place tant que ses entrées n'ont pas été déplacées. Le travail nou
 
 ### Negative
 
-- La liste est à deux endroits tant que `TODOS.md` existe.
 - Rien ne vérifie que la ligne `Issue served` est présente : c'est à la relecture de le voir.
 
 ### Neutral
