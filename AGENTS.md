@@ -34,6 +34,13 @@ commits:
   tool: none
 ```
 
+### Tests (ontrack-engineering/ADR-0007-tests)
+
+```yaml
+tests:
+  coverage_target: 90
+```
+
 ### Delivery (ontrack-engineering/ADR-0012-delivery)
 
 ```yaml
@@ -92,7 +99,6 @@ tools:
 
 - Localization (ontrack-engineering/ADR-0002-localization)
 - Software architecture (ontrack-engineering/ADR-0003-architecture)
-- Tests (ontrack-engineering/ADR-0007-tests)
 - Documentation (ontrack-engineering/ADR-0008-documentation)
 - Branching (ontrack-engineering/ADR-0009-branching)
 - Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)

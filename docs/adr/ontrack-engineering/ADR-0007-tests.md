@@ -5,21 +5,21 @@ title: Tests
 summary: >-
   Rule a minimum test coverage, enforced in CI. Recommended: 90 per cent,
   high enough that untested code stands out.
-status: proposed
+status: accepted
 revision: 1
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 traits:
   tests:
-    coverage_target:
+    coverage_target: 90
 ---
 
 # Tests
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -58,30 +58,27 @@ languages declares the others in this ADR's body, with their tool. The key
 carries only one, because an agent only needs that one to know where it
 stands.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+Recommandation adoptée telle quelle : 90 % des lignes, en tests unitaires, sur le code écrit à la main.
+
+**Pas encore suivi.** Aucun seuil n'est configuré dans Jest ni dans Vitest. Le 2026-12-31, le
+backend couvre 77 % des lignes. Le frontend n'est pas mesuré : il lui manque un outil de couverture.
+La CI ne vérifie donc pas encore cette cible.
 
 ## Consequences
 
 ### Positive
 
-- An agent has a number to reach before it proposes a change, instead of
-  testing at random.
-- The bounds make the number mean the same thing in every repository that
-  rules on this ADR.
+- Un agent sait quelle couverture viser avant d'ouvrir une proposition de fusion.
+- Le code sans test se remarque.
 
 ### Negative
 
-- Reaching 90 % on hand-written code takes real test-writing time,
-  especially on code that touches I/O.
-- A coverage number says nothing about the quality of the assertions;
-  review still has to read the tests.
+- Il faut écrire des tests avant de pouvoir imposer le seuil dans la CI.
+- D'ici là, rien n'empêche la couverture de baisser.
 
 ### Neutral
 
-- The runner, the test command and the coverage tool are not declared here:
-  they belong to the repository.
+- Les tests de bout en bout ne comptent pas.
 
 ## Alternatives Considered
 
