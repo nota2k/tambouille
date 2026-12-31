@@ -133,6 +133,14 @@ describe('UploadView, l’import', () => {
     expect(fields()).not.toHaveProperty('audio')
   })
 
+  it('ne prend pas l’adresse d’un flux pour celle de l’épisode', async () => {
+    const { importFrom } = await open()
+    const episode = { ...IMPORT, sourceRef: 'https://f.test/2.mp3', sourcePageIsList: true }
+    api.on(RESOLVE, { kind: 'mix', mix: episode }).on(DUPLICATE, { mix: null })
+    await importFrom('https://f.test/rss')
+    expect(api.last(DUPLICATE).params).toEqual({ ref: 'https://f.test/2.mp3', pageUrl: undefined })
+  })
+
   it('fait choisir dans une liste, et montre un import impossible', async () => {
     const { wrapper, importFrom, title } = await open()
     const items = [

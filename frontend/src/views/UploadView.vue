@@ -146,7 +146,12 @@ function applyImport(mix: MixImport) {
   // that silently overwrites the form.
   sourceItems.value = []
 
-  void verifierLeDoublon({ ref: mix.sourceRef, pageUrl: mix.sourcePageUrl })
+  void verifierLeDoublon({
+    ref: mix.sourceRef,
+    // L'adresse d'un flux est la même pour tous ses épisodes : elle ferait
+    // passer le deuxième pour un doublon du premier.
+    pageUrl: mix.sourcePageIsList ? undefined : mix.sourcePageUrl,
+  })
 }
 
 async function resolveSource() {

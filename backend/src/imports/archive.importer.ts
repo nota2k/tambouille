@@ -300,7 +300,8 @@ export class ArchiveImporter implements SourceImporter {
 
     const payload = await this.readMetadata(identifier);
     const metadata = payload.metadata ?? {};
-    const item = parseArchiveItem(identifier, payload).find(
+    const items = parseArchiveItem(identifier, payload);
+    const item = items.find(
       (candidate) => candidate.ref === encodeRef('archive', value),
     );
     if (!item) {
@@ -327,6 +328,7 @@ export class ArchiveImporter implements SourceImporter {
       sourceRef: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(fileName)}`,
       sourceLabel: 'Archive.org',
       sourcePageUrl: `https://archive.org/details/${encodeURIComponent(identifier)}`,
+      ...(items.length > 1 && { sourcePageIsList: true }),
     };
   }
 

@@ -209,6 +209,7 @@ export class PodcastImporter implements SourceImporter {
       sourceRef: entry.audioUrl,
       sourceLabel: feed.channelTitle || new URL(feedUrl).hostname,
       sourcePageUrl: feedUrl,
+      sourcePageIsList: true,
     };
   }
 

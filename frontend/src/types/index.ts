@@ -190,6 +190,8 @@ export interface MixImport {
   sourceRef: string
   sourceLabel: string
   sourcePageUrl?: string
+  /** L'adresse ci-dessus est celle d'une liste, un flux par exemple : elle ne désigne pas ce mix. */
+  sourcePageIsList?: boolean
 }
 
 /** Un corps JSON ne se filtre pas comme une union TypeScript : les deux issues
