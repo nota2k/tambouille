@@ -79,6 +79,11 @@ useSeo({
       pochette et son flux RSS, et on peut la suivre sans suivre tout le compte.
     </p>
     <p class="mt-3 leading-relaxed">
+      À ne pas confondre avec une playlist : une chaîne est une émission que tu publies, avec tes
+      propres mix, du plus récent au plus ancien. Une playlist est une sélection que tu composes,
+      avec les mix de tout le monde, dans l'ordre que tu veux.
+    </p>
+    <p class="mt-3 leading-relaxed">
       On la remplit en y rangeant ses mix, ou en la reliant à l'endroit où l'émission paraît déjà.
       Les nouveaux épisodes arrivent alors seuls, avec leur source citée et leur audio laissé chez
       elle.
