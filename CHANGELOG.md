@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0](https://github.com/nota2k/tambouille/compare/v0.3.0...v0.4.0) (2026-12-31)
+
+
+### Nouveautés
+
+* **flux:** suivre un membre du forum ([#105](https://github.com/nota2k/tambouille/issues/105)) ([126f948](https://github.com/nota2k/tambouille/commit/126f948c28c9f0698b2f28dc8fd0b57f5513800f))
+* **playlists:** ajouter un mix depuis la page d'une playlist ([#107](https://github.com/nota2k/tambouille/issues/107)) ([8c8f3c1](https://github.com/nota2k/tambouille/commit/8c8f3c1ab3faafdc31c71e639db9cb669dff8753))
+
+
+### Corrections
+
+* **backend:** bump the mineures group in /backend with 3 updates ([#113](https://github.com/nota2k/tambouille/issues/113)) ([084e912](https://github.com/nota2k/tambouille/commit/084e9121afe89aaf79db08c27b0f9da6e4c9c3e5))
+* **deps:** monter les versions mineures et vitest 5 ([#110](https://github.com/nota2k/tambouille/issues/110)) ([e8f565f](https://github.com/nota2k/tambouille/commit/e8f565fa78b3cc853ed024d0b5fa33a131fe027b))
+* **navigation:** rendre le menu, les pages introuvables et la recherche utilisables ([#109](https://github.com/nota2k/tambouille/issues/109)) ([234a591](https://github.com/nota2k/tambouille/commit/234a59123112c3b4467bbea5ec1bf8d8e0d27c6a))
+
 ## [0.3.0](https://github.com/nota2k/tambouille/compare/v0.2.0...v0.3.0) (2026-12-31)
 
 
