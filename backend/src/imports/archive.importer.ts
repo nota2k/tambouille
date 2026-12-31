@@ -21,12 +21,31 @@ const FETCH_TIMEOUT_MS = 10_000;
 
 /** Archive.org's `format` strings for audio. Matched case-insensitively on a
  *  substring, because they carry qualifiers ("VBR MP3", "24bit Flac"). */
-const AUDIO_FORMAT_HINTS = ['mp3', 'ogg', 'flac', 'wave', 'aiff', 'm4a', 'aac'];
+const AUDIO_FORMAT_HINTS = [
+  'mp3',
+  'ogg',
+  'flac',
+  'wave',
+  'aiff',
+  'm4a',
+  // The name an `.m4a` actually carries. "MPEG4" alone is video.
+  'mpeg-4 audio',
+  'aac',
+];
 
 /** Preference order when one track exists in several formats. MP3 first: every
  *  browser plays it, and it is an order of magnitude smaller than the lossless
  *  file beside it — the audio is streamed to the listener, not to us. */
-const FORMAT_PREFERENCE = ['mp3', 'm4a', 'aac', 'ogg', 'wave', 'aiff', 'flac'];
+const FORMAT_PREFERENCE = [
+  'mp3',
+  'm4a',
+  'mpeg-4 audio',
+  'aac',
+  'ogg',
+  'wave',
+  'aiff',
+  'flac',
+];
 
 /** Archive.org rend un champ répété en liste de chaînes (`creator`,
  *  `description`…). Le code n'a jamais lu que la forme chaîne : la liste est
