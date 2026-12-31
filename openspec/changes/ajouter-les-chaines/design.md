@@ -1,0 +1,146 @@
+# Design
+
+## Context
+
+Motivation, décisions et suppositions : voir proposal.md. Ce que le code impose :
+
+- **Pas de planificateur.** Ni `@nestjs/schedule`, ni file d'attente. La synchronisation
+  Musiques Incongrues se rattrape à l'heure en pendant à `GET /mixes`
+  (`mixes.controller.ts`), détachée de la réponse.
+- **Les importeurs savent déjà lister.** `ImportsService.resolve` rend une liste de
+  `SourceItem` pour un compte Mixcloud, une émission LYL, un flux de podcast ou un item
+  Archive.org à plusieurs fichiers. SoundCloud ne liste pas un compte ; Bandcamp n'a qu'un
+  lecteur de veille, qui rend des albums et non des mix.
+- **`SourceItem.ref` identifie un épisode**, `Mix.sourcePageUrl` non : `PodcastImporter` y
+  écrit l'adresse du flux, commune à tous les épisodes, et Archive.org celle de l'item.
+- **`publishedAt` existe sur `SourceItem` mais se perd** : ni `MixImport` ni `Mix` ne le portent.
+- **Mixcloud ne liste que 50 cloudcasts**, donc une liste est une fenêtre, pas un historique.
+- **`findBySource` cherche dans tous les comptes**, et sert à la fois au formulaire et à la
+  synchronisation du forum.
+- Au déploiement, l'ancien code tourne un instant sur le nouveau schéma.
+
+## Goals / Non-Goals
+
+**Goals :**
+
+- Un seul mécanisme pour « déjà vu », « supprimé » et « en cours d'import ».
+- Aucun appel sortant dans le chemin d'une réponse publique.
+- Une migration que l'ancien code supporte.
+
+**Non-Goals :**
+
+- Import de l'historique, plusieurs sources par chaîne, plusieurs comptes par chaîne.
+- Lecture automatique d'un flux déclaré dans le HTML d'une page : `VeilleResolver` le fait,
+  mais rend des items sans `ref`, donc inimportables.
+- Notifications par mail.
+- Refonte de la synchronisation Musiques Incongrues, qui garde sa preuve de possession.
+
+## Decisions
+
+### 1. `Mix.channelId` nullable, pas une table de liaison
+
+`Channel` porte `userId`, `title`, `slug`, `description`, `coverUrl`, avec
+`@@unique([userId, slug])`. `Mix.channelId` est en `onDelete: SetNull`, ce qui donne sans code
+la conservation des mix à la suppression. Une table comme `PlaylistItem` permettrait plusieurs
+chaînes par mix, mais obligerait à choisir laquelle la page du mix affiche. La playlist couvre déjà ce besoin.
+
+Étendre `Playlist` a été écarté : elle accepte les mix de tous les comptes, dans un ordre choisi
+à la main, soit l'inverse d'une émission sur ses deux propriétés.
+
+### 2. Slug figé à la création
+
+`slugUnique` est repris tel quel, avec son repli paramétré (`chaine` au lieu de `mix`). Même
+raison que pour les mix : corriger un titre ne doit pas casser un lien, ici un flux auquel des
+clients sont abonnés.
+
+### 3. `Mix.publishedAt` obligatoire, en `DEFAULT now()`
+
+La migration ajoute la colonne puis la remplit avec `createdAt`. Obligatoire plutôt que nullable,
+parce que Prisma ne sait pas trier sur un `COALESCE`. Le défaut en base laisse l'ancien code
+insérer pendant le déploiement.
+
+`MixImport` gagne `publishedAt`, que chaque importeur remplit s'il l'a. Seules la page et le flux
+d'une chaîne trient dessus. L'accueil, les profils et les flux existants restent sur `createdAt` :
+ils disent « ce qui vient d'arriver ici », et changer leurs dates ferait bouger des flux déjà suivis.
+
+### 4. Un registre des épisodes vus
+
+`ChannelSource` (`channelId` unique, `url`, `label`, `linkedAt`, `fetchedAt`, `lastError`) et
+`ChannelSourceItem` (`channelSourceId`, `ref`, `status`, `attempts`), unique sur
+`(channelSourceId, ref)`. `status` vaut `connu`, `en_cours`, `importe` ou `echec`.
+
+- À la liaison, tous les items listés entrent en `connu`. Rien ne s'importe.
+- À la relecture, un item absent du registre est candidat **et** doit ne pas être daté de plus
+  de sept jours avant `linkedAt`. Cette seconde condition écarte l'ancien épisode qui rentre dans
+  la fenêtre de Mixcloud. La marge tolère une source qui antidate un peu.
+- Un mix supprimé reste `importe` : il ne revient pas, sans rien ajouter à la suppression.
+
+`DeletedSource` a été écartée : sa clé est `sourcePageUrl`. Supprimer un épisode de podcast y
+inscrirait l'adresse du flux, et la chaîne ne recevrait plus rien.
+
+### 5. Réserver avant de créer
+
+L'import écrit la ligne en `en_cours`, crée le mix, puis passe la ligne à `importe`. La contrainte
+d'unicité arbitre deux relectures simultanées. Une ligne `en_cours` depuis plus d'une heure est
+celle d'un processus mort et redevient candidate. Avant de créer, on cherche dans le **même
+compte** un mix de même `sourceRef` : s'il existe, il rejoint la chaîne s'il n'en a pas, et rien
+n'est créé. C'est aussi ce contrôle qui rattrape un arrêt survenu juste après la création.
+
+### 6. Relecture au passage, comme le forum
+
+Déclencheurs : `GET /mixes`, la page d'une chaîne et son flux. L'appel est détaché et ses erreurs
+sont journalisées. Avant tout appel sortant, une mise à jour conditionnelle avance `fetchedAt`
+seulement s'il a plus d'une heure : qui ne modifie aucune ligne renonce. La borne tient donc en
+base, y compris avec plusieurs processus. Un passage traite dix sources au plus, les plus
+anciennement relues d'abord, et cinq épisodes par source, du plus ancien au plus récent.
+
+Un planificateur serait plus régulier, mais ajoute une dépendance et suppose un processus toujours
+vivant, ce qui n'est pas vérifié ici : l'API tourne sous Passenger. Conséquence acceptée : sans visite
+ni client RSS, rien n'arrive, et personne n'est là pour le voir.
+
+### 7. Doublons : `Mix.importedAutomatically`
+
+`findBySource` prend le compte appelant et ignore les mix `importedAutomatically` des **autres**
+comptes. Un booléen sur le mix plutôt que l'existence d'une `ChannelSource` : délier la source
+rendrait sinon le mix bloquant à nouveau. Tout le reste du contrôle est inchangé, y compris entre
+dépôts manuels. La synchronisation du forum passe par la même fonction et en profite.
+
+Conséquence : un épisode peut exister deux fois sur le site, chez son auteur et chez qui le relaie.
+
+### 8. Abonnement dans sa propre table
+
+`ChannelFollow` (`userId`, `channelId`), sur le modèle de `Follow`. `listFollowingFeed` devient un
+`OR` entre comptes suivis et chaînes suivies : une seule requête, donc pas de doublon ni de
+pagination à recoller. Son retour anticipé doit tester les deux listes. Rendre `Follow`
+polymorphe ferait perdre les clés étrangères.
+
+### 9. Routes et noms
+
+API en `/channels/:username/:slug`, site en `/chaines/:username/:slug`, comme `Mix` et `Playlist`
+gardent leur nom anglais côté code. Le type `FeedChannel` des flux désigne le `<channel>` RSS et
+n'a pas de rapport ; il garde son nom. Le flux est un cinquième résolveur dans `FeedsService`,
+sans toucher au constructeur XML. `toFeedItem` date aujourd'hui sur `createdAt` : la date devient un
+paramètre, que seul ce périmètre fournit.
+
+## Risks / Trade-offs
+
+- [Relayer sans accord de l'auteur] → source nommée et liée, audio non copié, auteur jamais bloqué
+  (décision 7). Il reste qu'aucun retrait n'existe dans l'outil (S8), et que ce choix s'écarte de la
+  règle suivie pour le forum, où la preuve de possession est exigée.
+- [Accueil inondé par des sources prolifiques] → cinq épisodes par passage et dix sources par compte
+  ralentissent sans empêcher. Si cela se produit, `importedAutomatically` permet de filtrer (S5).
+- [Appels sortants vers des adresses choisies par des tiers] → tout passe par `safeFetch`, avec ses
+  bornes, et par la relecture horaire.
+- [Une source change ses `ref`] → ses épisodes passeraient pour nouveaux. La date les écarte s'ils
+  sont anciens ; une source sans dates ni identifiants stables peut produire des doublons.
+- [Un épisode antidaté de plus de sept jours] → il n'arrive pas seul et s'importe à la main.
+- [Cycle de modules] → `mixes` et `incongrues` ont déjà un `forwardRef`. `channels` dépend de `mixes`
+  et `imports` ; le déclenchement depuis `GET /mixes` referme une boucle, traitée de la même façon.
+
+## Migration Plan
+
+1. Fusionner d'abord la correction du contrôle de doublon (proposal.md, Prérequis).
+2. La migration est additive : tables neuves, `channelId` nullable, `publishedAt` et
+   `importedAutomatically` avec défaut. L'ancien code continue de lire et d'écrire. Un mix déposé
+   entre la migration et le nouveau code reçoit l'heure du dépôt, qui est la bonne valeur.
+3. Retour arrière : redéployer l'ancien code suffit, il ignore ces colonnes. Ne pas annuler la migration.
