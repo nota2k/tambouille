@@ -148,3 +148,31 @@ describe('DiscoverView, la recherche', () => {
     expect(wrapper.text()).toContain("Aucun mix pour l'instant")
   })
 })
+
+describe('DiscoverView, ouverte sur une adresse de recherche', () => {
+  beforeEach(() => api.on('GET /users/search', { items: [] }))
+
+  it('lance la recherche, puis retrouve l’accueil quand on l’efface', async () => {
+    const { wrapper, router } = await render(DiscoverView, { at: '/?q=want' })
+    expect(search()).toMatchObject({ q: 'want' })
+    expect(wrapper.text()).toContain('Le dernier')
+    expect(wrapper.text()).not.toContain('Aucun résultat trouvé')
+
+    vi.useFakeTimers()
+    await router.push('/')
+    await vi.advanceTimersByTimeAsync(300)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(wrapper.get('h2').text()).toBe('À la une')
+  })
+
+  it('n’annonce pas une recherche vide avant la réponse', async () => {
+    const answer = deferred<ReturnType<typeof mixPage>>()
+    mixes.mockImplementation(() => answer.promise)
+    const { wrapper } = await render(DiscoverView, { at: '/?q=want' })
+    expect(wrapper.text()).not.toContain('Aucun résultat trouvé')
+    answer.resolve(mixPage([]))
+    await flushPromises()
+    expect(wrapper.text()).toContain('Aucun résultat trouvé')
+  })
+})

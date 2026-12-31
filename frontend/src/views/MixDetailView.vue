@@ -9,6 +9,7 @@ import { mediaSrcset, mediaUrl } from '@/utils/media'
 import CoverImage from '@/components/CoverImage.vue'
 import { formatTime, formatDuration, isoDuration } from '@/utils/time'
 import { formatDate } from '@/utils/date'
+import PageNotice from '@/components/PageNotice.vue'
 import UploaderCard from '@/components/UploaderCard.vue'
 import CommentsSection from '@/components/CommentsSection.vue'
 import MixGrid from '@/components/MixGrid.vue'
@@ -22,6 +23,7 @@ import { HAUTEUR_EMBED_MIX } from '@/utils/embed'
 import { nomDeLaSource } from '@/utils/source'
 import { mixEditRoute, mixRoute, playlistRoute } from '@/utils/routes'
 import { taireLeProchainVoile } from '@/composables/useTransitionDePage'
+import { loadFailure, type LoadFailure } from '@/utils/apiError'
 import { useSeo } from '@/composables/useSeo'
 import type { Mix, TracklistEntry, UserProfile } from '@/types'
 
@@ -39,6 +41,7 @@ const credit = computed(() => (mix.value ? mixCredit(mix.value) : null))
 const suggestions = ref<Mix[]>([])
 const duMemeArtiste = ref<Mix[]>([])
 const loading = ref(true)
+const failure = ref<LoadFailure | null>(null)
 const deleting = ref(false)
 
 const sourceLabel = computed(() => nomDeLaSource(mix.value?.sourceType, mix.value?.sourceRef))
@@ -81,12 +84,18 @@ function canoniserLUrl(courant: Mix) {
 
 async function loadMix() {
   loading.value = true
+  failure.value = null
+  mix.value = null
   try {
     const { data } = await apiClient.get<Mix>(urlDeLApi())
     mix.value = data
     canoniserLUrl(data)
     const { data: profileData } = await apiClient.get<UserProfile>(`/users/${data.user.username}`)
     uploaderProfile.value = profileData
+  } catch (error) {
+    // Le mix est là, seul le reste manque : la page se lit quand même.
+    if (mix.value) throw error
+    failure.value = loadFailure(error)
   } finally {
     loading.value = false
   }
@@ -228,6 +237,7 @@ useSeo(() => {
   const current = mix.value
   // Pendant le chargement, les valeurs par défaut du site : mieux vaut ça
   // qu'un titre inventé qui resterait affiché si la requête échoue.
+  if (failure.value === 'missing') return { title: 'Mix introuvable', noindex: true }
   if (!current) return {}
 
   const auteur = credit.value?.primary ?? current.user.displayName
@@ -298,6 +308,14 @@ watch(
 <template>
   <div class="mx-auto max-w-[1280px] min-[1600px]:max-w-[1900px] px-4 py-10">
     <div v-if="loading" class="py-16 text-center text-tambouille-muted">Chargement...</div>
+
+    <PageNotice
+      v-else-if="failure"
+      :failure="failure"
+      title="Ce mix n'est plus au menu"
+      message="Il a été supprimé, ou son adresse est incomplète."
+      @retry="loadAll"
+    />
 
     <template v-else-if="mix">
       <!-- En-tête : la pochette carrée, le titre en grand, et la ligne d'infos

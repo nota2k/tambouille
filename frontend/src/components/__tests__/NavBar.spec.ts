@@ -153,3 +153,18 @@ describe('NavBar, les menus', () => {
     expect(auth.isAuthenticated).toBe(false)
   })
 })
+
+describe('NavBar, la recherche du menu mobile', () => {
+  it('mène aux résultats et referme le menu, même depuis la même recherche', async () => {
+    const { wrapper, route } = await render(NavBar, { at: '/?q=dub' })
+    await wrapper.get('[aria-controls="mobile-menu"]').trigger('click')
+    const input = document.querySelector<HTMLInputElement>('#mobile-menu input[type="search"]')!
+    expect(input.getAttribute('aria-label')).toBe('Chercher')
+    input.value = 'dub'
+    input.dispatchEvent(new Event('input'))
+    input.form!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    expect(route().query.q).toBe('dub')
+    expect(wrapper.get('[aria-controls="mobile-menu"]').attributes('aria-expanded')).toBe('false')
+  })
+})
