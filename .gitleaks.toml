@@ -1,0 +1,28 @@
+# Valeurs factices que gitleaks prend pour des secrets. Chaque exception exige à
+# la fois un chemin et une forme : une vraie clé au même endroit reste refusée.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Jetons de vérification factices des tests et de leur plan"
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^tambouille-[0-9a-f]{6,12}$''']
+paths = [
+  '''^backend/src/.+\.spec\.ts$''',
+  '''^docs/superpowers/plans/2026-08-30-incongrues-verification\.md$''',
+]
+
+[[allowlists]]
+description = "Page publique de The Brain Radioshow, capturée telle quelle"
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^a96eddcb9e674e57832d7183480bfb45$''']
+paths = ['''^backend/src/imports/__fixtures__/brain-episode\.html$''']
+
+[[allowlists]]
+description = "Exemple d'une ancienne version du README"
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^abc123def456''']
+paths = ['''^backend/README\.md$''']

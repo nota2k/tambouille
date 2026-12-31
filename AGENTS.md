@@ -1,0 +1,108 @@
+<!-- ontrack:begin -->
+## Project instructions (ontrack)
+
+When asked to review, rule on or supersede an ADR, run `npx -p @trivoallan/ontrack ontrack review [adr]` and follow its output. When asked to record a new decision, run `npx -p @trivoallan/ontrack ontrack decide` and follow its output. Before pushing, run `npx -p @trivoallan/ontrack ontrack check` and fix what it reports.
+
+### Record architecture decisions (ontrack-engineering/ADR-0001-record-architecture-decisions)
+
+```yaml
+record-architecture-decisions:
+  format: nygard
+```
+
+### Languages (ontrack-engineering/ADR-0004-languages)
+
+```yaml
+languages:
+  main:
+    name: TypeScript
+```
+
+### Commits (ontrack-engineering/ADR-0006-commits)
+
+```yaml
+commits:
+  scopes: [auth, users, profil, mix, imports, incongrues, fournées, playlists, player, upload, partage, flux, images, navigation, mail, r2, deploy, ci, openspec, conventions, backend, frontend]
+  tool: none
+```
+
+### Delivery (ontrack-engineering/ADR-0012-delivery)
+
+```yaml
+delivery:
+  target: platform
+  environments: [{ name: production, trigger: merge }]
+  release_tool: none
+  release_notes: none
+  registry: none
+deployment:
+  manifests: deploy/
+```
+
+### Frontend (ontrack-engineering/ADR-0013-frontend)
+
+```yaml
+frontend:
+  framework: vue
+```
+
+### Secrets (ontrack-engineering/ADR-0015-secrets)
+
+```yaml
+secrets:
+  storage: env-file
+  guard: gitleaks
+```
+
+- Never write a secret's value into a file or a commit; read it through the mechanism `secrets.storage` names.
+- When a secret has been pushed, do not rewrite history to remove it, no `git filter-repo`, no rebase, no force-push: say it must be revoked at its provider and a new one issued, and leave the history as it is.
+
+### Changes (ontrack-engineering/ADR-0016-changes)
+
+```yaml
+changes:
+  framework: openspec
+  schema: spec-driven
+```
+
+### Dependencies (ontrack-engineering/ADR-0018-dependencies)
+
+```yaml
+dependencies:
+  updater: dependabot
+  automerge: none
+```
+
+### Tools outside the package manager (ontrack-engineering/ADR-0025-tools)
+
+```yaml
+tools:
+  manager: script
+```
+
+### Not yet decided
+
+- Localization (ontrack-engineering/ADR-0002-localization)
+- Software architecture (ontrack-engineering/ADR-0003-architecture)
+- Validation (ontrack-engineering/ADR-0005-validation)
+- Tests (ontrack-engineering/ADR-0007-tests)
+- Documentation (ontrack-engineering/ADR-0008-documentation)
+- Branching (ontrack-engineering/ADR-0009-branching)
+- Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
+- Forge and continuous integration (ontrack-engineering/ADR-0011-forge-and-ci)
+- Work tracking (ontrack-engineering/ADR-0014-work-tracking)
+- Agent tooling (ontrack-engineering/ADR-0017-agent-tooling)
+- Vulnerabilities (ontrack-engineering/ADR-0019-vulnerabilities)
+- Adding a dependency (ontrack-engineering/ADR-0020-adding-dependencies)
+- Build provenance (ontrack-engineering/ADR-0021-build-provenance)
+- Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
+- License (ontrack-engineering/ADR-0023-license)
+- Code scanning (ontrack-engineering/ADR-0024-code-scanning)
+- Agent identity (ontrack-engineering/ADR-0026-agent-identity)
+- Infrastructure (ontrack-engineering/ADR-0027-infrastructure)
+- Writing (ontrack-engineering/ADR-0028-writing)
+- Reading load (ontrack-engineering/ADR-0029-reading-load)
+- Pipeline optimization (ontrack-engineering/ADR-0030-pipeline-optimization)
+- Task runner (ontrack-engineering/ADR-0031-task-runner)
+
+<!-- ontrack:end -->

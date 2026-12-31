@@ -55,8 +55,8 @@ sur le fork : les ADR n'ont pas à porter le nom d'une personne.
   elles restent lisibles si l'outil disparaît.
 - **[Les ADR sont en anglais, le dépôt en français]** → les raisons propres à Tambouille sont
   écrites en français dans chaque ADR. Le texte importé reste tel quel.
-- **[gitleaks signale 18 faux positifs dans l'historique]** → ce sont des jetons factices de tests
-  et une page capturée comme fixture. `.gitleaks.toml` les excepte par chemin et par forme, sans
+- **[gitleaks signale 19 faux positifs dans l'historique]** → ce sont des jetons factices de tests,
+  une page capturée comme fixture et un exemple d'un ancien README. `.gitleaks.toml` les excepte par chemin et par forme, sans
   exclure de dossier entier. Le contrôle ne lit que les commits de la proposition.
 - **[Le hook local s'active à la main, et un commit fait sur github.com l'ignore]** → le workflow
   relit les commits de chaque proposition. Un commit direct sur `main` depuis GitHub n'est couvert
@@ -71,6 +71,5 @@ commit : ni le code ni la CI existante n'en dépendent.
 
 ## Open Questions
 
-- Accord de nota2k sur le principe et sur les neuf décisions ? C'est le préalable.
-- `secrets.storage` : les secrets de développement vivent-ils bien dans `backend/.env` ? La valeur
-  `env-file` est supposée d'après `.env.example`.
+Aucune. Le 2026-12-31, Tristan a transmis l'accord de nota2k. `secrets.storage` vaut `env-file` :
+le README place les variables de développement dans `backend/.env`, ignoré par git.

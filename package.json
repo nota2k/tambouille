@@ -1,0 +1,14 @@
+{
+  "name": "tambouille-outillage",
+  "private": true,
+  "description": "Outils du dépôt (conventions, OpenSpec). L'application vit dans backend/ et frontend/.",
+  "scripts": {
+    "conventions": "PATH=\"$(scripts/gitleaks.sh --dir):$PATH\" sh -c 'ontrack plan && ontrack check'",
+    "hooks": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "^2.5.0",
+    "@trivoallan/ontrack": "^0.13.0",
+    "ontrack-engineering": "npm:@trivoallan/ontrack-engineering@^0.15.0"
+  }
+}

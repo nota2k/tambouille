@@ -1,0 +1,40 @@
+name: Conventions
+
+# Séparé de ci.yml, et sur les propositions de fusion seulement : ce contrôle
+# informe, il ne retient jamais un déploiement ni une fournée poussée sur `main`.
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: conventions-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  conventions:
+    name: conventions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENSPEC_TELEMETRY: 0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # gitleaks relit tous les commits de la proposition.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - run: npm ci
+
+      # Les contrôles comparent la branche à `origin/HEAD`, que checkout ne crée pas.
+      - run: git remote set-head origin main
+
+      - run: npm run conventions

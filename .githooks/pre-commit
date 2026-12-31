@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Refuse un commit qui contient un secret (docs/adr, ADR-0015).
+# À activer une fois par clone : npm run hooks
+exec "$(git rev-parse --show-toplevel)/scripts/gitleaks.sh" git --pre-commit --staged --redact --no-banner --verbose

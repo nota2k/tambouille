@@ -89,6 +89,8 @@ tambouille/
 │       └── utils/        # logique pure, testée sans DOM
 ├── deploy/             # script exécuté sur le serveur
 ├── openspec/           # specs et changements en cours (voir OpenSpec)
+├── docs/adr/           # décisions et conventions (voir Conventions)
+├── scripts/            # outils du dépôt
 └── docker-compose.yml  # PostgreSQL
 ```
 
@@ -158,6 +160,28 @@ Dans Claude Code, un changement suit ensuite trois étapes :
 3. `/openspec-archive-change` reporte les specs dans `openspec/specs/` et archive le changement.
 
 `openspec list` montre les changements en cours, `openspec validate --all` les vérifie.
+
+## Conventions
+
+Les conventions du dépôt sont des ADR, une décision par fichier, dans
+`docs/adr/ontrack-engineering/`. Elles viennent du catalogue
+[ontrack-engineering](https://github.com/trivoallan/ontrack-engineering), et
+`AGENTS.md` résume celles qui sont acceptées. Les autres, « proposed »,
+n'imposent rien.
+
+Une fois par clone, à la racine, pour refuser tout commit qui contient un secret :
+
+```bash
+npm install
+npm run hooks
+```
+
+`npm run conventions` lance le contrôle qui tourne aussi sur chaque proposition de
+fusion. Il informe, sans retenir le déploiement. Si gitleaks prend une valeur
+factice pour un secret, l'excepter dans `.gitleaks.toml`.
+
+Pour changer une décision, demander à un agent de suivre `npx ontrack review`.
+Relancer ensuite `npx ontrack apply`, qui met `AGENTS.md` à jour.
 
 ## Flux de syndication
 

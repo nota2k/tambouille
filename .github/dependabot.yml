@@ -1,0 +1,37 @@
+# Une passe par semaine, trois jours après publication au plus tôt (ADR-0018).
+# Rien ne se fusionne tout seul : une fusion sur `main` déploie en production.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /backend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
+    commit-message: { prefix: "chore(backend)" }
+    groups:
+      mineures: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
+    commit-message: { prefix: "chore(frontend)" }
+    groups:
+      mineures: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
+    commit-message: { prefix: "chore" }
+    groups:
+      mineures: { update-types: [minor, patch] }
+    # Une nouvelle version du catalogue demande de statuer : elle se prend à la main.
+    ignore:
+      - dependency-name: "ontrack-engineering"
+      - dependency-name: "@trivoallan/ontrack-engineering"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
+    commit-message: { prefix: "ci" }
