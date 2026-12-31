@@ -11,5 +11,5 @@ Relevé du 31 décembre 2026. Le travail à faire se suit dans les
 | Les réponses des sources n'ont pas de schéma | Un changement chez une source se découvre à l'usage |
 | `mixes` et `incongrues` s'importent l'un l'autre | L'un ne se comprend ni ne se teste sans l'autre |
 | Les verrous de synchronisation sont en mémoire | Ils ne protègent qu'un seul processus d'API |
-| `main` n'est pas protégée | Une proposition en échec peut être fusionnée |
+| Une poussée directe sur `main` contourne la CI | Une erreur s'y découvre après coup, et bloque le déploiement |
 | ESLint signale sans bloquer | Le retard s'accumule |
