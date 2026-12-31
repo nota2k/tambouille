@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/nota2k/tambouille/compare/v0.2.0...v0.3.0) (2026-12-31)
+
+
+### Nouveautés
+
+* **playlists:** fusionner les chaînes et les playlists ([#102](https://github.com/nota2k/tambouille/issues/102)) ([a94ca2f](https://github.com/nota2k/tambouille/commit/a94ca2f10fcc03ae4f3d7a6455a6bacdfe12e77f))
+
 ## [0.2.0](https://github.com/nota2k/tambouille/compare/v0.1.0...v0.2.0) (2026-12-31)
 
 
