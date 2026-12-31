@@ -48,11 +48,15 @@ function asArray<T>(value: T | T[] | undefined): T[] {
   return Array.isArray(value) ? value : [value];
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 function text(value: unknown): string {
   if (typeof value === 'string') return value.trim();
   if (typeof value === 'number') return String(value);
   if (value && typeof value === 'object' && '#text' in value) {
-    return String((value as { '#text': unknown })['#text']).trim();
+    return String(value['#text']).trim();
   }
   return '';
 }
@@ -79,9 +83,9 @@ export function parseFeed(xml: string): {
   items: FeedEntry[];
 } {
   const doc: unknown = parser.parse(xml);
-  const rss = (doc as Record<string, any>)?.rss;
-  const channel = rss?.channel;
-  if (!channel || typeof channel !== 'object') {
+  const rss = isRecord(doc) ? doc.rss : undefined;
+  const channel = isRecord(rss) ? rss.channel : undefined;
+  if (!isRecord(channel)) {
     throw new BadRequestException(
       'Cette adresse ne renvoie pas un flux RSS lisible',
     );
@@ -89,7 +93,7 @@ export function parseFeed(xml: string): {
 
   const channelImage =
     attribute(channel['itunes:image'], 'href') ||
-    text(channel.image?.url) ||
+    text(isRecord(channel.image) ? channel.image.url : undefined) ||
     undefined;
 
   // Real self-hosted radio feeds often carry no `itunes:` namespace at all.
@@ -100,6 +104,7 @@ export function parseFeed(xml: string): {
 
   const items: FeedEntry[] = [];
   for (const raw of asArray(channel.item)) {
+    if (!isRecord(raw)) continue;
     const enclosure = asArray(raw.enclosure)[0];
     const audioUrl = attribute(enclosure, 'url');
     const type = attribute(enclosure, 'type') ?? '';

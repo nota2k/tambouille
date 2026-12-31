@@ -37,6 +37,12 @@ preparer() {
     "$s/frontend/dist/assets" "$s/frontend/dist/fonts" \
     "$s/frontend/src/content/fournees" "$s/deploy"
   echo nouveau > "$s/backend/dist/nouveau.txt"
+  mkdir -p "$s/backend/dist/src/scripts"
+  # Doublure du contrôle : le vrai est testé avec le backend.
+  cat > "$s/backend/dist/src/scripts/check-env.js" <<EOF
+require('fs').appendFileSync('$T/journal', 'check-env dans ' + process.cwd() + ' avec ' + process.env.NODE_PATH + '\\n');
+process.exit(Number(process.env.FAUX_ENV_REFUSE || 0));
+EOF
   echo client > "$s/backend/generated/client.js"
   echo schema > "$s/backend/prisma/schema.prisma"
   echo '{"devDependencies":{"prisma":"^7.9.1"}}' > "$s/backend/package.json"
@@ -103,6 +109,8 @@ if lancer; then
     "migration absente ou sans la config livrée : $(cat "$T/journal")"
   verifier 'grep -qxF "installation dans $T/source/backend" "$T/journal"' \
     "npm ci n'a pas tourné dans l'archive : $(cat "$T/journal")"
+  verifier 'grep -qxF "check-env dans $(API) avec $(API)/node_modules" "$T/journal"' \
+    ".env non contrôlé depuis le répertoire de l'API : $(cat "$T/journal")"
   verifier '! grep -q "^npm du serveur" "$T/journal"' "le npm du serveur a été utilisé"
   verifier '[ "$(cat "$(API)/node_modules/marqueur")" = nouveau ]' "node_modules non échangé"
   verifier '[ ! -e "$(API)/node_modules.ancien" ]' "node_modules.ancien laissé en place"
@@ -118,6 +126,16 @@ fi
 verifier '[ -f "$(API)/dist/ancien.txt" ]' "le code a été remplacé malgré l'échec"
 verifier '[ ! -e "$(API)/tmp/restart.txt" ]' "redémarrage demandé malgré l'échec"
 verifier '[ "$(cat "$(API)/node_modules/marqueur")" = ancien ]' "node_modules échangé malgré l'échec"
+
+echo "cas : .env refusé"
+preparer
+if FAUX_ENV_REFUSE=1 lancer; then
+  echouer "sortie 0 malgré un .env refusé"
+fi
+verifier '! grep -q "migrate deploy" "$T/journal"' "migrations lancées malgré un .env refusé"
+verifier '[ -f "$(API)/dist/ancien.txt" ]' "le code a été remplacé malgré un .env refusé"
+verifier '[ "$(cat "$(API)/node_modules/marqueur")" = ancien ]' "node_modules échangé malgré un .env refusé"
+verifier '[ ! -e "$(API)/tmp/restart.txt" ]' "redémarrage demandé malgré un .env refusé"
 
 echo "cas : npm ci en échec"
 preparer

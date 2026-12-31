@@ -2,10 +2,12 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { XMLParser } from 'fast-xml-parser';
 import request from 'supertest';
+import type { App } from 'supertest/types';
 import { PrismaService } from '../prisma/prisma.service';
 import * as fournees from './fournees.reader';
 import { FeedsController } from './feeds.controller';
 import { FeedsService } from './feeds.service';
+import type { ParsedItem, ParsedRss } from '../../test/parsed-rss';
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -47,7 +49,7 @@ function mixcloud(id: string) {
 }
 
 describe('FeedsController', () => {
-  let app: INestApplication;
+  let app: INestApplication<App>;
   let prisma: ReturnType<typeof createPrismaMock>;
 
   beforeAll(() => {
@@ -78,7 +80,8 @@ describe('FeedsController', () => {
   });
 
   const server = () => app.getHttpServer();
-  const channelOf = (body: string) => parser.parse(body).rss.channel;
+  const channelOf = (body: string) =>
+    (parser.parse(body) as ParsedRss<ParsedItem[] | undefined>).rss.channel;
   const itemsOf = (body: string) => channelOf(body).item ?? [];
 
   describe('flux du site', () => {
@@ -112,10 +115,10 @@ describe('FeedsController', () => {
       const [item] = itemsOf((await request(server()).get('/api/rss')).text);
 
       expect(item.link).toBe('https://tambouille.example/mixes/a');
-      expect(item.enclosure['@url']).toContain('/api/mixes/a/audio');
+      expect(item.enclosure?.['@url']).toContain('/api/mixes/a/audio');
       // Jamais l'URL d'hébergement : elle vivrait des années chez l'abonné.
-      expect(item.enclosure['@url']).not.toContain('cdn.example');
-      expect(item['itunes:image']['@href']).toBe(
+      expect(item.enclosure?.['@url']).not.toContain('cdn.example');
+      expect(item['itunes:image']?.['@href']).toBe(
         'https://cdn.example/covers/abc.jpg',
       );
     });
@@ -148,7 +151,7 @@ describe('FeedsController', () => {
       const items = itemsOf((await request(server()).get('/api/rss')).text);
 
       expect(items).toHaveLength(5);
-      expect(items.filter((item: any) => item.enclosure)).toHaveLength(3);
+      expect(items.filter((item) => item.enclosure)).toHaveLength(3);
     });
 
     it("dit, sur l'item et sur le flux, où écouter ce qui n'est pas téléchargeable", async () => {
@@ -169,7 +172,7 @@ describe('FeedsController', () => {
       const items = itemsOf((await request(server()).get('/api/rss')).text);
 
       expect(items).toHaveLength(2);
-      expect(items.every((item: any) => !item.enclosure)).toBe(true);
+      expect(items.every((item) => !item.enclosure)).toBe(true);
     });
   });
 
@@ -233,7 +236,7 @@ describe('FeedsController', () => {
       expect(channel.title).toContain('Pierrot');
       expect(channel.description).toContain('Du dub');
       expect(channel.link).toBe('https://tambouille.example/users/pierrot');
-      expect(channel['itunes:image']['@href']).toBe(
+      expect(channel['itunes:image']?.['@href']).toBe(
         'https://cdn.example/avatars/p.jpg',
       );
     });
@@ -268,15 +271,15 @@ describe('FeedsController', () => {
         (await request(server()).get('/api/playlists/p1/rss')).text,
       );
 
-      expect(items.map((item: any) => item.guid['#text'])).toEqual(['c', 'a']);
+      expect(items.map((item) => item.guid['#text'])).toEqual(['c', 'a']);
       expect(prisma.playlist.findUnique).toHaveBeenCalledWith(
         expect.objectContaining({
           select: expect.objectContaining({
             items: expect.objectContaining({
               orderBy: { position: 'asc' },
               take: 50,
-            }),
-          }),
+            }) as unknown,
+          }) as unknown,
         }),
       );
     });
@@ -303,12 +306,12 @@ describe('FeedsController', () => {
       const body = (await request(server()).get('/api/rss')).text;
       const channel = channelOf(body);
 
-      for (const requis of ['title', 'link', 'description']) {
+      for (const requis of ['title', 'link', 'description'] as const) {
         expect(channel[requis]).toBeTruthy();
       }
 
       const items = itemsOf(body);
-      const guids = items.map((item: any) => item.guid['#text']);
+      const guids = items.map((item) => item.guid['#text']);
       expect(new Set(guids).size).toBe(guids.length);
 
       for (const item of items) {
@@ -358,7 +361,7 @@ describe('FeedsController', () => {
 
       const body = (await request(server()).get('/api/fournees/1/rss')).text;
 
-      expect(itemsOf(body).map((item: any) => item.guid['#text'])).toEqual([
+      expect(itemsOf(body).map((item) => item.guid['#text'])).toEqual([
         'djnelly-c',
         'djnelly-a',
       ]);
@@ -400,7 +403,7 @@ describe('FeedsController', () => {
       const items = itemsOf(
         (await request(server()).get('/api/fournees/1/rss')).text,
       );
-      expect(items.map((item: any) => item.guid['#text'])).toEqual([
+      expect(items.map((item) => item.guid['#text'])).toEqual([
         'Lenta-po-mix-57',
         'djnelly-mix-57',
       ]);

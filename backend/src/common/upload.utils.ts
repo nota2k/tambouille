@@ -367,7 +367,8 @@ function r2Storage(subdirFor: (file: Express.Multer.File) => string) {
   const passthrough = multerS3({
     s3: r2Client,
     bucket: R2_BUCKET_NAME,
-    contentType: multerS3.AUTO_CONTENT_TYPE,
+    contentType: (req, file, callback) =>
+      multerS3.AUTO_CONTENT_TYPE(req, file, callback),
     cacheControl: R2_CACHE_CONTROL,
     key: (_req, file, callback) => {
       callback(null, objectKey(subdirFor(file), file.originalname));

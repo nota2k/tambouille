@@ -138,7 +138,7 @@ L'API tourne sur `http://localhost:3000`, préfixée en `/api`.
 
 Variables d'environnement (`backend/.env`) : `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `FRONTEND_URL`.
 
-⚠️ Pense à changer `JWT_SECRET` avant tout déploiement.
+L'API refuse de démarrer si `DATABASE_URL` ou `JWT_SECRET` manque, ou si `JWT_SECRET` garde la valeur de `backend/.env.example`. La commande pour en générer un est dans ce fichier.
 
 Le déploiement en production est décrit dans [`backend/README.md`](backend/README.md) :
 fusionner sur `main` ne suffit pas. La production sert une version, que l'on

@@ -28,12 +28,17 @@ const SUMMARY_INCLUDE = {
   },
 } as const;
 
-function toPlaylistSummary(playlist: any) {
+interface PlaylistSummaryRelations {
+  _count: { items: number };
+  items: { mix: { coverUrl: string | null } }[];
+}
+
+function toPlaylistSummary<T extends PlaylistSummaryRelations>(playlist: T) {
   const { _count, items, ...rest } = playlist;
   return {
     ...rest,
-    mixesCount: _count?.items ?? 0,
-    coverUrls: items.map((item: any) => item.mix.coverUrl).filter(Boolean),
+    mixesCount: _count.items,
+    coverUrls: items.map((item) => item.mix.coverUrl).filter(Boolean),
   };
 }
 
@@ -95,14 +100,14 @@ export class PlaylistsService {
       throw new NotFoundException('Playlist not found');
     }
 
-    const { _count, items, ...rest } = playlist as any;
-    const mixes = items.map((item: any) => toMixResponse(item.mix));
+    const { _count, items, ...rest } = playlist;
+    const mixes = items.map((item) => toMixResponse(item.mix));
 
     return {
       ...rest,
-      mixesCount: _count?.items ?? 0,
+      mixesCount: _count.items,
       coverUrls: mixes
-        .map((mix: any) => mix.coverUrl)
+        .map((mix) => mix.coverUrl)
         .filter(Boolean)
         .slice(0, 4),
       mixes,
