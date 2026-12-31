@@ -39,6 +39,7 @@ jobs:
   backend:
     name: backend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # La référence choisie au déclenchement manuel, comme la tâche `deploy` :
@@ -100,6 +101,7 @@ jobs:
   frontend:
     name: frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,6 +136,7 @@ jobs:
   e2e:
     name: e2e
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     # `mail-boot.e2e-spec.ts` épingle une garantie qu'aucun test unitaire ne
     # couvre : aucun défaut de configuration SMTP n'empêche l'API de démarrer.

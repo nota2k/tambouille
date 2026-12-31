@@ -6,10 +6,10 @@ summary: >-
   An agent speeds up CI by skipping jobs, never the pipeline a merge waits
   for, and caches only in untrusted jobs. Every job has a timeout, and a
   new push cancels the superseded run.
-status: proposed
+status: accepted
 revision: 1
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0030
 instructions:
@@ -18,15 +18,15 @@ instructions:
   - "Give every job a timeout within `pipeline.timeout`. Let a new push cancel the superseded run of a change, never a run on the default branch or a release."
 traits:
   pipeline:
-    timeout:
-    cache:
+    timeout: 30
+    cache: untrusted-only
 ---
 
 # Pipeline optimization
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -73,34 +73,23 @@ How to write each, with examples:
 | `pipeline.timeout` | `30` | runs take minutes; thirty stops a hang long before the forge does |
 | `pipeline.cache` | `untrusted-only` | a cache saves minutes where nothing trusted runs |
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001, ADRs](ADR-0001-record-architecture-decisions.md).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-reads the committed pipeline against your forge's column. In GitHub
-Actions, it also reads the ruleset's required checks.
-Outside it, a workflow filtered on paths leaves rule 1 unread: the check
-exits 78, "not checked". On GitLab, it reads the root `.gitlab-ci.yml`.
+Recommandation suivie sur les deux clés. `backend`, `frontend` et `e2e` ont une limite de 15 minutes,
+alors que leurs exécutions récentes en prennent moins de deux. `deploy` garde 20 minutes, et
+n'utilise pas de cache.
 
 ## Consequences
 
 ### Positive
 
-- An agent's optimization cannot leave a pull request waiting forever on
-  a check, nor put a poisoned cache in a release.
-- A hung run stops, and a superseded one frees its runner.
+- Un job bloqué s'arrête au bout de quelques minutes, et non de six heures.
 
 ### Negative
 
-- The pipeline a merge waits for runs on every change, even one that
-  touches only documentation. Skipped jobs keep that run short.
-- A trusted job rebuilds without a cache, so a release takes longer.
+- Le déploiement réinstalle les dépendances sans cache, ce qui le rallonge.
 
 ### Neutral
 
-- A forge other than GitHub and GitLab is ruled by the four rules, and
-  not checked.
+- Une exécution sur `main` n'est jamais annulée.
 
 ## Alternatives Considered
 

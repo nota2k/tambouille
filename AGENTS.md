@@ -191,12 +191,23 @@ agent:
   identity: maintainer
 ```
 
+### Pipeline optimization (ontrack-engineering/ADR-0030-pipeline-optimization)
+
+```yaml
+pipeline:
+  timeout: 30
+  cache: untrusted-only
+```
+
+- Never filter on changed paths the pipeline a merge waits for, nor a scan. Skip jobs instead, and read the forge's required checks before narrowing anything.
+- Before adding a cache, read the job's permissions and secrets. Never cache in a job that publishes, deploys, signs, reads a secret or holds a write permission.
+- Give every job a timeout within `pipeline.timeout`. Let a new push cancel the superseded run of a change, never a run on the default branch or a release.
+
 ### Not yet decided
 
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)
 - Writing (ontrack-engineering/ADR-0028-writing)
 - Reading load (ontrack-engineering/ADR-0029-reading-load)
-- Pipeline optimization (ontrack-engineering/ADR-0030-pipeline-optimization)
 
 <!-- ontrack:end -->
