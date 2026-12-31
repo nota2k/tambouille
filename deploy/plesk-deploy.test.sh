@@ -53,14 +53,21 @@ preparer() {
   cat > "$T/bin/npx" <<EOF
 #!/usr/bin/env bash
 echo "npx \$*" >> "$T/journal"
+# Le script lance npm 12 par npx : \$3 est la sous-commande npm.
+if [ "\$3" = ci ]; then
+  [ "\${FAUX_NPM_ECHOUE:-0}" = 1 ] && exit 1
+  echo "installation dans \$PWD" >> "$T/journal"
+  mkdir -p node_modules && echo nouveau > node_modules/marqueur
+  exit 0
+fi
 [ "\${FAUX_NPX_ECHOUE:-0}" = 1 ] && exit 1
 exit 0
 EOF
   cat > "$T/bin/npm" <<EOF
 #!/usr/bin/env bash
-echo "npm \$* (dans \$PWD)" >> "$T/journal"
-[ "\${FAUX_NPM_ECHOUE:-0}" = 1 ] && exit 1
-mkdir -p node_modules && echo nouveau > node_modules/marqueur
+# Le npm du serveur exécute les scripts d'installation : il ne doit pas servir.
+echo "npm du serveur \$*" >> "$T/journal"
+exit 1
 EOF
   # `node` réel est nécessaire pour lire package.json : on garde le PATH.
   chmod +x "$T/bin/npx" "$T/bin/npm"
@@ -70,7 +77,13 @@ lancer() {
   TAMBOUILLE_HOME="$T/home" NODE_BIN="$T/bin" bash "$SCRIPT" "$T/source" > "$T/sortie" 2>&1
 }
 
+NPM_VERSION=$(sed -n 's/^NPM_VERSION=//p' "$SCRIPT")
+
 API() { echo "$T/home/$API_NOM"; }
+
+echo "cas : même npm dans la CI et sur le serveur"
+verifier '[ -n "$NPM_VERSION" ] && grep -qxF "  NPM_VERSION: $NPM_VERSION" "$RACINE/.github/workflows/ci.yml"' \
+  "NPM_VERSION diffère entre ci.yml et plesk-deploy.sh"
 
 echo "cas : nominal"
 preparer
@@ -86,10 +99,11 @@ if lancer; then
   verifier '[ -f "$T/home/httpdocs/.htaccess" ]' ".htaccess non copié"
   verifier '[ -f "$T/home/httpdocs/fonts/police.woff2" ]' "fonts non copiées"
   verifier '[ -f "$(API)/tmp/restart.txt" ]' "restart.txt absent"
-  verifier 'grep -qxF "npx --yes prisma@^7.9.1 migrate deploy --config $T/source/deploy/prisma.deploy.config.mjs" "$T/journal"' \
+  verifier 'grep -qxF "npx --yes npm@$NPM_VERSION exec --yes --min-release-age=3 -- prisma@^7.9.1 migrate deploy --config $T/source/deploy/prisma.deploy.config.mjs" "$T/journal"' \
     "migration absente ou sans la config livrée : $(cat "$T/journal")"
-  verifier 'grep -qxF "npm ci --omit=dev (dans $T/source/backend)" "$T/journal"' \
+  verifier 'grep -qxF "installation dans $T/source/backend" "$T/journal"' \
     "npm ci n'a pas tourné dans l'archive : $(cat "$T/journal")"
+  verifier '! grep -q "^npm du serveur" "$T/journal"' "le npm du serveur a été utilisé"
   verifier '[ "$(cat "$(API)/node_modules/marqueur")" = nouveau ]' "node_modules non échangé"
   verifier '[ ! -e "$(API)/node_modules.ancien" ]' "node_modules.ancien laissé en place"
 else
@@ -112,20 +126,20 @@ if FAUX_NPM_ECHOUE=1 lancer; then
 fi
 verifier '[ -f "$(API)/dist/ancien.txt" ]' "le code a été remplacé malgré l'échec de npm ci"
 verifier '[ "$(cat "$(API)/node_modules/marqueur")" = ancien ]' "node_modules touché malgré l'échec"
-verifier '! grep -q "^npx" "$T/journal"' "migrations lancées malgré l'échec de npm ci"
+verifier '! grep -q "migrate deploy" "$T/journal"' "migrations lancées malgré l'échec de npm ci"
 verifier '[ ! -e "$(API)/tmp/restart.txt" ]' "redémarrage demandé malgré l'échec de npm ci"
 
 echo "cas : verrou inchangé"
 preparer
 echo nouveau > "$(API)/package-lock.json.deployed"
 lancer || echouer "sortie non nulle : $(tail -3 "$T/sortie")"
-verifier '! grep -q "^npm ci" "$T/journal"' "npm ci lancé alors que le verrou n'a pas changé"
+verifier '! grep -q " ci " "$T/journal"' "npm ci lancé alors que le verrou n'a pas changé"
 verifier '[ "$(cat "$(API)/node_modules/marqueur")" = ancien ]' "node_modules remplacé sans raison"
 
 echo "cas : verrou modifié"
 preparer
 lancer || echouer "sortie non nulle : $(tail -3 "$T/sortie")"
-verifier 'grep -q "^npm ci --omit=dev" "$T/journal"' "npm ci --omit=dev non lancé"
+verifier 'grep -qxF "npx --yes npm@$NPM_VERSION ci --omit=dev" "$T/journal"' "npm ci --omit=dev non lancé"
 verifier 'cmp -s "$(API)/package-lock.json" "$(API)/package-lock.json.deployed"' ".deployed non mis à jour"
 
 echo "cas : archive incomplète"

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Refuse un commit qui contient un secret (docs/adr, ADR-0015).
+# À activer une fois par clone : npm run hooks
+#
+# Le gitleaks lancé est celui que mise.toml et mise.lock fixent (ADR-0025), jamais un autre
+# trouvé dans le PATH.
+racine="$(git rev-parse --show-toplevel)"
+if ! command -v mise >/dev/null 2>&1; then
+  echo "pre-commit : mise n'est pas installé, le commit ne peut pas être relu." >&2
+  echo "pre-commit : installer mise (https://mise.jdx.dev/installing-mise.html), puis lancer ici : mise trust && mise install --locked" >&2
+  exit 1
+fi
+if ! gitleaks="$(mise -C "$racine" which gitleaks)"; then
+  echo "pre-commit : gitleaks n'est pas installé. Lancer ici : mise trust && mise install --locked" >&2
+  exit 1
+fi
+exec "$gitleaks" git --pre-commit --staged --redact --no-banner --verbose

@@ -1,3 +1,9 @@
+---
+summary: >-
+  L'API publie quatre flux RSS de podcast : le site, un membre, une playlist et une fournée.
+  On peut ainsi suivre Tambouille depuis un client de podcast.
+---
+
 ## Why
 
 Tambouille sait lire des flux RSS (`ImportsModule` importe des podcasts depuis

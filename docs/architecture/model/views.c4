@@ -1,0 +1,44 @@
+// Où tourne Tambouille, et les vues. Chaque vue sert une section arc42 :
+// context en 03, containers et modules en 05, production en 07.
+deployment {
+  browser = machine "Navigateur" {
+    page = instanceOf tambouille.web
+  }
+  plesk = machine "Serveur Plesk mutualisé" {
+    httpdocs = runtime "Apache, httpdocs/" {
+      files = instanceOf tambouille.web {
+        title "Fichiers du site"
+      }
+    }
+    passenger = runtime "Passenger, Node 22" {
+      server = instanceOf tambouille.api
+    }
+    postgres = instanceOf tambouille.db
+  }
+}
+
+views {
+  view context {
+    title "Tambouille : contexte"
+    include visitor, podcastClient, previewBot, tambouille, r2, sources, forum, n8n, keycloak, google, smtp
+    autoLayout TopBottom
+  }
+
+  view containers of tambouille {
+    title "Tambouille : parties déployées"
+    include *
+    autoLayout TopBottom
+  }
+
+  view modules of tambouille.api {
+    title "API : modules et imports"
+    include *
+    autoLayout TopBottom
+  }
+
+  deployment view production {
+    title "Tambouille : production"
+    include browser, plesk, browser.**, plesk.**
+    autoLayout TopBottom
+  }
+}
