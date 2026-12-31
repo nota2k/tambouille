@@ -98,6 +98,24 @@ qu'il en manque un.
 
 ## Démarrage
 
+### 0. npm 12
+
+```bash
+npm install -g npm@12.2.3
+```
+
+npm 12 bloque les scripts d'installation des paquets, un chemin d'attaque
+courant. Node 22 et 24 livrent une version qui les exécute encore : elle
+fonctionne, mais affiche `EBADDEVENGINES`. Il faut Node 22.22.2, 24.15 ou plus
+récent.
+
+- **Un paquet a un script bloqué.** Les refus sont écrits dans `allowScripts`,
+  au `package.json`. Aucun paquet n'a aujourd'hui besoin du sien. Si un nouveau
+  paquet en ajoute un, la CI échoue : vérifier que l'application marche sans,
+  puis lancer `npm deny-scripts <paquet>`. L'autoriser se décide à deux.
+- **Une version est trop récente.** `.npmrc` écarte celles de moins de trois
+  jours.
+
 ### 1. Base de données
 
 ```bash
