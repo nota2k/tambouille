@@ -163,14 +163,9 @@ no wheel for your platform is not admitted: pick another package, or rule
 Recommandation suivie. **`admission.first_party: none`** : aucun dépôt n'est dispensé du délai de
 trois jours, ceux de Tristan compris.
 
-**Pas encore suivi au 2026-12-31 :**
-
-- `ignored` demande npm 12. La CI utilise Node 22, livré avec npm 10, qui exécute les scripts.
-  Avant de changer npm, il faut nommer les exceptions dans `allowScripts` : `bcrypt`, `prisma`,
-  `@prisma/engines` et `unrs-resolver` ont un script d'installation dans `backend/`. Le passage
-  concerne les postes, la CI et le serveur, où `deploy/plesk-deploy.sh` lance `npm ci`.
-- Le délai de trois jours n'est pas écrit dans un `.npmrc`. D'ici là, il repose sur l'agent et sur
-  la relecture.
+**Suivi depuis le 2026-12-31 (#78) :** la CI et le serveur lancent npm 12. Les paquets qui ont un
+script d'installation sont tous refusés dans `allowScripts`, sans exception. Chaque `.npmrc` écrit
+le délai de trois jours. Il reste à passer les postes à npm 12, comme le dit le `README.md`.
 
 ## Consequences
 

@@ -71,7 +71,7 @@ jobs:
           cache-dependency-path: backend/package-lock.json
 
       - name: Installer npm 12
-        run: npm install -g "npm@$NPM_VERSION"
+        run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
 
       # `npm ci` et non `npm install` : il échoue si le verrou et le manifeste
       # divergent, ce qui est précisément le signal recherché.
@@ -129,7 +129,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Installer npm 12
-        run: npm install -g "npm@$NPM_VERSION"
+        run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
 
       - run: npm ci
         working-directory: frontend
@@ -191,7 +191,7 @@ jobs:
           cache-dependency-path: backend/package-lock.json
 
       - name: Installer npm 12
-        run: npm install -g "npm@$NPM_VERSION"
+        run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
 
       - run: npm ci
         working-directory: backend
@@ -250,7 +250,7 @@ jobs:
           package-manager-cache: false
 
       - name: Installer npm 12
-        run: npm install -g "npm@$NPM_VERSION"
+        run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
 
       - name: Construire le backend
         working-directory: backend

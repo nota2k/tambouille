@@ -7,6 +7,13 @@
     "lint:docs": "vale README.md backend/README.md docs/glossary.md docs/architecture openspec",
     "hooks": "git config core.hooksPath .githooks"
   },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": ">=12",
+      "onFail": "warn"
+    }
+  },
   "devDependencies": {
     "@fission-ai/openspec": "^2.5.0",
     "@trivoallan/ontrack": "^0.13.0",
