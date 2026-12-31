@@ -255,7 +255,7 @@ export class ArchiveImporter implements SourceImporter {
     }
     // A single audio file is not a choice; skip the list and import it.
     return items.length === 1
-      ? this.importItem(items[0]!.ref.replace(/^archive:/, ''))
+      ? this.importItem(items[0].ref.replace(/^archive:/, ''))
       : items;
   }
 

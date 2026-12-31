@@ -11,4 +11,3 @@ Relevé du 31 décembre 2026. Le travail à faire se suit dans les
 | `mixes` et `incongrues` s'importent l'un l'autre | L'un ne se comprend ni ne se teste sans l'autre |
 | Les verrous de synchronisation sont en mémoire | Ils ne protègent qu'un seul processus d'API |
 | `main` n'est pas protégée | Une proposition en échec peut être fusionnée |
-| ESLint signale sans bloquer | Le retard s'accumule |

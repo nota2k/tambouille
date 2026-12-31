@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { XMLParser } from 'fast-xml-parser';
 import request from 'supertest';
+import type { App } from 'supertest/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { SitemapController } from './sitemap.controller';
 import { SitemapService } from './sitemap.service';
@@ -17,7 +18,7 @@ function createPrismaMock() {
 }
 
 describe('SitemapController', () => {
-  let app: INestApplication;
+  let app: INestApplication<App>;
   let prisma: ReturnType<typeof createPrismaMock>;
 
   beforeAll(() => {

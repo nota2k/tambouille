@@ -57,7 +57,7 @@ function bucket(contenu: Record<string, string[]>) {
 beforeEach(() => {
   jest.mocked(PrismaClient).mockImplementation(function () {
     return prisma as never;
-  } as never);
+  });
   for (const double of [
     prisma.mix.findMany,
     prisma.mix.update,
@@ -126,7 +126,9 @@ describe('backfill-slugs', () => {
     prisma.mix.findMany.mockResolvedValue(MIXES);
     const { code, sortie } = await lancerScript(slugs, ['--apply']);
 
-    expect(prisma.mix.update.mock.calls.map(([appel]) => appel)).toEqual([
+    expect(
+      prisma.mix.update.mock.calls.map(([appel]) => appel as unknown),
+    ).toEqual([
       { where: { id: 'b' }, data: { slug: 'mix-57-2' } },
       { where: { id: 'c' }, data: { slug: 'mix-57-3' } },
       { where: { id: 'd' }, data: { slug: 'mix-57' } },

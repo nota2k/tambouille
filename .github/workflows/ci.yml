@@ -103,15 +103,8 @@ jobs:
       - name: Tester le script de déploiement
         run: bash deploy/plesk-deploy.test.sh
 
-      # Non bloquant. Le backend compte plusieurs centaines d'erreurs eslint, dont
-      # la plupart ne sont pas auto-corrigeables : les rendre bloquantes
-      # reviendrait à exiger une remise à plat de cette taille avant toute
-      # fusion. Le rapport reste lisible dans les journaux, et son nettoyage
-      # est suivi dans l'issue nota2k/tambouille#75.
-      - name: eslint (rapport, non bloquant)
-        run: npm run lint:check
+      - run: npm run lint:check
         working-directory: backend
-        continue-on-error: true
 
   frontend:
     name: frontend
@@ -147,10 +140,9 @@ jobs:
       - run: npm run build
         working-directory: frontend
 
-      - name: eslint et oxlint (rapport, non bloquant)
-        run: npm run lint:check
+      # Enchaîne oxlint et eslint.
+      - run: npm run lint:check
         working-directory: frontend
-        continue-on-error: true
 
   e2e:
     name: e2e
