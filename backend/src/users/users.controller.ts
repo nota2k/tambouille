@@ -16,7 +16,6 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
-import { PlaylistsService } from '../playlists/playlists.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { PaginationDto } from './dto/pagination.dto';
 import { SearchUsersDto } from './dto/search-users.dto';
@@ -39,7 +38,6 @@ import {
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
-    private readonly playlistsService: PlaylistsService,
     private readonly verification: IncongruesVerificationService,
   ) {}
 
@@ -71,14 +69,6 @@ export class UsersController {
     @Query() query: PaginationDto,
   ) {
     return this.usersService.listFollowing(username, query);
-  }
-
-  @Get(':username/playlists')
-  listPlaylists(
-    @Param('username') username: string,
-    @Query() query: PaginationDto,
-  ) {
-    return this.playlistsService.listByUsername(username, query);
   }
 
   @Post(':username/follow')

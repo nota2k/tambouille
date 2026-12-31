@@ -1,8 +1,10 @@
 jest.mock('../common/upload.utils', () => ({ deleteFromR2: jest.fn() }));
+jest.mock('./playlist-items', () => ({ appendMix: jest.fn() }));
 
 import { Logger, NotFoundException } from '@nestjs/common';
+import { appendMix } from './playlist-items';
 import type { SourceItem } from '../imports/source-importer';
-import { ChannelSyncService, MAX_ATTEMPTS } from './channel-sync.service';
+import { PlaylistSyncService, MAX_ATTEMPTS } from './playlist-sync.service';
 
 const HEURE = 60 * 60 * 1000;
 const ilYA = (ms: number) => new Date(Date.now() - ms);
@@ -16,7 +18,7 @@ interface Ligne {
 interface MixEnBase {
   id: string;
   sourceRef: string;
-  channelId: string | null;
+  playlistId: string | null;
 }
 
 /**
@@ -30,15 +32,15 @@ function harnais(options: { items?: SourceItem[]; registre?: Ligne[] } = {}) {
     linkedAt: ilYA(24 * HEURE),
     fetchedAt: ilYA(2 * HEURE),
     lastError: null as string | null,
-    channelId: 'c1',
-    channel: { userId: 'u1' },
+    playlistId: 'c1',
+    playlist: { userId: 'u1' },
   };
   const registre: Ligne[] = options.registre ?? [];
   const mixes: MixEnBase[] = [];
   const liste = { items: options.items ?? [] };
 
   const prisma = {
-    channelSource: {
+    playlistSource: {
       findMany: jest.fn(() =>
         Promise.resolve(source.fetchedAt < ilYA(HEURE) ? [source] : []),
       ),
@@ -59,7 +61,7 @@ function harnais(options: { items?: SourceItem[]; registre?: Ligne[] } = {}) {
         },
       ),
     },
-    channelSourceItem: {
+    playlistSourceItem: {
       findMany: jest.fn(() => Promise.resolve(registre.map((l) => ({ ...l })))),
       create: jest.fn(({ data }: { data: Ligne }) => {
         if (registre.some((l) => l.ref === data.ref)) {
@@ -96,13 +98,6 @@ function harnais(options: { items?: SourceItem[]; registre?: Ligne[] } = {}) {
           mixes.find((m) => m.sourceRef === where.sourceRef) ?? null,
         ),
       ),
-      updateMany: jest.fn(
-        ({ where, data }: { where: { id: string }; data: MixEnBase }) => {
-          const mix = mixes.find((m) => m.id === where.id && !m.channelId);
-          if (mix) mix.channelId = data.channelId;
-          return Promise.resolve({ count: mix ? 1 : 0 });
-        },
-      ),
     },
   };
   const imports = {
@@ -115,17 +110,17 @@ function harnais(options: { items?: SourceItem[]; registre?: Ligne[] } = {}) {
   };
   const mixesService = {
     createFromImport: jest.fn(
-      (_u: string, imp: { sourceRef: string }, channelId: string) => {
+      (_u: string, imp: { sourceRef: string }, playlistId: string) => {
         mixes.push({
           id: `m${mixes.length}`,
           sourceRef: imp.sourceRef,
-          channelId,
+          playlistId,
         });
         return Promise.resolve();
       },
     ),
   };
-  const service = new ChannelSyncService(
+  const service = new PlaylistSyncService(
     prisma as never,
     imports as never,
     mixesService as never,
@@ -164,7 +159,7 @@ const connu = (ref: string): Ligne => ({
   updatedAt: ilYA(48 * HEURE),
 });
 
-describe('ChannelSyncService', () => {
+describe('PlaylistSyncService', () => {
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
@@ -218,16 +213,16 @@ describe('ChannelSyncService', () => {
     await Promise.all([
       h.service.refreshDue(),
       h.service.refreshDue(),
-      h.service.refreshChannel('c1'),
+      h.service.refreshPlaylist('c1'),
     ]);
-    await h.service.refreshChannel('c1');
+    await h.service.refreshPlaylist('c1');
     expect(h.imports.resolve).toHaveBeenCalledTimes(1);
     expect(h.titres()).toEqual(['e1']);
   });
 
   it('cède l’épisode qu’un autre processus vient de réserver', async () => {
     const h = harnais({ items: episodes(1), registre: [connu('e1')] });
-    h.prisma.channelSourceItem.findMany.mockResolvedValue([]);
+    h.prisma.playlistSourceItem.findMany.mockResolvedValue([]);
     await h.service.refreshDue();
     expect(h.mixes).toEqual([]);
   });
@@ -237,12 +232,11 @@ describe('ChannelSyncService', () => {
     h.mixes.push({
       id: 'main',
       sourceRef: 'https://audio/e1',
-      channelId: null,
+      playlistId: 'une-autre',
     });
     await h.service.refreshDue();
-    expect(h.mixes).toEqual([
-      { id: 'main', sourceRef: 'https://audio/e1', channelId: 'c1' },
-    ]);
+    expect(h.mixes).toHaveLength(1);
+    expect(appendMix).toHaveBeenCalledWith(h.prisma, 'c1', 'main', true);
   });
 
   it('ne recrée pas un mix supprimé, et continue avec les suivants', async () => {
@@ -310,11 +304,11 @@ describe('ChannelSyncService', () => {
 
   it('ne lève jamais : personne ne l’attend', async () => {
     const h = harnais({ items: episodes(1) });
-    h.prisma.channelSourceItem.create.mockRejectedValueOnce(new Error('base'));
+    h.prisma.playlistSourceItem.create.mockRejectedValueOnce(new Error('base'));
     await expect(h.service.refreshDue()).resolves.toBeUndefined();
-    h.prisma.channelSource.findMany.mockRejectedValueOnce(new Error('base'));
+    h.prisma.playlistSource.findMany.mockRejectedValueOnce(new Error('base'));
     await expect(h.service.refreshDue()).resolves.toBeUndefined();
-    h.prisma.channelSource.findUnique.mockResolvedValueOnce(null);
-    await expect(h.service.refreshChannel('x')).resolves.toBeUndefined();
+    h.prisma.playlistSource.findUnique.mockResolvedValueOnce(null);
+    await expect(h.service.refreshPlaylist('x')).resolves.toBeUndefined();
   });
 });

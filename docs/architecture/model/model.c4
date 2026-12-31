@@ -35,10 +35,7 @@ model {
         description "Dépôt, liste, détail, favoris, écoutes, suppression"
       }
       playlists = module "playlists" {
-        description "Playlists et leur ordre"
-      }
-      channels = module "channels" {
-        description "Chaînes, abonnements et sources reliées"
+        description "Playlists, leur ordre, abonnements et sources reliées"
       }
       comments = module "comments" {
         description "Commentaires, avec leur minutage"
@@ -56,7 +53,7 @@ model {
         description "Synchronisation avec le forum Musiques Incongrues"
       }
       feeds = module "feeds" {
-        description "Les cinq flux RSS"
+        description "Les quatre flux RSS"
       }
       seo = module "seo" {
         description "Plan de site et aperçus de partage"
@@ -66,11 +63,6 @@ model {
       }
 
       auth -> mail "envoie les liens par"
-      channels -> auth "protège ses routes avec"
-      channels -> feeds "sert son flux par"
-      channels -> imports "lit les sources par"
-      channels -> mixes "crée les mix par"
-      channels -> users "reprend la pagination de"
       comments -> auth "protège ses routes avec"
       comments -> users "importe"
       imports -> auth "protège ses routes avec"
@@ -78,26 +70,28 @@ model {
       incongrues -> imports "lit le forum par"
       incongrues -> mixes "crée les mix par"
       incongrues -> veille "reprend la durée de cache de"
-      feeds -> channels "reprend la pochette de"
+      feeds -> playlists "reprend la pochette de"
       mixes -> auth "protège ses routes avec"
-      mixes -> channels "déclenche la relecture de"
+      mixes -> playlists "déclenche la relecture de"
       mixes -> imports "relit une source par"
       mixes -> incongrues "déclenche la synchronisation de"
       mixes -> mixcloud "importe"
       playlists -> auth "protège ses routes avec"
-      playlists -> mixes "importe"
-      seo -> channels "reprend l'adresse des chaînes de"
+      playlists -> feeds "sert son flux par"
+      playlists -> imports "lit les sources par"
+      playlists -> mixes "crée les mix par"
+      playlists -> users "reprend la pagination de"
+      seo -> playlists "reprend l'adresse des playlists de"
       seo -> feeds "reprend l'adresse du site de"
       users -> auth "protège ses routes avec"
       users -> incongrues "vérifie un pseudo par"
-      users -> playlists "liste les playlists par"
       veille -> auth "protège ses routes avec"
       veille -> imports "lit les flux par"
     }
 
     db = database "Base de données" {
       technology "PostgreSQL"
-      description "Comptes, mix, chaînes, playlists, commentaires, sources suivies"
+      description "Comptes, mix, playlists, commentaires, sources suivies"
     }
   }
 

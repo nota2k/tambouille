@@ -1,12 +1,12 @@
 const prisma = {
   user: { findFirst: jest.fn() },
-  channel: { findFirst: jest.fn() },
+  playlist: { findFirst: jest.fn() },
   mix: { findFirst: jest.fn() },
   $disconnect: jest.fn(),
 };
 const r2 = { putStreamToR2: jest.fn(), deleteFromR2: jest.fn() };
 const createMix = jest.fn();
-const createChannel = jest.fn();
+const createPlaylist = jest.fn();
 const getPost = jest.fn();
 
 jest.mock('../prisma/prisma.service', () => ({
@@ -19,8 +19,8 @@ jest.mock('../mixes/mixes.service', () => ({
 jest.mock('../mixes/cover-import.service', () => ({
   CoverImportService: jest.fn(),
 }));
-jest.mock('../channels/channels.service', () => ({
-  ChannelsService: jest.fn(() => ({ create: createChannel })),
+jest.mock('../playlists/playlists.service', () => ({
+  PlaylistsService: jest.fn(() => ({ create: createPlaylist })),
 }));
 jest.mock('../imports/flarum.client', () => ({
   FORUM_ORIGIN: 'https://www.musiques-incongrues.net',
@@ -52,7 +52,7 @@ const args = (...plus: string[]) => [
   `--manifest=${join(dossier, 'm.json')}`,
   `--source=${dossier}`,
   '--user=tristan',
-  '--channel=Le Secret',
+  '--playlist=Le Secret',
   ...plus,
 ];
 const manifeste = (episodes: unknown) =>
@@ -69,9 +69,9 @@ beforeEach(async () => {
   await writeFile(join(dossier, 'b.mp3'), 'bb');
   await manifeste(EPISODES);
   prisma.user.findFirst.mockResolvedValue({ id: 'u1', username: 'Tristan' });
-  prisma.channel.findFirst.mockResolvedValue({ id: 'c1' });
+  prisma.playlist.findFirst.mockResolvedValue({ id: 'c1' });
   prisma.mix.findFirst.mockResolvedValue(null);
-  createChannel.mockResolvedValue({ id: 'c2' });
+  createPlaylist.mockResolvedValue({ id: 'c2' });
   createMix.mockResolvedValue({ slug: 'le-secret-10-16' });
   getPost.mockResolvedValue({ contentHtml: MESSAGE });
   r2.putStreamToR2.mockResolvedValue('audio/k.mp3');
@@ -119,14 +119,28 @@ describe('parseArgs', () => {
   it.each([
     [['--apply'], /--manifest est obligatoire/],
     [['--aply'], /--aply/],
-    [['--manifest=m', '--source=http://x', '--user=u', '--channel=c'], /https/],
     [
-      ['--manifest=m', '--source=d', '--user=u', '--channel=c', '--limit=0'],
+      ['--manifest=m', '--source=http://x', '--user=u', '--playlist=c'],
+      /https/,
+    ],
+    [
+      ['--manifest=m', '--source=d', '--user=u', '--playlist=c', '--limit=0'],
       /--limit/,
     ],
   ])('refuse %j', (argv, message) => {
     expect(() => parseArgs(argv)).toThrow(message);
   });
+});
+
+it('accepte encore `--channel`, le nom d’avant la fusion', () => {
+  expect(
+    parseArgs([
+      '--manifest=m',
+      '--source=d',
+      '--user=u',
+      '--channel=Le Secret',
+    ]),
+  ).toMatchObject({ playlist: 'Le Secret' });
 });
 
 it('refuse un manifeste qui sortirait du dossier', () => {
@@ -157,13 +171,13 @@ describe('openAudio en WebDAV', () => {
 });
 
 describe('import-archives', () => {
-  it('à blanc, n’écrit rien, pas même la chaîne', async () => {
-    prisma.channel.findFirst.mockResolvedValue(null);
+  it('à blanc, n’écrit rien, pas même la playlist', async () => {
+    prisma.playlist.findFirst.mockResolvedValue(null);
     const { sortie, code } = await lancerScript(main, args());
     expect(code).toBe(0);
     expect(sortie).toContain('Le Secret 10.16, 2020-06-23, 3 morceaux');
     expect(sortie).toContain('2 à importer');
-    expect(createChannel).not.toHaveBeenCalled();
+    expect(createPlaylist).not.toHaveBeenCalled();
     expect(r2.putStreamToR2).not.toHaveBeenCalled();
     expect(createMix).not.toHaveBeenCalled();
   });
@@ -182,17 +196,20 @@ describe('import-archives', () => {
     expect(sortie).toContain('a.mp3 → A, 2020-06-23, 0 morceaux');
   });
 
-  it('crée la chaîne, envoie l’audio puis le mix', async () => {
-    prisma.channel.findFirst.mockResolvedValue(null);
+  it('crée la playlist, envoie l’audio puis le mix', async () => {
+    prisma.playlist.findFirst.mockResolvedValue(null);
     const { sortie } = await lancerScript(main, args('--apply', '--limit=1'));
-    expect(createChannel).toHaveBeenCalledWith('u1', { title: 'Le Secret' });
+    expect(createPlaylist).toHaveBeenCalledWith('u1', {
+      title: 'Le Secret',
+      order: 'date',
+    });
     expect(r2.putStreamToR2).toHaveBeenCalledTimes(1);
     expect(createMix).toHaveBeenCalledWith(
       'u1',
       expect.objectContaining({
         title: 'Le Secret 10.16',
         publishedAt: '2020-06-23',
-        channelId: 'c2',
+        playlistId: 'c2',
       }),
       { audioUrl: 'audio/k.mp3' },
     );
@@ -223,7 +240,7 @@ describe('import-archives', () => {
     const { code, erreurs } = await lancerScript(main, args('--apply'));
     expect(code).toBe(1);
     expect(erreurs).toContain('tristan');
-    expect(createChannel).not.toHaveBeenCalled();
+    expect(createPlaylist).not.toHaveBeenCalled();
   });
 
   it('sort en 2 sur un argument inconnu', async () => {

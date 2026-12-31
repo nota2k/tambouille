@@ -3,7 +3,7 @@ import { MixesService } from './mixes.service';
 import { MixesController } from './mixes.controller';
 import { CoverImportService } from './cover-import.service';
 import { IncongruesModule } from '../incongrues/incongrues.module';
-import { ChannelsModule } from '../channels/channels.module';
+import { PlaylistsModule } from '../playlists/playlists.module';
 import { ImportsModule } from '../imports/imports.module';
 import { MixSourceService } from './mix-source.service';
 
@@ -12,10 +12,10 @@ import { MixSourceService } from './mix-source.service';
   // maintenant besoin de `IncongruesSyncService` pour le filet de rattrapage,
   // ce qui referme la boucle. `forwardRef` des deux côtés est la seule façon
   // dont Nest peut résoudre un cycle entre modules.
-  // `ChannelsModule` est dans le même cas.
+  // `PlaylistsModule` est dans le même cas.
   imports: [
     forwardRef(() => IncongruesModule),
-    forwardRef(() => ChannelsModule),
+    forwardRef(() => PlaylistsModule),
     ImportsModule,
   ],
   controllers: [MixesController],

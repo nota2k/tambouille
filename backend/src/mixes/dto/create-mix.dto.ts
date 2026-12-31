@@ -60,8 +60,8 @@ export class CreateMixDto extends zodDto(
       /** La date que la source annonce. Libre ici : le service retombe sur la
        *  date de dépôt quand elle ne se lit pas, plutôt que de refuser le mix. */
       publishedAt: z.string().max(64).optional(),
-      /** Une chaîne du compte, où ranger ce mix. */
-      channelId: z.uuid().optional(),
+      /** Une playlist du compte, où ranger ce mix. */
+      playlistId: z.uuid().optional(),
     })
     .refine(sourceRefLisible, SOURCE_REF_INVALIDE),
 ) {}

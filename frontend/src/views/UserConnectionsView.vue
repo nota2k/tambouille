@@ -2,16 +2,16 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiClient } from '@/api/client'
-import ChannelListItem from '@/components/ChannelListItem.vue'
+import PlaylistCard from '@/components/PlaylistCard.vue'
 import UserListItem from '@/components/UserListItem.vue'
-import { fetchFollowedChannels } from '@/utils/channels'
-import type { AuthorSummary, Channel } from '@/types'
+import { fetchFollowedPlaylists } from '@/utils/playlists'
+import type { AuthorSummary, PlaylistSummary } from '@/types'
 import { useSeo } from '@/composables/useSeo'
 
 const route = useRoute()
 
 const users = ref<AuthorSummary[]>([])
-const channels = ref<Channel[]>([])
+const playlists = ref<PlaylistSummary[]>([])
 const total = ref(0)
 const loading = ref(true)
 
@@ -20,10 +20,10 @@ const kind = computed(() => (route.name === 'user-following' ? 'following' : 'fo
 const title = computed(() => (kind.value === 'following' ? 'Abonnements' : 'Abonnés'))
 const username = computed(() => String(route.params.username))
 
-/** Suivre une chaîne n'est pas suivre son compte : elles ont leur propre liste. */
-async function loadChannels() {
+/** Suivre une playlist n'est pas suivre son compte : elles ont leur propre liste. */
+async function loadPlaylists() {
   try {
-    return (await fetchFollowedChannels(username.value, { limit: 50 })).items
+    return (await fetchFollowedPlaylists(username.value, { limit: 50 })).items
   } catch {
     return []
   }
@@ -38,7 +38,7 @@ async function load() {
     )
     users.value = data.items
     total.value = data.total
-    channels.value = kind.value === 'following' ? await loadChannels() : []
+    playlists.value = kind.value === 'following' ? await loadPlaylists() : []
   } finally {
     loading.value = false
   }
@@ -79,9 +79,11 @@ watch(() => [route.params.username, route.name], load)
       <UserListItem v-for="user in users" :key="user.id" :user="user" />
     </div>
 
-    <section v-if="!loading && channels.length" class="pt-10">
-      <h2 class="mb-2 text-lg font-bold">Chaînes suivies</h2>
-      <ChannelListItem v-for="item in channels" :key="item.id" :channel="item" show-author />
+    <section v-if="!loading && playlists.length" class="pt-10">
+      <h2 class="mb-4 text-lg font-bold">Playlists suivies</h2>
+      <div class="flex flex-wrap gap-4">
+        <PlaylistCard v-for="item in playlists" :key="item.id" :playlist="item" show-author />
+      </div>
     </section>
   </div>
 </template>

@@ -28,7 +28,7 @@ import { CoverImportService } from './cover-import.service';
 import type { MixSourceService } from './mix-source.service';
 import { QueryMixesDto } from './dto/query-mixes.dto';
 import type { UploadedFile as R2File } from '../common/upload.utils';
-import type { ChannelSyncService } from '../channels/channel-sync.service';
+import type { PlaylistSyncService } from '../playlists/playlist-sync.service';
 import type { IncongruesSyncService } from '../incongrues/incongrues.sync.service';
 
 /**
@@ -41,7 +41,7 @@ function createServiceMock() {
   return {
     update: jest.fn().mockResolvedValue({ id: 'mix-1' }),
     assertCanEdit: jest.fn().mockResolvedValue(undefined),
-    assertOwnChannel: jest.fn().mockResolvedValue(undefined),
+    assertOwnPlaylist: jest.fn().mockResolvedValue(undefined),
     // Faithful to the real service: it enforces the same rule, so removing the
     // controller's early check does not make this request start succeeding —
     // it only makes it succeed *later*, after the cover has been written. That
@@ -108,7 +108,7 @@ describe('MixesController', () => {
   let coverImport: ReturnType<typeof createCoverImportMock>;
   let importFromUrl: jest.SpyInstance;
   let incongrues: ReturnType<typeof createIncongruesMock>;
-  let channelSync: { refreshDue: jest.Mock };
+  let playlistSync: { refreshDue: jest.Mock };
   let controller: MixesController;
 
   beforeEach(() => {
@@ -117,13 +117,13 @@ describe('MixesController', () => {
     // Déjà simulée ci-dessus : `spyOn` rend le même mock, sans le remplacer.
     importFromUrl = jest.spyOn(coverImport, 'importFromUrl');
     incongrues = createIncongruesMock();
-    channelSync = { refreshDue: jest.fn() };
+    playlistSync = { refreshDue: jest.fn() };
     controller = new MixesController(
       mixesService as unknown as MixesService,
       coverImport,
       incongrues as unknown as IncongruesSyncService,
       {} as unknown as MixSourceService,
-      channelSync as unknown as ChannelSyncService,
+      playlistSync as unknown as PlaylistSyncService,
     );
   });
 
@@ -242,22 +242,21 @@ describe('MixesController', () => {
   });
 
   it('relit les sources des chaînes au passage, sans les attendre', async () => {
-    channelSync.refreshDue.mockReturnValue(new Promise(() => {}));
+    playlistSync.refreshDue.mockReturnValue(new Promise(() => {}));
     await expect(controller.findAll(QUERY_PAR_DEFAUT)).resolves.toBeDefined();
-    expect(channelSync.refreshDue).toHaveBeenCalledTimes(1);
+    expect(playlistSync.refreshDue).toHaveBeenCalledTimes(1);
   });
 
-  it('refuse la chaîne d’autrui avant d’écrire une pochette', async () => {
-    mixesService.assertOwnChannel.mockRejectedValue(new ForbiddenException());
+  it('refuse la playlist d’autrui avant d’écrire une pochette', async () => {
+    mixesService.assertOwnPlaylist.mockRejectedValue(new ForbiddenException());
     const dto = {
       title: 'A mix',
       sourceType: SOURCE_TYPE as 'mixcloud',
       sourceRef: SOURCE_REF,
       coverSourceUrl: COVER_SOURCE_URL,
-      channelId: 'autrui',
+      playlistId: 'autrui',
     };
     await expect(controller.create(USER_ID, dto, {})).rejects.toThrow();
-    await expect(controller.update('m', USER_ID, dto)).rejects.toThrow();
     expect(importFromUrl).not.toHaveBeenCalled();
   });
 

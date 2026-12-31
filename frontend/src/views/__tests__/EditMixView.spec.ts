@@ -35,7 +35,6 @@ describe('EditMixView', () => {
       artist: '',
       description: '',
       tags: 'dub, roots',
-      channelId: '',
       tracklist: JSON.stringify([
         { artist: 'A', title: 'Un', timecodeSec: 65 },
         { artist: '', title: '', timecodeSec: 120 },

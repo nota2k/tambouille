@@ -53,11 +53,11 @@ describe('les cartes de mix', () => {
     expect(wrapper.text()).toMatch(/Ron Trent\s*— importé par\s*Nelly/)
   })
 
-  it('MixListItem mène à la chaîne, et la tait sur la page de celle-ci', async () => {
-    const channel = { id: 'c1', title: 'Nuits blanches', slug: 'nuits-blanches' }
-    const { wrapper } = await render(MixListItem, { props: { mix: aMix({ channel }) } })
+  it('MixListItem mène à la playlist, et la tait sur la page de celle-ci', async () => {
+    const playlist = { id: 'c1', title: 'Nuits blanches', slug: 'nuits-blanches' }
+    const { wrapper } = await render(MixListItem, { props: { mix: aMix({ playlist }) } })
     const link = wrapper.findAll('a').find((a) => a.text() === 'Nuits blanches')
-    expect(link?.attributes('href')).toBe('/chaines/nelly/nuits-blanches')
+    expect(link?.attributes('href')).toBe('/playlists/nelly/nuits-blanches')
 
     await wrapper.setProps({ showPublished: true })
     expect(wrapper.text()).not.toContain('Nuits blanches')
@@ -175,7 +175,7 @@ describe('les comptes et les playlists', () => {
       },
     })
     expect(wrapper.findAll('img')).toHaveLength(2)
-    expect(wrapper.text()).toContain('2 mixs')
+    expect(wrapper.text()).toContain('2 mix')
   })
 
   it('PaginationBar se tait sur une page unique, et reste dans les bornes', async () => {

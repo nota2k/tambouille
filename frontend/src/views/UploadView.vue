@@ -9,7 +9,7 @@ import { mediaUrl } from '@/utils/media'
 import TracklistEditor from '@/components/TracklistEditor.vue'
 import MixAudioPreview from '@/components/MixAudioPreview.vue'
 import TagsField from '@/components/TagsField.vue'
-import ChannelSelect from '@/components/ChannelSelect.vue'
+import PlaylistSelect from '@/components/PlaylistSelect.vue'
 import type { Mix, MixImport, ResolveResponse, SourceItem } from '@/types'
 import { useSeo } from '@/composables/useSeo'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -28,8 +28,8 @@ const title = ref('')
 const artist = ref('')
 const description = ref('')
 const tags = ref('')
-/** La chaîne où ranger le mix, ou une chaîne vide. */
-const channelId = ref('')
+/** La playlist où ranger le mix ; vide, aucune. */
+const playlistId = ref('')
 const audioFile = ref<File | null>(null)
 const audioPreviewUrl = ref<string | null>(null)
 const coverFile = ref<File | null>(null)
@@ -294,7 +294,7 @@ async function onSubmit() {
     formData.append('durationSec', String(importedDurationSec.value))
   }
   if (importedPublishedAt.value) formData.append('publishedAt', importedPublishedAt.value)
-  if (channelId.value) formData.append('channelId', channelId.value)
+  if (playlistId.value) formData.append('playlistId', playlistId.value)
   if (coverFile.value) formData.append('cover', coverFile.value)
   if (coverSourceUrl.value) formData.append('coverSourceUrl', coverSourceUrl.value)
 
@@ -431,7 +431,7 @@ async function onSubmit() {
             </p>
           </div>
 
-          <ChannelSelect v-model="channelId" large class="pt-5" />
+          <PlaylistSelect v-model="playlistId" class="pt-5" />
 
           <div class="pt-5">
             <label class="mb-1.5 block text-md text-tambouille-muted">Description</label>

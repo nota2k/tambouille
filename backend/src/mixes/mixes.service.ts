@@ -222,8 +222,17 @@ export function buildMixInclude(currentUserId?: string) {
       tracklist: {
         orderBy: { timecodeSec: 'asc' as const },
       },
-      // Toujours une chaîne du même compte : son adresse se lit avec `user`.
-      channel: { select: { id: true, title: true, slug: true } },
+      // Une seule, et toujours du même compte : son adresse se lit avec `user`.
+      // En ordre manuel, une playlist est une sélection personnelle ; par date,
+      // une émission, et c'est elle que la page du mix nomme.
+      playlistItems: {
+        where: { byOwner: true, playlist: { order: 'date' } },
+        orderBy: { addedAt: 'asc' as const },
+        take: 1,
+        select: {
+          playlist: { select: { id: true, title: true, slug: true } },
+        },
+      },
       _count: { select: { favorites: true, comments: true } },
       ...(currentUserId
         ? {
@@ -241,13 +250,17 @@ export function buildMixInclude(currentUserId?: string) {
 interface MixRelations {
   _count?: { favorites: number; comments: number };
   favorites?: { id: string }[];
+  playlistItems?: {
+    playlist: { id: string; title: string; slug: string | null };
+  }[];
 }
 
-/** Flattens the raw Prisma include (`_count`, `favorites`) into public `favoritesCount` / `isFavorited` fields. */
+/** Flattens the raw Prisma include (`_count`, `favorites`, `playlistItems`) into public fields. */
 export function toMixResponse<T extends MixRelations>(mix: T) {
-  const { _count, favorites, ...rest } = mix;
+  const { _count, favorites, playlistItems, ...rest } = mix;
   return {
     ...rest,
+    playlist: playlistItems?.[0]?.playlist ?? null,
     favoritesCount: _count?.favorites ?? 0,
     commentsCount: _count?.comments ?? 0,
     isFavorited: Array.isArray(favorites) && favorites.length > 0,
@@ -300,7 +313,7 @@ export class MixesService {
     const sourcePageUrl = dto.sourcePageUrl?.trim() || null;
     assertExactlyOneAudioSource(audioUrl, sourceType, sourceRef);
     assertSourcePageHasASource(sourceRef, sourcePageUrl);
-    await this.assertOwnChannel(userId, dto.channelId);
+    await this.assertOwnPlaylist(userId, dto.playlistId);
 
     const mix = await this.prisma.mix.create({
       data: {
@@ -326,8 +339,18 @@ export class MixesService {
         // `undefined` laisse le défaut de la base : la date de dépôt.
         publishedAt: dateDeParution(dto.publishedAt),
         importedAutomatically,
-        channelId: dto.channelId || null,
         userId,
+        // Dans la même écriture : un mix ne paraît jamais hors de la playlist
+        // demandée, fût-ce un instant.
+        playlistItems: dto.playlistId
+          ? {
+              create: {
+                playlistId: dto.playlistId,
+                position: await this.nextPosition(dto.playlistId),
+                byOwner: true,
+              },
+            }
+          : undefined,
         tracklist: { create: parseTracklist(dto.tracklist) },
       },
       ...buildMixInclude(userId),
@@ -342,10 +365,10 @@ export class MixesService {
    * service directement, donc aucun `ValidationPipe` ne le protège. Les
    * contraintes du DTO sont donc reproduites ici, pas supposées.
    *
-   * `channelId` n'est donné que par la source reliée d'une chaîne, et marque le
+   * `playlistId` n'est donné que par la source reliée d'une playlist, et marque le
    * mix comme arrivé seul : il ne bloquera pas les autres comptes.
    */
-  async createFromImport(userId: string, imp: MixImport, channelId?: string) {
+  async createFromImport(userId: string, imp: MixImport, playlistId?: string) {
     const coverUrl = await this.coverImport.resolveCoverUrl(
       undefined,
       imp.coverSourceUrl,
@@ -375,10 +398,10 @@ export class MixesService {
         sourcePageUrl: imp.sourcePageUrl,
         durationSec: imp.durationSec,
         publishedAt: imp.publishedAt,
-        channelId,
+        playlistId,
       },
       { coverUrl },
-      channelId !== undefined,
+      playlistId !== undefined,
     );
   }
 
@@ -568,22 +591,35 @@ export class MixesService {
   }
 
   /**
-   * La chaîne existe et appartient à ce compte — sinon 404 ou 403. Sans chaîne
-   * demandée, il n'y a rien à vérifier.
+   * La playlist existe et appartient à ce compte — sinon 404 ou 403. Sans
+   * playlist demandée, il n'y a rien à vérifier.
    *
    * Comme `assertCanEdit`, le contrôleur l'appelle avant d'importer une
    * pochette, et le service la refait.
    */
-  async assertOwnChannel(userId: string, channelId?: string): Promise<void> {
-    if (!channelId) return;
-    const channel = await this.prisma.channel.findUnique({
-      where: { id: channelId },
+  async assertOwnPlaylist(userId: string, playlistId?: string): Promise<void> {
+    if (!playlistId) return;
+    const playlist = await this.prisma.playlist.findUnique({
+      where: { id: playlistId },
       select: { userId: true },
     });
-    if (!channel) throw new NotFoundException("Cette chaîne n'existe pas");
-    if (channel.userId !== userId) {
-      throw new ForbiddenException('Cette chaîne est celle d’un autre compte');
+    if (!playlist) throw new NotFoundException("Cette playlist n'existe pas");
+    if (playlist.userId !== userId) {
+      throw new ForbiddenException(
+        'Cette playlist est celle d’un autre compte',
+      );
     }
+  }
+
+  /** Deux dépôts simultanés peuvent recevoir la même : la date d'ajout les
+   *  départage à la lecture. */
+  private async nextPosition(playlistId: string): Promise<number> {
+    const last = await this.prisma.playlistItem.findFirst({
+      where: { playlistId },
+      orderBy: { position: 'desc' },
+      select: { position: true },
+    });
+    return (last?.position ?? -1) + 1;
   }
 
   async update(
@@ -629,11 +665,6 @@ export class MixesService {
       assertExactlyOneAudioSource(mix.audioUrl, sourceType, sourceRef);
       data.sourceType = sourceType;
       data.sourceRef = sourceRef;
-    }
-
-    if (dto.channelId !== undefined) {
-      await this.assertOwnChannel(userId, dto.channelId);
-      data.channelId = dto.channelId || null;
     }
 
     // Vide vaut effacement, comme pour `artist`. La source à laquelle la page
@@ -935,54 +966,83 @@ export class MixesService {
     };
   }
 
+  /**
+   * Ce que les comptes et les playlists suivis ont fait paraître, du plus
+   * récemment arrivé au plus ancien.
+   *
+   * Un mix arrive par son dépôt, si son compte est suivi, et par son ajout à une
+   * playlist suivie. Il ne sort qu'une fois, à la plus récente de ces dates, avec
+   * dans `via` la playlist qui l'amène. En SQL, parce que Prisma ne sait pas
+   * trier sur la plus grande de deux dates prises dans deux tables.
+   *
+   * Jamais par `playsCount` : un classement y enterrerait un mix tout neuf sous
+   * un ancien.
+   */
   async listFollowingFeed(userId: string, query: QueryMixesDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-    const [follows, channelFollows] = await Promise.all([
-      this.prisma.follow.findMany({
-        where: { followerId: userId },
-        select: { followingId: true },
-      }),
-      this.prisma.channelFollow.findMany({
-        where: { userId },
-        select: { channelId: true },
-      }),
+    const [arrivals, [{ total }]] = await Promise.all([
+      this.prisma.$queryRaw<{ mixId: string; playlistId: string | null }[]>`
+        SELECT "mixId", "playlistId" FROM (
+          SELECT DISTINCT ON ("mixId") "mixId", "playlistId", "date" FROM (
+            SELECT m."id" AS "mixId", NULL AS "playlistId", m."createdAt" AS "date"
+            FROM "follows" f
+            JOIN "mixes" m ON m."userId" = f."followingId"
+            WHERE f."followerId" = ${userId}
+            UNION ALL
+            SELECT i."mixId", i."playlistId", i."addedAt"
+            FROM "playlist_follows" pf
+            JOIN "playlist_items" i ON i."playlistId" = pf."playlistId"
+            WHERE pf."userId" = ${userId}
+          ) toutes
+          ORDER BY "mixId", "date" DESC, "playlistId"
+        ) uniques
+        ORDER BY "date" DESC, "mixId"
+        LIMIT ${limit} OFFSET ${(page - 1) * limit}
+      `,
+      this.prisma.$queryRaw<{ total: number }[]>`
+        SELECT count(*)::int AS total FROM (
+          SELECT m."id" FROM "follows" f
+          JOIN "mixes" m ON m."userId" = f."followingId"
+          WHERE f."followerId" = ${userId}
+          UNION
+          SELECT i."mixId" FROM "playlist_follows" pf
+          JOIN "playlist_items" i ON i."playlistId" = pf."playlistId"
+          WHERE pf."userId" = ${userId}
+        ) uniques
+      `,
     ]);
-    const followedIds = follows.map((f) => f.followingId);
-    const channelIds = channelFollows.map((f) => f.channelId);
 
-    if (followedIds.length === 0 && channelIds.length === 0) {
-      return { items: [], total: 0, page, limit, totalPages: 1 };
-    }
-
-    // Une seule requête pour les deux : un mix suivi des deux façons n'y sort
-    // qu'une fois, et la pagination reste juste.
-    const where = {
-      OR: [{ userId: { in: followedIds } }, { channelId: { in: channelIds } }],
-    };
-
-    const [items, total] = await Promise.all([
+    const playlistIds = arrivals.flatMap(({ playlistId }) => playlistId ?? []);
+    const [mixes, playlists] = await Promise.all([
       this.prisma.mix.findMany({
-        where,
+        where: { id: { in: arrivals.map(({ mixId }) => mixId) } },
         ...buildMixInclude(userId),
-        // Newest first, and not by `playsCount`. This feed is "what the people I follow
-        // have put out", so recency is what it is for — a popularity ranking here buries
-        // a brand-new mix under a years-old one from the same person.
-        //
-        // Since `registerPlay` freezes the counter on a Mixcloud-hosted mix, ordering by
-        // it would also be actively broken: every imported mix would sink permanently
-        // below every uploaded one, ranked by a number it can no longer earn. `sort=plays`
-        // on Discover is a choice the visitor makes; this feed's only ordering is not.
-        orderBy: { createdAt: 'desc' as const },
-        skip: (page - 1) * limit,
-        take: limit,
       }),
-      this.prisma.mix.count({ where }),
+      this.prisma.playlist.findMany({
+        where: { id: { in: playlistIds } },
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          user: { select: { username: true } },
+        },
+      }),
     ]);
+    const mixById = new Map(mixes.map((mix) => [mix.id, mix]));
+    const playlistById = new Map(playlists.map((p) => [p.id, p]));
 
     return {
-      items: items.map(toMixResponse),
+      items: arrivals.flatMap(({ mixId, playlistId }) => {
+        // Supprimé entre les deux requêtes.
+        const mix = mixById.get(mixId);
+        if (!mix) return [];
+        return {
+          ...toMixResponse(mix),
+          via: (playlistId && playlistById.get(playlistId)) || null,
+        };
+      }),
       total,
       page,
       limit,

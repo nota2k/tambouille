@@ -1,5 +1,5 @@
 import type { RouteLocationNamedRaw } from 'vue-router'
-import type { Channel, Mix } from '@/types'
+import type { AuthorSummary, Mix, PlaylistRef } from '@/types'
 
 /**
  * Où vit un mix, en un seul endroit.
@@ -32,23 +32,17 @@ export function mixEditRoute(mix: MixLocalisable): RouteLocationNamedRaw {
   return { name: 'mix-edit', params: { username: mix.user.username, slug: mix.slug } }
 }
 
-/** Une chaîne se désigne comme un mix : son slug n'est unique que par compte. */
-export type ChannelLocalisable = Pick<Channel, 'slug'> & {
-  user: Pick<Channel['user'], 'username'>
+/** Une playlist se désigne comme un mix : son slug n'est unique que par compte. */
+export type PlaylistLocalisable = PlaylistRef & { user: Pick<AuthorSummary, 'username'> }
+
+/** L'adresse publique d'une playlist ; par identifiant tant qu'elle n'a pas de slug. */
+export function playlistRoute({ id, slug, user }: PlaylistLocalisable): RouteLocationNamedRaw {
+  return slug
+    ? { name: 'playlist-detail', params: { username: user.username, slug } }
+    : { name: 'playlist-by-id', params: { id } }
 }
 
-/** L'adresse publique d'une chaîne. */
-export function channelRoute(channel: ChannelLocalisable): RouteLocationNamedRaw {
-  return {
-    name: 'channel-detail',
-    params: { username: channel.user.username, slug: channel.slug },
-  }
-}
-
-/** L'adresse de son formulaire d'édition. */
-export function channelEditRoute(channel: ChannelLocalisable): RouteLocationNamedRaw {
-  return {
-    name: 'channel-edit',
-    params: { username: channel.user.username, slug: channel.slug },
-  }
+/** L'adresse de son formulaire d'édition. Sans slug, l'identifiant en tient lieu. */
+export function playlistEditRoute({ id, slug, user }: PlaylistLocalisable): RouteLocationNamedRaw {
+  return { name: 'playlist-edit', params: { username: user.username, slug: slug ?? id } }
 }

@@ -1,5 +1,5 @@
 /**
- * Import d'archives audio dans une chaîne : lit un manifeste, prend chaque
+ * Import d'archives audio dans une playlist : lit un manifeste, prend chaque
  * fichier là où il est rangé, l'envoie sur R2 et crée le mix.
  *
  * À BLANC PAR DÉFAUT. Rien n'est écrit sans `--apply`.
@@ -7,7 +7,7 @@
  * Il écrit sur R2 et en base sans passer par l'API : plus de la moitié des
  * archives du Secret dépassent les 250 Mio qu'un dépôt accepte.
  *
- * Reprenable : un épisode déjà présent dans la chaîne, même titre et même date,
+ * Reprenable : un épisode déjà présent dans la playlist, même titre et même date,
  * est sauté. Mode d'emploi dans `backend/README.md`.
  */
 import 'dotenv/config';
@@ -17,7 +17,7 @@ import { join } from 'path';
 import { Readable } from 'stream';
 import type { ReadableStream } from 'stream/web';
 import { z } from 'zod';
-import { ChannelsService } from '../channels/channels.service';
+import { PlaylistsService } from '../playlists/playlists.service';
 import { stripHtml } from '../common/strip-html';
 import { deleteFromR2, putStreamToR2 } from '../common/upload.utils';
 import { FlarumClient, FORUM_ORIGIN } from '../imports/flarum.client';
@@ -26,7 +26,7 @@ import { MixesService } from '../mixes/mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const USAGE =
-  'Usage : import-archives --manifest=FICHIER --source=DOSSIER|URL --user=COMPTE --channel=TITRE [--limit=N] [--apply]';
+  'Usage : import-archives --manifest=FICHIER --source=DOSSIER|URL --user=COMPTE --playlist=TITRE [--limit=N] [--apply]';
 
 /** Bornes du formulaire : au-delà, le mix ne pourrait plus être modifié. */
 const TITRE_MAX = 120;
@@ -35,7 +35,7 @@ const DESCRIPTION_MAX = 2000;
 const episodeSchema = z.strictObject({
   /** Un nom, jamais un chemin : il est joint à `--source`. */
   file: z.string().regex(/^[^/\\]+\.mp3$/i),
-  /** Sert quand le forum ne donne pas de titre commençant par la chaîne. */
+  /** Sert quand le forum ne donne pas de titre commençant par la playlist. */
   title: z.string().min(1).max(TITRE_MAX),
   publishedAt: z.iso.date().optional(),
   /** Le message du forum qui présente l'épisode : `<discussion>/<numéro>`. */
@@ -51,7 +51,7 @@ export interface Options {
   manifest: string;
   source: string;
   user: string;
-  channel: string;
+  playlist: string;
   limit: number | null;
   apply: boolean;
 }
@@ -60,22 +60,25 @@ export function parseArgs(argv: string[]): Options {
   const valeurs: Record<string, string> = {};
   let apply = false;
   for (const arg of argv) {
-    const trouve = /^--(manifest|source|user|channel|limit)=(.+)$/.exec(arg);
+    const trouve =
+      /^--(manifest|source|user|playlist|channel|limit)=(.+)$/.exec(arg);
     if (arg === '--apply') apply = true;
-    else if (trouve) valeurs[trouve[1]] = trouve[2];
-    else throw new Error(`Argument inconnu : ${arg}`);
+    // `--channel` : le nom d'avant la fusion, dans des commandes déjà données.
+    else if (trouve) {
+      valeurs[trouve[1] === 'channel' ? 'playlist' : trouve[1]] = trouve[2];
+    } else throw new Error(`Argument inconnu : ${arg}`);
   }
-  for (const nom of ['manifest', 'source', 'user', 'channel']) {
+  for (const nom of ['manifest', 'source', 'user', 'playlist']) {
     if (!valeurs[nom]) throw new Error(`--${nom} est obligatoire`);
   }
   const limit = valeurs.limit === undefined ? null : Number(valeurs.limit);
   if (limit !== null && (!Number.isInteger(limit) || limit < 1)) {
     throw new Error('--limit attend un nombre entier positif');
   }
-  const { manifest, source, user, channel } = valeurs;
+  const { manifest, source, user, playlist } = valeurs;
   // Le mot de passe du dossier part dans chaque requête.
   if (source.startsWith('http://')) throw new Error('--source exige https');
-  return { manifest, source, user, channel, limit, apply };
+  return { manifest, source, user, playlist, limit, apply };
 }
 
 interface Message {
@@ -184,15 +187,16 @@ async function importer(options: Options, episodes: Episode[]) {
     });
     if (!user) throw new Error(`Aucun compte « ${options.user} »`);
 
-    let channel: { id: string } | null = await prisma.channel.findFirst({
-      where: { userId: user.id, title: options.channel },
+    let playlist: { id: string } | null = await prisma.playlist.findFirst({
+      where: { userId: user.id, title: options.playlist },
       select: { id: true },
     });
-    if (!channel) {
-      console.log(`Chaîne « ${options.channel} » : à créer`);
+    if (!playlist) {
+      console.log(`Playlist « ${options.playlist} » : à créer`);
       if (options.apply) {
-        channel = await new ChannelsService(prisma).create(user.id, {
-          title: options.channel,
+        playlist = await new PlaylistsService(prisma).create(user.id, {
+          title: options.playlist,
+          order: 'date',
         });
       }
     }
@@ -216,16 +220,20 @@ async function importer(options: Options, episodes: Episode[]) {
         const duForum = message?.title;
         const title = duForum
           ?.toLowerCase()
-          .startsWith(options.channel.toLowerCase())
+          .startsWith(options.playlist.toLowerCase())
           ? duForum
           : episode.title;
         const publishedAt = episode.publishedAt
           ? new Date(episode.publishedAt)
           : undefined;
         const existe =
-          channel &&
+          playlist &&
           (await prisma.mix.findFirst({
-            where: { channelId: channel.id, title, publishedAt },
+            where: {
+              title,
+              publishedAt,
+              playlistItems: { some: { playlistId: playlist.id } },
+            },
             select: { id: true },
           }));
         if (existe) {
@@ -242,7 +250,7 @@ async function importer(options: Options, episodes: Episode[]) {
         // À blanc, le fichier est ouvert puis relâché : c'est ce qui vérifie le
         // mot de passe et les noms avant le vrai passage.
         if (!options.apply) audio.body.destroy();
-        else if (channel) {
+        else if (playlist) {
           const audioUrl = await putStreamToR2(
             'audio',
             audio.body,
@@ -259,11 +267,11 @@ async function importer(options: Options, episodes: Episode[]) {
                   message && episode.post
                     ? describeEpisode(message.description, episode.post)
                     : undefined,
-                artist: options.channel,
+                artist: options.playlist,
                 tags: 'radio',
                 tracklist: JSON.stringify(message?.tracklist ?? []),
                 publishedAt: episode.publishedAt,
-                channelId: channel.id,
+                playlistId: playlist.id,
               },
               { audioUrl },
             );

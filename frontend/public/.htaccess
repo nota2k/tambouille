@@ -11,6 +11,10 @@
   RewriteEngine On
   RewriteBase /
 
+  # Les chaînes sont devenues des playlists, sous le même nom. Avant les robots :
+  # ils suivent la redirection, et reviennent ici avec la nouvelle adresse.
+  RewriteRule ^chaines/(.*)$ /playlists/$1 [R=301,L]
+
   # ── Aperçus de partage ────────────────────────────────────────────────────
   #
   # Ce site est une application monopage : le HTML servi ici est une coquille
@@ -64,12 +68,13 @@
   RewriteCond %{ENV:ROBOT_APERCU} =1
   RewriteRule ^users/([^/]+)/?$ https://api.tambouille.pantagruweb.club/api/preview/users/$1 [R=302,L]
 
+  # Deux adresses pour une playlist aussi : la canonique, et l'ancienne par
+  # identifiant.
+  RewriteCond %{ENV:ROBOT_APERCU} =1
+  RewriteRule ^playlists/([^/]+)/([^/]+)/?$ https://api.tambouille.pantagruweb.club/api/preview/playlists/$1/$2 [R=302,L]
+
   RewriteCond %{ENV:ROBOT_APERCU} =1
   RewriteRule ^playlists/([^/]+)/?$ https://api.tambouille.pantagruweb.club/api/preview/playlists/$1 [R=302,L]
-
-  # Deux segments, comme un mix : `/chaines/<compte>/<slug>/edit` n'en a pas.
-  RewriteCond %{ENV:ROBOT_APERCU} =1
-  RewriteRule ^chaines/([^/]+)/([^/]+)/?$ https://api.tambouille.pantagruweb.club/api/preview/channels/$1/$2 [R=302,L]
 
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d

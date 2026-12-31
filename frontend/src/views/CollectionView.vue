@@ -2,36 +2,33 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
-import { fetchFollowedChannels, fetchUserChannels } from '@/utils/channels'
-import { fetchUserPlaylists } from '@/utils/playlists'
-import ChannelListItem from '@/components/ChannelListItem.vue'
+import { fetchFollowedPlaylists, fetchUserPlaylists } from '@/utils/playlists'
 import MixListItem from '@/components/MixListItem.vue'
 import PlaylistCard from '@/components/PlaylistCard.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import { PAR_PAGE } from '@/utils/pagination'
 import { poserLaPage } from '@/composables/useSmoothScroll'
-import type { Channel, Mix, MixListResponse, PlaylistSummary } from '@/types'
+import type { Mix, MixListResponse, PlaylistSummary } from '@/types'
 import { useSeo } from '@/composables/useSeo'
 
 // Écran de compte, sans contenu public : il n'a rien à indexer et répondrait
 // de toute façon la même page vide à un robot, faute de session.
 useSeo({
   title: 'Ma collection',
-  description: 'Vos mix, vos favoris, vos chaînes et vos playlists sur Tambouille.',
+  description: 'Vos mix, vos favoris et vos playlists sur Tambouille.',
   noindex: true,
 })
 
-type Tab = 'mixes' | 'favorites' | 'channels' | 'playlists'
+type Tab = 'mixes' | 'favorites' | 'playlists'
 type SortOrder = 'recent' | 'oldest'
 
 const authStore = useAuthStore()
 
 const mixes = ref<Mix[]>([])
 const favorites = ref<Mix[]>([])
-const playlists = ref<PlaylistSummary[]>([])
 /** Les siennes, et celles des autres qu'on suit. */
-const channels = ref<Channel[]>([])
-const followedChannels = ref<Channel[]>([])
+const playlists = ref<PlaylistSummary[]>([])
+const followedPlaylists = ref<PlaylistSummary[]>([])
 const activeTab = ref<Tab>('mixes')
 /**
  * Deux états de chargement, et non un seul.
@@ -67,7 +64,7 @@ const sortOrder = ref<SortOrder>('recent')
  * aurait donné « le plus ancien des vingt-cinq plus récents ». C'est désormais
  * un `sort` que l'API comprend.
  */
-const totaux = ref({ mixes: 0, favoris: 0, chaines: 0, playlists: 0 })
+const totaux = ref({ mixes: 0, favoris: 0, playlists: 0 })
 const page = ref(1)
 const totalPages = ref(1)
 /** Les tags de la personne, servis par l'API : la page n'en connaît qu'un bout. */
@@ -102,21 +99,13 @@ function parametres() {
 async function chargerLOnglet() {
   const username = authStore.user!.username!
   if (activeTab.value === 'playlists') {
-    const data = await fetchUserPlaylists(username, { page: page.value, limit: PAR_PAGE })
-    playlists.value = data.items
-    totaux.value.playlists = data.total
-    totalPages.value = data.totalPages
-    return
-  }
-
-  if (activeTab.value === 'channels') {
     const [own, followed] = await Promise.all([
-      fetchUserChannels(username, { page: page.value, limit: PAR_PAGE }),
-      fetchFollowedChannels(username, { limit: 50 }),
+      fetchUserPlaylists(username, { page: page.value, limit: PAR_PAGE }),
+      fetchFollowedPlaylists(username, { limit: 50 }),
     ])
-    channels.value = own.items
-    followedChannels.value = followed.items
-    totaux.value.chaines = own.total
+    playlists.value = own.items
+    followedPlaylists.value = followed.items
+    totaux.value.playlists = own.total
     totalPages.value = own.totalPages
     return
   }
@@ -154,13 +143,12 @@ async function recharger() {
  */
 async function chargerLesTotaux() {
   const username = authStore.user!.username!
-  const [{ data: m }, { data: f }, c, p] = await Promise.all([
+  const [{ data: m }, { data: f }, p] = await Promise.all([
     apiClient.get<MixListResponse>('/mixes', { params: { username, limit: 1 } }),
     apiClient.get<MixListResponse>('/mixes/me/favorites', { params: { limit: 1 } }),
-    fetchUserChannels(username, { limit: 1 }),
     fetchUserPlaylists(username, { limit: 1 }),
   ])
-  totaux.value = { mixes: m.total, favoris: f.total, chaines: c.total, playlists: p.total }
+  totaux.value = { mixes: m.total, favoris: f.total, playlists: p.total }
 }
 
 async function chargerLesTags() {
@@ -251,17 +239,6 @@ onMounted(() => {
         <button
           class="pb-3 transition"
           :class="
-            activeTab === 'channels'
-              ? 'border-b-[3px] border-tambouille-accent font-bold text-tambouille-text'
-              : 'hover:text-tambouille-text'
-          "
-          @click="activeTab = 'channels'"
-        >
-          Chaînes ({{ totaux.chaines }})
-        </button>
-        <button
-          class="pb-3 transition"
-          :class="
             activeTab === 'playlists'
               ? 'border-b-[3px] border-tambouille-accent font-bold text-tambouille-text'
               : 'hover:text-tambouille-text'
@@ -323,33 +300,11 @@ onMounted(() => {
         </div>
       </template>
 
-      <div v-else-if="activeTab === 'channels'" class="pt-6">
-        <RouterLink :to="{ name: 'channel-new' }" class="tb-btn-outline">
-          + Nouvelle chaîne
-        </RouterLink>
-        <p v-if="channels.length === 0" class="py-10 text-center text-tambouille-muted">
-          Aucune chaîne pour l'instant. Une chaîne réunit les épisodes d'une émission.
-        </p>
-        <ChannelListItem v-for="item in channels" v-else :key="item.id" :channel="item" />
-        <PaginationBar
-          :page="page"
-          :total-pages="totalPages"
-          :disabled="loading"
-          @update:page="allerA"
-        />
-        <section v-if="followedChannels.length" class="pt-10">
-          <h2 class="mb-2 text-lg font-bold">Chaînes suivies</h2>
-          <ChannelListItem
-            v-for="item in followedChannels"
-            :key="item.id"
-            :channel="item"
-            show-author
-          />
-        </section>
-      </div>
-
       <template v-else>
         <div class="pt-6">
+          <RouterLink :to="{ name: 'playlist-new' }" class="mb-6 tb-btn-outline">
+            + Nouvelle playlist
+          </RouterLink>
           <p v-if="playlists.length === 0" class="py-10 text-center text-tambouille-muted">
             Aucune playlist pour l'instant.
           </p>
@@ -362,6 +317,17 @@ onMounted(() => {
             :disabled="loading"
             @update:page="allerA"
           />
+          <section v-if="followedPlaylists.length" class="pt-10">
+            <h2 class="mb-4 text-lg font-bold">Playlists suivies</h2>
+            <div class="flex flex-wrap gap-4">
+              <PlaylistCard
+                v-for="playlist in followedPlaylists"
+                :key="playlist.id"
+                :playlist="playlist"
+                show-author
+              />
+            </div>
+          </section>
         </div>
       </template>
     </template>

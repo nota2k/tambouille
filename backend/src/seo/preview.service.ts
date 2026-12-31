@@ -5,11 +5,7 @@ import {
   publicMediaUrl,
   type MediaBases,
 } from '../common/audio-source';
-import {
-  CHANNEL_COVER_SELECT,
-  channelCover,
-  channelPageUrl,
-} from '../channels/channel-public';
+import { playlistCover, playlistPageUrl } from '../playlists/playlist-public';
 import {
   previewDescription,
   SITE_NAME,
@@ -239,99 +235,70 @@ export class PreviewService {
     };
   }
 
-  async playlist(id: string, context: PreviewContext): Promise<PreviewPage> {
-    const playlist = await this.prisma.playlist.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        title: true,
-        description: true,
-        user: { select: { displayName: true } },
-        _count: { select: { items: true } },
-        // La première pochette disponible sert de vignette, comme la mosaïque
-        // du site : `take` ne suffit pas, un mix sans pochette occuperait la
-        // place.
-        items: {
-          where: { mix: { coverUrl: { not: null } } },
-          orderBy: { position: 'asc' },
-          take: 1,
-          select: { mix: { select: { coverUrl: true } } },
-        },
-      },
-    });
-    if (!playlist) throw new NotFoundException('Playlist not found');
-
-    const url = `${context.site}/playlists/${playlist.id}`;
-    const cover = playlist.items[0]?.mix.coverUrl;
-    const count = playlist._count.items;
-
-    return {
-      // Une virgule et non un tiret : le suffixe du site en pose déjà un.
-      title: `${playlist.title}, une playlist de ${playlist.user.displayName}`,
-      description: previewDescription(
-        playlist.description,
-        `Une playlist de ${playlist.user.displayName} sur ${SITE_NAME}, ${count} mix à écouter.`,
-      ),
-      canonical: url,
-      image: cover ? publicMediaUrl(cover, context.bases) : null,
-      type: 'music.playlist',
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@type': 'MusicPlaylist',
-        name: playlist.title,
-        url,
-        numTracks: count,
-        ...(playlist.description ? { description: playlist.description } : {}),
-        author: { '@type': 'Person', name: playlist.user.displayName },
-      },
-    };
+  playlist(id: string, context: PreviewContext): Promise<PreviewPage> {
+    return this.playlistWhere({ id }, context);
   }
 
-  async channel(
+  playlistBySlug(
     username: string,
     slug: string,
     context: PreviewContext,
   ): Promise<PreviewPage> {
-    const channel = await this.prisma.channel.findFirst({
-      where: {
-        slug,
-        user: { username: { equals: username, mode: 'insensitive' } },
-      },
+    return this.playlistWhere(
+      { slug, user: { username: { equals: username, mode: 'insensitive' } } },
+      context,
+    );
+  }
+
+  private async playlistWhere(
+    where:
+      | { id: string }
+      | {
+          slug: string;
+          user: { username: { equals: string; mode: 'insensitive' } };
+        },
+    context: PreviewContext,
+  ): Promise<PreviewPage> {
+    const playlist = await this.prisma.playlist.findFirst({
+      where,
       select: {
+        id: true,
         title: true,
         slug: true,
         description: true,
+        coverUrl: true,
+        order: true,
         user: { select: { username: true, displayName: true } },
-        _count: { select: { mixes: true } },
-        ...CHANNEL_COVER_SELECT,
+        _count: { select: { items: true } },
       },
     });
-    if (!channel) throw new NotFoundException("Cette chaîne n'existe pas");
+    if (!playlist) throw new NotFoundException("Cette playlist n'existe pas");
 
-    const url = channelPageUrl(
-      context.site,
-      channel.user.username,
-      channel.slug,
-    );
-    const cover = channelCover(channel);
+    const url = playlistPageUrl(context.site, playlist);
+    const cover = await playlistCover(this.prisma, playlist);
     const image = cover ? publicMediaUrl(cover, context.bases) : null;
-    const auteur = channel.user.displayName;
+    const auteur = playlist.user.displayName;
+    const count = playlist._count.items;
 
     return {
-      title: `${channel.title}, une chaîne de ${auteur}`,
+      // Une virgule et non un tiret : le suffixe du site en pose déjà un.
+      title: `${playlist.title}, une playlist de ${auteur}`,
       description: previewDescription(
-        channel.description,
-        `Une chaîne de ${auteur} sur ${SITE_NAME}, ${channel._count.mixes} mix à écouter.`,
+        playlist.description,
+        `Une playlist de ${auteur} sur ${SITE_NAME}, ${count} mix à écouter.`,
       ),
       canonical: url,
       image,
       type: 'music.playlist',
       jsonLd: {
         '@context': 'https://schema.org',
-        '@type': 'PodcastSeries',
-        name: channel.title,
+        // Par date, c'est une émission ; à la main, une sélection.
+        ...(playlist.order === 'date'
+          ? { '@type': 'PodcastSeries' }
+          : { '@type': 'MusicPlaylist', numTracks: count }),
+        name: playlist.title,
         url,
-        ...(channel.description ? { description: channel.description } : {}),
+        ...(playlist.description ? { description: playlist.description } : {}),
         ...(image ? { image } : {}),
         author: { '@type': 'Person', name: auteur },
       },

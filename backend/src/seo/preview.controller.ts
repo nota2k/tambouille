@@ -83,8 +83,10 @@ export class PreviewController {
     );
   }
 
-  @Get('channels/:username/:slug')
-  channel(
+  /** La seconde adresse est celle des chaînes, devenues playlists : des liens
+   *  déjà partagés y mènent les robots. */
+  @Get(['playlists/:username/:slug', 'channels/:username/:slug'])
+  playlistBySlug(
     @Param('username') username: string,
     @Param('slug') slug: string,
     @Req() request: Request,
@@ -92,7 +94,7 @@ export class PreviewController {
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
     return this.serve(request, response, ifNoneMatch, (context) =>
-      this.previewService.channel(username, slug, context),
+      this.previewService.playlistBySlug(username, slug, context),
     );
   }
 

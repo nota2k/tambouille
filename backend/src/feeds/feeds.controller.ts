@@ -38,18 +38,6 @@ export class FeedsController {
     );
   }
 
-  @Get('playlists/:id/rss')
-  playlist(
-    @Param('id') id: string,
-    @Req() request: Request,
-    @Res() response: Response,
-    @Headers('if-none-match') ifNoneMatch?: string,
-  ) {
-    return serveFeed(request, response, ifNoneMatch, (context) =>
-      this.feedsService.playlist(id, context),
-    );
-  }
-
   @Get('fournees/:numero/rss')
   fournee(
     @Param('numero', ParseIntPipe) numero: number,

@@ -11,11 +11,10 @@ import { usePlayerStore } from '@/stores/player'
 import type {
   AuthorSummary,
   AuthUser,
-  Channel,
   Comment,
   Mix,
   MixListResponse,
-  PlaylistSummary,
+  Playlist,
   UserProfile,
 } from '@/types'
 
@@ -157,7 +156,7 @@ export function aMix(over: Partial<Mix> = {}): Mix {
     tracklist: [],
     createdAt: '2026-01-15T12:00:00.000Z',
     publishedAt: '2026-01-15T12:00:00.000Z',
-    channel: null,
+    playlist: null,
     updatedAt: '2026-01-15T12:00:00.000Z',
     userId: 'u1',
     user: author(),
@@ -169,29 +168,18 @@ export function mixPage(items: Mix[], over: Partial<MixListResponse> = {}): MixL
   return { items, total: items.length, page: 1, limit: 20, totalPages: 1, ...over }
 }
 
-export function aPlaylist(over: Partial<PlaylistSummary> = {}): PlaylistSummary {
+export function aPlaylist(over: Partial<Playlist> = {}): Playlist {
   return {
     id: 'p1',
     title: 'Dimanche',
+    slug: 'dimanche',
     description: null,
+    coverUrl: null,
+    coverUrls: [],
+    order: 'manual',
     createdAt: '2026-01-15T12:00:00.000Z',
     updatedAt: '2026-01-15T12:00:00.000Z',
     userId: 'u1',
-    user: author(),
-    mixesCount: 0,
-    coverUrls: [],
-    ...over,
-  }
-}
-
-export function aChannel(over: Partial<Channel> = {}): Channel {
-  return {
-    id: 'c1',
-    title: 'Nuits blanches',
-    slug: 'nuits-blanches',
-    description: null,
-    createdAt: '2026-01-15T12:00:00.000Z',
-    coverUrl: null,
     user: author(),
     mixesCount: 0,
     followersCount: 0,
@@ -256,12 +244,9 @@ export function anAccount(over: Partial<AuthUser> = {}): AuthUser {
 function testRouter(): Router {
   return createRouter({
     history: createMemoryHistory(),
-    routes: routes.map(({ path, name, meta }) => ({
-      path,
-      name,
-      meta,
-      component: { template: '<div />' },
-    })),
+    routes: routes.map(({ path, name, meta, redirect }) =>
+      redirect ? { path, redirect } : { path, name, meta, component: { template: '<div />' } },
+    ),
   })
 }
 

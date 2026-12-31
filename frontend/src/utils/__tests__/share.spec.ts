@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { aMix, useHarness } from '@/__tests__/harness'
+import { aMix, aPlaylist, useHarness } from '@/__tests__/harness'
 import { mixcloudIframeSrc } from '../mixcloud'
 import { copyLink, mixEmbedUrl, mixShareUrl, playlistEmbedUrl, playlistShareUrl } from '../share'
 import { buildTracklist } from '../tracklist'
@@ -11,7 +11,9 @@ describe('les liens de partage', () => {
     const { origin } = window.location
     expect(mixShareUrl(aMix())).toBe(`${origin}/mixes/nelly/fond-de-casserole`)
     expect(mixEmbedUrl(aMix())).toBe(`${origin}/embed/mixes/nelly/fond-de-casserole`)
-    expect(playlistShareUrl('p1')).toBe(`${origin}/playlists/p1`)
+    expect(playlistShareUrl(aPlaylist())).toBe(`${origin}/playlists/nelly/dimanche`)
+    // Sans adresse lisible encore, l'identifiant.
+    expect(playlistShareUrl(aPlaylist({ slug: null }))).toBe(`${origin}/playlists/p1`)
     expect(playlistEmbedUrl('p1')).toBe(`${origin}/embed/playlists/p1`)
   })
 

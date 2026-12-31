@@ -6,21 +6,22 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import {
-  ChannelSourceService,
+  PlaylistSourceService,
   MAX_SOURCES_PER_USER,
   UN_SEUL_EPISODE,
-} from './channel-source.service';
+} from './playlist-source.service';
 
 const URL_FLUX = 'https://www.radio.test/rss';
 
 function harnais() {
   const prisma = {
-    channelSource: {
+    playlistSource: {
       count: jest.fn().mockResolvedValue(0),
       deleteMany: jest.fn(),
       create: jest.fn().mockResolvedValue({ id: 's1' }),
     },
-    channelSourceItem: { createMany: jest.fn() },
+    playlistSourceItem: { createMany: jest.fn() },
+    playlist: { update: jest.fn() },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
@@ -38,32 +39,37 @@ function harnais() {
       ],
     }),
   };
-  const channels = { requireOwned: jest.fn().mockResolvedValue({}) };
-  const service = new ChannelSourceService(
+  const playlists = { requireOwned: jest.fn().mockResolvedValue({}) };
+  const service = new PlaylistSourceService(
     prisma as never,
     imports as never,
-    channels as never,
+    playlists as never,
   );
-  return { service, prisma, imports, channels };
+  return { service, prisma, imports, playlists };
 }
 
-describe('ChannelSourceService', () => {
+describe('PlaylistSourceService', () => {
   it('note tout ce qui est déjà paru, sans rien importer', async () => {
     const { service, prisma } = harnais();
     await service.link('c1', 'u1', URL_FLUX);
     // Relier ailleurs repart d'un registre neuf.
-    expect(prisma.channelSource.deleteMany).toHaveBeenCalledWith({
-      where: { channelId: 'c1' },
+    expect(prisma.playlistSource.deleteMany).toHaveBeenCalledWith({
+      where: { playlistId: 'c1' },
     });
-    expect(prisma.channelSource.create).toHaveBeenCalledWith(
+    expect(prisma.playlistSource.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { channelId: 'c1', url: URL_FLUX, label: 'radio.test' },
+        data: { playlistId: 'c1', url: URL_FLUX, label: 'radio.test' },
       }),
     );
+    // Un épisode qui arrive seul se range par date.
+    expect(prisma.playlist.update).toHaveBeenCalledWith({
+      where: { id: 'c1' },
+      data: { order: 'date' },
+    });
     // « Demain » n'est pas paru : il devra arriver.
-    expect(prisma.channelSourceItem.createMany).toHaveBeenCalledWith({
+    expect(prisma.playlistSourceItem.createMany).toHaveBeenCalledWith({
       data: ['podcast:1', 'podcast:2'].map((ref) => ({
-        channelSourceId: 's1',
+        playlistSourceId: 's1',
         ref,
         status: 'connu',
       })),
@@ -78,7 +84,7 @@ describe('ChannelSourceService', () => {
       items: [{ ref: 'a:1', title: 'x', collectionLabel: 'La radio' }],
     });
     await service.link('c1', 'u1', URL_FLUX);
-    expect(prisma.channelSource.create).toHaveBeenCalledWith(
+    expect(prisma.playlistSource.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ label: 'La radio' }) as unknown,
       }),
@@ -102,28 +108,28 @@ describe('ChannelSourceService', () => {
     await expect(
       service.link('c1', 'u1', 'https://moi:secret@radio.test/rss'),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.channelSource.create).not.toHaveBeenCalled();
+    expect(prisma.playlistSource.create).not.toHaveBeenCalled();
   });
 
   it('refuse la onzième source sans la lire', async () => {
     const { service, prisma, imports } = harnais();
-    prisma.channelSource.count.mockResolvedValue(MAX_SOURCES_PER_USER);
+    prisma.playlistSource.count.mockResolvedValue(MAX_SOURCES_PER_USER);
     await expect(service.link('c1', 'u1', URL_FLUX)).rejects.toThrow('10');
     expect(imports.resolve).not.toHaveBeenCalled();
-    // La chaîne elle-même ne compte pas : la relier ailleurs reste possible.
-    expect(prisma.channelSource.count).toHaveBeenCalledWith({
-      where: { channel: { userId: 'u1' }, channelId: { not: 'c1' } },
+    // La playlist elle-même ne compte pas : la relier ailleurs reste possible.
+    expect(prisma.playlistSource.count).toHaveBeenCalledWith({
+      where: { playlist: { userId: 'u1' }, playlistId: { not: 'c1' } },
     });
   });
 
   it('refuse un autre compte, et délie pour le titulaire', async () => {
-    const { service, prisma, channels } = harnais();
-    channels.requireOwned.mockRejectedValue(new ForbiddenException());
+    const { service, prisma, playlists } = harnais();
+    playlists.requireOwned.mockRejectedValue(new ForbiddenException());
     await expect(service.link('c1', 'x', URL_FLUX)).rejects.toThrow();
     await expect(service.unlink('c1', 'x')).rejects.toThrow();
-    expect(prisma.channelSource.deleteMany).not.toHaveBeenCalled();
-    channels.requireOwned.mockResolvedValue({});
+    expect(prisma.playlistSource.deleteMany).not.toHaveBeenCalled();
+    playlists.requireOwned.mockResolvedValue({});
     await service.unlink('c1', 'u1');
-    expect(prisma.channelSource.deleteMany).toHaveBeenCalledTimes(1);
+    expect(prisma.playlistSource.deleteMany).toHaveBeenCalledTimes(1);
   });
 });
