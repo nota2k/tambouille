@@ -262,7 +262,7 @@ tout moment, vérifié ou non.
 
 Une playlist peut se remplir seule depuis une émission publiée ailleurs. Le module
 `playlists` s'en charge, sans planificateur : ce sont les visites qui relancent la
-lecture, sans l'attendre. `GET /mixes` relit toutes les sources en retard, la page
+lecture, sans l'attendre. `GET /mixes` et `GET /mixes/arrivals`, que lit l'accueil, relisent toutes les sources en retard, la page
 et le flux d'une playlist ne relisent que la sienne.
 
 | Borne | Valeur | Constante |

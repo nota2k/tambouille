@@ -76,6 +76,13 @@ export interface MixListResponse {
   totalPages: number
 }
 
+/** Un dépôt : les mix d'un même jour, d'un même compte et d'une même émission. */
+export interface Arrival {
+  count: number
+  /** Le plus récent du groupe. */
+  mix: Mix
+}
+
 export interface UserListResponse {
   items: AuthorSummary[]
   total: number

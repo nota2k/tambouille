@@ -56,7 +56,7 @@ describe('les adresses inconnues', () => {
   })
 
   it('proposent de découvrir, ou un mix au hasard', async () => {
-    api.on('GET /mixes', mixPage([aMix({ id: 'hasard' })]))
+    api.on('GET /mixes/random', { mix: aMix({ id: 'hasard' }) })
     const { wrapper, player, click } = await render(NotFoundView)
     expect(wrapper.get('a').attributes('href')).toBe('/')
     expect(robots()).toContain('noindex')
