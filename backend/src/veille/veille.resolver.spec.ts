@@ -187,39 +187,6 @@ describe('VeilleResolver', () => {
     expect(imports.resolve).not.toHaveBeenCalled();
   });
 
-  const ATOM =
-    '<feed xmlns="http://www.w3.org/2005/Atom"><title>Une chaîne</title>' +
-    '<entry><title>Un set</title><link href="https://x.test/1"/></entry></feed>';
-
-  it('suit un flux Atom, que les importeurs ne lisent pas', async () => {
-    imports.resolve.mockRejectedValue(new BadRequestException('Non reconnu'));
-    fetchMock.mockResolvedValue({ body: Buffer.from(ATOM) });
-    const url = 'https://www.youtube.com/feeds/videos.xml?channel_id=UCabc';
-
-    await expect(resolver.resolve(url)).resolves.toMatchObject({
-      resolver: 'atom',
-      label: 'Une chaîne',
-      url,
-      items: [{ title: 'Un set', pageUrl: 'https://x.test/1' }],
-    });
-  });
-
-  it('suit le flux Atom que déclare une page', async () => {
-    imports.resolve.mockRejectedValue(new BadRequestException('Non reconnu'));
-    fetchMock
-      .mockResolvedValueOnce({
-        body: Buffer.from(
-          '<html><link rel="alternate" type="application/atom+xml" href="/atom.xml"></html>',
-        ),
-      })
-      .mockResolvedValueOnce({ body: Buffer.from(ATOM) });
-
-    const resolved = await resolver.resolve('https://blog.test/');
-
-    expect(resolved.url).toBe('https://blog.test/atom.xml');
-    expect(resolved.items).toHaveLength(1);
-  });
-
   it('dit quoi donner quand aucun maillon ne trouve de liste', async () => {
     imports.resolve.mockRejectedValue(
       new BadRequestException('Lien non reconnu'),

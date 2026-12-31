@@ -8,11 +8,10 @@ y afficherait souvent une simple réponse.
 **Goals:**
 
 - Montrer le dernier sujet musical d'un membre du forum.
-- Lire les flux Atom.
 
 **Non-Goals:**
 
-- Suivre les flux RSS sans fichier audio.
+- Suivre un flux sans fichier audio, RSS ou Atom, y compris celui d'une chaîne YouTube.
 - Importer ces sorties comme des mix.
 
 ## Decisions
@@ -23,10 +22,8 @@ y afficherait souvent une simple réponse.
   d'un autre dans une liste filtrée. La synchronisation des comptes prend la même précaution.
 - **Laisser YouTube hors des lecteurs reconnus sur le forum.** Une vidéo y illustre souvent un
   message sans annoncer de sortie.
-- **Lire l'Atom dans la veille, pas dans l'importeur de podcasts.** Celui-ci cherche un fichier audio
-  à importer. La veille n'affiche qu'un lien.
 
 ## Risks / Trade-offs
 
-- Une page qui déclare un flux Atom devient suivable, même sans musique → c'est le membre qui choisit
-  l'adresse, et il peut la retirer.
+- Seuls les 50 sujets les plus récents du membre sont lus → un membre sans musique récente est refusé,
+  et le message en donne la raison.

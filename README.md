@@ -48,7 +48,7 @@ décrit dans [`backend/README.md`](backend/README.md).
 
 **Suivre** — chaque compte enregistre jusqu'à dix sources : page d'artiste ou
 de label Bandcamp, compte Mixcloud, collection Archive.org, membre du forum, flux
-de podcast ou Atom, ou n'importe quelle page qui déclare un flux dans son HTML. Un
+de podcast, ou n'importe quelle page qui déclare un flux dans son HTML. Un
 membre du forum se suit par les sujets qu'il ouvre avec un lecteur Mixcloud,
 SoundCloud ou Bandcamp, pas par ses réponses. Son profil affiche
 alors, sous sa présentation, **la dernière sortie parue chez chacune d'elles**,
