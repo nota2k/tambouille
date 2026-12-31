@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import FeedLink from '@/components/FeedLink.vue'
+import PageNotice from '@/components/PageNotice.vue'
 import MixListItem from '@/components/MixListItem.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import PlaylistAddMix from '@/components/PlaylistAddMix.vue'
@@ -10,6 +11,7 @@ import PlaylistCover from '@/components/PlaylistCover.vue'
 import PlaylistFollowButton from '@/components/PlaylistFollowButton.vue'
 import PlaylistOrderEditor from '@/components/PlaylistOrderEditor.vue'
 import ShareButton from '@/components/ShareButton.vue'
+import { loadFailure, type LoadFailure } from '@/utils/apiError'
 import { useSeo } from '@/composables/useSeo'
 import { poserLaPage } from '@/composables/useSmoothScroll'
 import { HAUTEUR_EMBED_PLAYLIST } from '@/utils/embed'
@@ -35,7 +37,7 @@ const page = ref(1)
 const totalPages = ref(1)
 const loading = ref(true)
 const loadingMixes = ref(false)
-const notFound = ref(false)
+const failure = ref<LoadFailure | null>(null)
 const ordering = ref(false)
 const adding = ref(false)
 
@@ -56,7 +58,7 @@ async function loadMixes(id: string) {
 async function load() {
   const { id, username, slug } = route.params
   loading.value = true
-  notFound.value = false
+  failure.value = null
   ordering.value = false
   adding.value = false
   page.value = 1
@@ -68,9 +70,9 @@ async function load() {
     playlist.value = found
     // Arrivé par l'ancienne adresse : on pose la nouvelle, celle qu'on partage.
     if (id) void router.replace(playlistRoute(found))
-  } catch {
+  } catch (error) {
     playlist.value = null
-    notFound.value = true
+    failure.value = loadFailure(error)
   } finally {
     loading.value = false
   }
@@ -127,7 +129,7 @@ function doneOrdering() {
 
 useSeo(() => {
   const current = playlist.value
-  if (notFound.value) return { noindex: true }
+  if (failure.value === 'missing') return { title: 'Playlist introuvable', noindex: true }
   if (!current) return {}
 
   const image = mediaUrl(current.coverUrls[0])
@@ -181,9 +183,13 @@ watch(
   <div class="mx-auto max-w-4xl px-4 py-8">
     <div v-if="loading" class="py-16 text-center text-tambouille-muted">Chargement...</div>
 
-    <div v-else-if="notFound" class="py-16 text-center text-tambouille-muted">
-      Cette playlist n'existe pas.
-    </div>
+    <PageNotice
+      v-else-if="failure"
+      :failure="failure"
+      title="Cette playlist n'existe pas"
+      message="Elle a été supprimée, ou son adresse est incomplète."
+      @retry="load"
+    />
 
     <template v-else-if="playlist">
       <div class="flex flex-col gap-6 sm:flex-row">

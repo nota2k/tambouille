@@ -41,3 +41,10 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
 export function apiErrorStatus(error: unknown): number | undefined {
   return axios.isAxiosError(error) ? error.response?.status : undefined
 }
+
+/** Pourquoi une page n'a rien à montrer : l'objet n'existe pas, ou l'API n'a pas su répondre. */
+export type LoadFailure = 'missing' | 'unavailable'
+
+export function loadFailure(error: unknown): LoadFailure {
+  return apiErrorStatus(error) === 404 ? 'missing' : 'unavailable'
+}

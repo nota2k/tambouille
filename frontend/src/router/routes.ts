@@ -190,4 +190,10 @@ export const routes: RouteRecordRaw[] = [
     name: 'user-playlists',
     component: () => import('@/views/UserPlaylistsView.vue'),
   },
+  {
+    // Tout le reste : une adresse mal recopiée ne doit pas rendre une page vide.
+    path: '/:unknown(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+  },
 ]
