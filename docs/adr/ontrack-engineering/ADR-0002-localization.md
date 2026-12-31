@@ -6,20 +6,20 @@ summary: >-
   Rule which language each medium is written in: documentation, commits,
   code and comments. Recommended: English everywhere, one language with no
   rule to remember.
-status: proposed
+status: accepted
 revision: 1
 instructions:
   - "Write documentation, commit messages, code and comments in the language the matching `localization.language` key rules (`localization.language.default` when that key is empty) from the first draft, and never write English first to translate it."
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 traits:
   localization:
     language:
-      default:
+      default: french
       documentation:
       commits:
-      code:
+      code: english
       comments:
 ---
 
@@ -27,7 +27,7 @@ traits:
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -65,30 +65,28 @@ is something to react to instead of a blank page: keep it, amend it or set
 it aside. A team that works in French and writes for itself has good
 reasons to rule `default: french` with `code: english`.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+**Écart :** le catalogue recommande l'anglais partout. Ici, la documentation, les commits et les
+commentaires sont en français, comme déjà la plupart des textes du dépôt. Les noms du code
+(fonctions, classes, variables) sont en anglais, comme ceux de Nest, Prisma et Vue.
+
+**L'existant ne bouge pas.** Une partie des noms écrits depuis août 2026 est en français, et une
+partie des commentaires du backend est en anglais. La règle vaut pour ce qui s'écrit à partir de
+maintenant.
 
 ## Consequences
 
 ### Positive
 
-- An agent never has to guess the language of a name, a comment, a commit
-  or a page.
-- Contributors who do not read French can read and contribute to
-  everything.
+- Un agent sait dans quelle langue écrire, sans deviner.
 
 ### Negative
 
-- A French-speaking maintainer writes their own notes and commit messages
-  in a second language, which is slower and loses nuance.
-- Domain terms that only exist in French (legal, administrative) need a
-  translation or stay as untranslated words in English text.
+- Les deux langues cohabitent dans le code tant que l'existant n'est pas repris.
+- Une personne qui ne lit pas le français contribue difficilement.
 
 ### Neutral
 
-- Changing the ruling later means rewriting documentation, not code: the
-  history keeps the old commit language either way.
+- Un mot du métier sans équivalent anglais, comme « fournée », reste en français.
 
 ## Alternatives Considered
 

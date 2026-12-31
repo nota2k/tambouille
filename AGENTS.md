@@ -10,6 +10,20 @@ record-architecture-decisions:
   format: nygard
 ```
 
+### Localization (ontrack-engineering/ADR-0002-localization)
+
+```yaml
+localization:
+  language:
+    default: french
+    documentation:
+    commits:
+    code: english
+    comments:
+```
+
+- Write documentation, commit messages, code and comments in the language the matching `localization.language` key rules (`localization.language.default` when that key is empty) from the first draft, and never write English first to translate it.
+
 ### Languages (ontrack-engineering/ADR-0004-languages)
 
 ```yaml
@@ -155,7 +169,6 @@ agent:
 
 ### Not yet decided
 
-- Localization (ontrack-engineering/ADR-0002-localization)
 - Software architecture (ontrack-engineering/ADR-0003-architecture)
 - Documentation (ontrack-engineering/ADR-0008-documentation)
 - Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
