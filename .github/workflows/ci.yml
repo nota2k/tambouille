@@ -102,11 +102,11 @@ jobs:
       - name: Tester le script de déploiement
         run: bash deploy/plesk-deploy.test.sh
 
-      # Non bloquant. Le dépôt compte 659 problèmes eslint côté backend, dont
-      # environ 294 ne sont pas auto-corrigeables : les rendre bloquants
+      # Non bloquant. Le backend compte plusieurs centaines d'erreurs eslint, dont
+      # la plupart ne sont pas auto-corrigeables : les rendre bloquantes
       # reviendrait à exiger une remise à plat de cette taille avant toute
       # fusion. Le rapport reste lisible dans les journaux, et son nettoyage
-      # est une entrée distincte de TODOS.md.
+      # est suivi dans l'issue nota2k/tambouille#75.
       - name: eslint (rapport, non bloquant)
         run: npm run lint:check
         working-directory: backend
