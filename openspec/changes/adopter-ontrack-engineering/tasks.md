@@ -6,7 +6,7 @@
 ## 2. Import
 
 - [x] 2.1 Créer le `package.json` racine (`private: true`, sans `workspaces`) avec `@trivoallan/ontrack`, l'alias `ontrack-engineering` et `@fission-ai/openspec` ; ajouter `node_modules/` au `.gitignore` racine
-- [ ] 2.2 Vérifier la provenance avec `npm audit signatures`, puis lancer `ontrack apply`
+- [x] 2.2 Vérifier la provenance avec `npm audit signatures`, puis lancer `ontrack apply`
 - [x] 2.3 Vérifier que `npm ci`, les tests et les builds du backend et du frontend passent à l'identique avec ce `package.json` au-dessus d'eux
 
 ## 3. Décisions
@@ -29,7 +29,7 @@
 ## 6. Contrôle
 
 - [x] 6.1 Écrire `.github/workflows/conventions.yml` : `pull_request` vers `main`, `contents: read`, historique complet, `npm ci`, gitleaks par le script, `ontrack plan`, `ontrack check`
-- [ ] 6.2 Constater un vert sur la proposition, puis un rouge sur une rupture volontaire
+- [x] 6.2 Constater un vert sur la proposition, puis un rouge sur une rupture volontaire
 - [x] 6.3 Documenter dans le README : où sont les décisions, et la commande d'activation du hook
 
 ## 7. Après la fusion

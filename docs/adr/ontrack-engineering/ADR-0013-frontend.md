@@ -13,7 +13,7 @@ authors: [Nelly Babillon, Tristan Rivoallan]
 supersedes: []
 traits:
   frontend:
-    framework: react
+    framework: vue
 ---
 
 # Frontend
