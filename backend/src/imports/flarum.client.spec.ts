@@ -470,3 +470,29 @@ describe('FlarumClient.findUserId', () => {
     await expect(new FlarumClient().findUserId('nota')).resolves.toBeNull();
   });
 });
+
+describe('FlarumClient.getPost', () => {
+  const message = {
+    type: 'posts',
+    id: '9',
+    attributes: { contentHtml: 'Bonjour', createdAt: '2020-07-01' },
+    relationships: { user: { data: { type: 'users', id: '3' } } },
+  };
+
+  it('rend le message demandé et son auteur', async () => {
+    repondAvec({
+      data: [message],
+      included: [{ type: 'users', id: '3', attributes: { username: 'syd' } }],
+    });
+    await expect(new FlarumClient().getPost('12548', 2)).resolves.toMatchObject(
+      { id: '9', contentHtml: 'Bonjour', authorUsername: 'syd' },
+    );
+  });
+
+  it('refuse de choisir quand le forum en rend plusieurs', async () => {
+    repondAvec({ data: [message, message] });
+    await expect(new FlarumClient().getPost('12548', 2)).rejects.toThrow(
+      '12548/2',
+    );
+  });
+});

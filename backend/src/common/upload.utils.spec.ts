@@ -20,6 +20,17 @@ const send = jest.fn();
 
 jest.mock('@aws-sdk/client-s3', () => ({
   S3Client: jest.fn().mockImplementation(() => ({ send })),
+  ...Object.fromEntries(
+    [
+      'CreateMultipartUpload',
+      'UploadPart',
+      'CompleteMultipartUpload',
+      'AbortMultipartUpload',
+    ].map((nom) => [
+      `${nom}Command`,
+      jest.fn().mockImplementation((input: unknown) => ({ nom, input })),
+    ]),
+  ),
   PutObjectCommand: jest
     .fn()
     .mockImplementation((input: unknown) => ({ input })),
@@ -478,5 +489,51 @@ describe('les filtres de fichiers', () => {
       expect.any(BadRequestException),
       false,
     );
+  });
+});
+
+describe('putStreamToR2', () => {
+  const MIO = 1024 * 1024;
+  type Envoi = { nom: string; input: { Body?: Buffer; Key?: string } };
+  const envois = () => (send.mock.calls as [Envoi][]).map(([c]) => c);
+
+  beforeEach(() => {
+    send.mockReset();
+    send.mockResolvedValue({ UploadId: 'u1', ETag: 'e' });
+  });
+
+  it('découpe en parties égales, dernière exceptée', async () => {
+    const source = Readable.from([
+      Buffer.alloc(20 * MIO, 1),
+      Buffer.alloc(20 * MIO, 2),
+    ]);
+    const { putStreamToR2: put } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require('./upload.utils') as typeof import('./upload.utils');
+    const key = await put('audio', source, 40 * MIO, 'audio/mpeg', '.mp3');
+
+    expect(key).toMatch(/^audio\/[0-9a-f-]+\.mp3$/);
+    expect(envois().map((e) => e.nom)).toEqual([
+      'CreateMultipartUpload',
+      'UploadPart',
+      'UploadPart',
+      'UploadPart',
+      'CompleteMultipartUpload',
+    ]);
+    expect(
+      envois()
+        .filter((e) => e.nom === 'UploadPart')
+        .map((e) => e.input.Body!.length / MIO),
+    ).toEqual([16, 16, 8]);
+  });
+
+  it('annule l’envoi d’un fichier arrivé incomplet', async () => {
+    const { putStreamToR2: put } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require('./upload.utils') as typeof import('./upload.utils');
+    await expect(
+      put('audio', Readable.from([Buffer.alloc(3)]), 4, 'audio/mpeg', '.mp3'),
+    ).rejects.toThrow('3 octets sur 4');
+    expect(envois().at(-1)?.nom).toBe('AbortMultipartUpload');
   });
 });
