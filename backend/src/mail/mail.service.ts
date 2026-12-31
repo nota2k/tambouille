@@ -50,8 +50,8 @@ export class MailService implements OnModuleInit {
     const host = this.required('SMTP_HOST');
     const from = this.required('SMTP_FROM');
 
-    // Defaulted rather than required, because production may be relying on
-    // the default: o2switch's submission port is 465, which is implicit TLS.
+    // Defaulted rather than required: 465 is implicit TLS, the safe choice,
+    // and the port production uses (Resend).
     const rawPort = this.config.get<string>('SMTP_PORT') ?? '465';
     const port = Number(rawPort);
     if (!Number.isInteger(port) || port <= 0 || port > 65535) {
@@ -91,6 +91,12 @@ export class MailService implements OnModuleInit {
       host,
       port,
       secure,
+      // Without this, nodemailer encrypts port 587 only when the relay offers
+      // STARTTLS, so anyone on the path can strip the offer and read
+      // SMTP_PASSWORD and the reset links. Now it refuses to send instead.
+      // Mailpit offers no STARTTLS, hence the loopback exemption: that traffic
+      // never leaves the machine. No effect when `secure` is true.
+      requireTLS: !isLoopback(host),
       ...(user ? { auth: { user, pass: password! } } : {}),
       // nodemailer's defaults (2min / 30s / 10min) would let a hung relay hold
       // a caller open for minutes.
@@ -149,6 +155,11 @@ export class MailService implements OnModuleInit {
       return false;
     }
   }
+}
+
+/** Whether `host` names this very machine, so nothing crosses a network. */
+function isLoopback(host: string): boolean {
+  return ['localhost', '127.0.0.1', '::1'].includes(host.toLowerCase());
 }
 
 /**

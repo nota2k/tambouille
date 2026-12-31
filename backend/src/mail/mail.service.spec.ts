@@ -178,6 +178,34 @@ describe('MailService transport options', () => {
     expect(options().secure).toBe(false);
   });
 
+  it.each(['587', '465'])(
+    'requires TLS from a remote relay on port %s',
+    async (port) => {
+      const { service, options } = build({
+        SMTP_HOST: 'mail.example.com',
+        SMTP_PORT: port,
+        SMTP_SECURE: undefined,
+      });
+      await trigger(service);
+      expect(options().requireTLS).toBe(true);
+    },
+  );
+
+  it.each(['localhost', 'LOCALHOST', '127.0.0.1', '::1'])(
+    'does not require TLS from a relay on this machine (%s)',
+    async (host) => {
+      const { service, options } = build({ SMTP_HOST: host });
+      await trigger(service);
+      expect(options().requireTLS).toBe(false);
+    },
+  );
+
+  it('still requires TLS from a host that merely starts with "localhost"', async () => {
+    const { service, options } = build({ SMTP_HOST: 'localhost.example.com' });
+    await trigger(service);
+    expect(options().requireTLS).toBe(true);
+  });
+
   it('bounds the transport timeouts', async () => {
     const { service, options } = build();
     await trigger(service);
