@@ -65,10 +65,12 @@ describe('canonicalUrl', () => {
 describe('VeilleResolver', () => {
   let bandcamp: { matches: jest.Mock; read: jest.Mock };
   let imports: { resolve: jest.Mock; importerFor: jest.Mock };
+  let forum: { matches: jest.Mock; read: jest.Mock };
   let resolver: VeilleResolver;
 
   beforeEach(() => {
     fetchMock.mockReset();
+    forum = { matches: jest.fn().mockReturnValue(false), read: jest.fn() };
     bandcamp = { matches: jest.fn().mockReturnValue(false), read: jest.fn() };
     // Par défaut le fourre-tout réclame l'URL, comme `PodcastImporter` le fait
     // réellement pour toute adresse https : ça garde le sens des tests qui ne
@@ -77,7 +79,11 @@ describe('VeilleResolver', () => {
       resolve: jest.fn(),
       importerFor: jest.fn().mockReturnValue({ name: 'podcast' }),
     };
-    resolver = new VeilleResolver(bandcamp as never, imports as never);
+    resolver = new VeilleResolver(
+      bandcamp as never,
+      imports as never,
+      forum as never,
+    );
   });
 
   it('passe la main à Bandcamp quand l’hôte est le sien', async () => {
@@ -166,6 +172,51 @@ describe('VeilleResolver', () => {
       'https://blog.test/rss.xml',
     );
     expect(resolved.url).toBe('https://blog.test/rss.xml');
+    expect(resolved.items).toHaveLength(1);
+  });
+
+  it('passe la main au forum pour l’adresse d’un membre', async () => {
+    forum.matches.mockReturnValue(true);
+    forum.read.mockResolvedValue({ resolver: 'musiques-incongrues' });
+
+    const resolved = await resolver.resolve(
+      'https://www.musiques-incongrues.net/atom/u/mbertier/posts',
+    );
+
+    expect(resolved.resolver).toBe('musiques-incongrues');
+    expect(imports.resolve).not.toHaveBeenCalled();
+  });
+
+  const ATOM =
+    '<feed xmlns="http://www.w3.org/2005/Atom"><title>Une chaîne</title>' +
+    '<entry><title>Un set</title><link href="https://x.test/1"/></entry></feed>';
+
+  it('suit un flux Atom, que les importeurs ne lisent pas', async () => {
+    imports.resolve.mockRejectedValue(new BadRequestException('Non reconnu'));
+    fetchMock.mockResolvedValue({ body: Buffer.from(ATOM) });
+    const url = 'https://www.youtube.com/feeds/videos.xml?channel_id=UCabc';
+
+    await expect(resolver.resolve(url)).resolves.toMatchObject({
+      resolver: 'atom',
+      label: 'Une chaîne',
+      url,
+      items: [{ title: 'Un set', pageUrl: 'https://x.test/1' }],
+    });
+  });
+
+  it('suit le flux Atom que déclare une page', async () => {
+    imports.resolve.mockRejectedValue(new BadRequestException('Non reconnu'));
+    fetchMock
+      .mockResolvedValueOnce({
+        body: Buffer.from(
+          '<html><link rel="alternate" type="application/atom+xml" href="/atom.xml"></html>',
+        ),
+      })
+      .mockResolvedValueOnce({ body: Buffer.from(ATOM) });
+
+    const resolved = await resolver.resolve('https://blog.test/');
+
+    expect(resolved.url).toBe('https://blog.test/atom.xml');
     expect(resolved.items).toHaveLength(1);
   });
 

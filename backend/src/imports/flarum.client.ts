@@ -110,7 +110,12 @@ function indexer(
  */
 @Injectable()
 export class FlarumClient {
-  async listByAuthor(username: string): Promise<FlarumDiscussion[]> {
+  /** Au plus 50 discussions. Sans `sort`, le forum classe par dernière réponse :
+   *  qui veut les plus récemment ouvertes doit le demander. */
+  async listByAuthor(
+    username: string,
+    sort?: '-createdAt',
+  ): Promise<FlarumDiscussion[]> {
     // `URLSearchParams` encode l'espace en `+`, pas en `%20` : correct pour
     // un corps de formulaire, pas pour l'URL qu'on construit ici. On encode
     // donc chaque paire à la main pour obtenir la même forme que les
@@ -122,6 +127,7 @@ export class FlarumClient {
       // lui-même. Le filtre dit ce qu'il rend ; seule la relation dit ce que
       // c'est vraiment, et c'est elle qui décide de l'attribution.
       include: 'firstPost,taxonomyTerms,user',
+      ...(sort ? { sort } : {}),
     });
     return this.lireListe(`${FORUM_ORIGIN}/api/discussions?${params}`);
   }

@@ -2,7 +2,9 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ImportsService } from '../imports/imports.service';
 import { safeFetch } from '../common/safe-fetch';
 import type { SourceItem } from '../imports/source-importer';
+import { parseAtom } from './atom';
 import { BandcampReader } from './bandcamp.reader';
+import { ForumReader } from './forum.reader';
 import {
   MAX_ITEMS_PER_SOURCE,
   type ResolvedSource,
@@ -112,6 +114,7 @@ export class VeilleResolver {
   constructor(
     private readonly bandcamp: BandcampReader,
     private readonly imports: ImportsService,
+    private readonly forum: ForumReader,
   ) {}
 
   async resolve(rawUrl: string): Promise<ResolvedSource> {
@@ -136,13 +139,22 @@ export class VeilleResolver {
     if (this.bandcamp.matches(parsed)) {
       return this.bandcamp.read(parsed);
     }
+    if (this.forum.matches(parsed)) {
+      return this.forum.read(parsed);
+    }
 
     const direct = await this.viaImports(url);
     if (direct) return direct;
 
-    const feedUrl = await this.declaredFeed(url);
+    const page = await this.readPage(url);
+    const atom = this.viaAtom(url, page);
+    if (atom) return atom;
+
+    const feedUrl = findDeclaredFeed(page, url);
     if (feedUrl) {
-      const viaFeed = await this.viaImports(feedUrl);
+      const viaFeed =
+        (await this.viaImports(feedUrl)) ??
+        this.viaAtom(feedUrl, await this.readPage(feedUrl));
       if (viaFeed) return viaFeed;
     }
 
@@ -199,16 +211,31 @@ export class VeilleResolver {
     }
   }
 
-  private async declaredFeed(url: string): Promise<string | null> {
+  /** Les importeurs ne lisent que le RSS avec audio. Un flux Atom, comme celui
+   *  d'une chaîne YouTube, se lit donc ici. */
+  private viaAtom(url: string, body: string): ResolvedSource | null {
+    const feed = parseAtom(body);
+    if (!feed?.items.length) return null;
+    const { hostname } = new URL(url);
+    return {
+      resolver: 'atom',
+      label: feed.label || hostname.replace(/^www\./, ''),
+      url,
+      items: feed.items,
+    };
+  }
+
+  /** Vide quand la page est illisible : l'appelant n'y trouvera rien. */
+  private async readPage(url: string): Promise<string> {
     try {
       const { body } = await safeFetch(url, {
         maxBytes: PAGE_MAX_BYTES,
         timeoutMs: FETCH_TIMEOUT_MS,
-        accept: 'text/html',
+        accept: 'text/html, application/atom+xml, application/xml;q=0.9',
       });
-      return findDeclaredFeed(body.toString('utf8'), url);
+      return body.toString('utf8');
     } catch {
-      return null;
+      return '';
     }
   }
 }
