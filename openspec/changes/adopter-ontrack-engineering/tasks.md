@@ -17,7 +17,7 @@
 
 ## 4. Secrets
 
-- [x] 4.1 Écrire `scripts/gitleaks.sh` : version et sommes de contrôle fixées pour macOS et Linux, échec si la somme diffère
+- [x] 4.1 Écrire `scripts/outil.sh` : version et sommes de contrôle fixées pour macOS et Linux, échec si la somme diffère
 - [x] 4.2 Écrire `.gitleaks.toml` : excepter les jetons factices `tambouille-<hex>` des fichiers `*.spec.ts` et des plans, et la fixture `brain-episode.html` et l'exemple d'un ancien README
 - [x] 4.3 Écrire `.githooks/pre-commit`, qui appelle ce script et masque les valeurs
 - [x] 4.4 Vérifier qu'un faux secret est refusé, et que l'historique complet ne signale plus rien
@@ -32,8 +32,13 @@
 - [x] 6.2 Constater un vert sur la proposition, puis un rouge sur une rupture volontaire
 - [x] 6.3 Documenter dans le README : où sont les décisions, et la commande d'activation du hook
 
-## 7. Après la fusion
+## 7. Workflows (ADR-0011, ajoutée pendant la revue)
 
-- [ ] 7.1 Vérifier que le déploiement déclenché par la fusion réussit _(demande un déploiement)_
-- [ ] 7.2 Vérifier que Dependabot ouvre ses premières propositions _(demande la fusion)_
-- [ ] 7.3 Vérifier qu'une fournée poussée directement sur `main` est déployée comme avant _(demande un déploiement)_
+- [x] 7.1 Fixer les actions par SHA et ne plus garder le jeton après `checkout`
+- [x] 7.2 Épingler zizmor dans `scripts/outil.sh` et le lancer par `ontrack check`
+
+## 8. Après la fusion
+
+- [ ] 8.1 Vérifier que le déploiement déclenché par la fusion réussit _(demande un déploiement)_
+- [ ] 8.2 Vérifier que Dependabot ouvre ses premières propositions _(demande la fusion)_
+- [ ] 8.3 Vérifier qu'une fournée poussée directement sur `main` est déployée comme avant _(demande un déploiement)_

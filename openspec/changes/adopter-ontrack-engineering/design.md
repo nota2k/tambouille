@@ -40,8 +40,8 @@ l'interface de GitHub (« Nouvelle fournée »).
 **`dependencies.automerge: none`.** Le catalogue recommande de fusionner seuls les correctifs,
 mais il l'interdit tant qu'aucun ruleset n'impose les vérifications. Et une fusion déploie.
 
-**`tools.manager: script`.** gitleaks est le seul outil hors npm retenu. Un script qui fixe sa
-version et sa somme de contrôle suffit ; `mise` serait un outil de plus à installer.
+**`tools.manager: script`.** Deux outils hors npm sont retenus, gitleaks et zizmor. Un script qui
+fixe leur version et leur somme de contrôle suffit ; `mise` serait un outil de plus à installer.
 
 **L'alias npm est `ontrack-engineering`**, celui que la track déclare, et non `trivoallan` comme
 sur le fork : les ADR n'ont pas à porter le nom d'une personne.

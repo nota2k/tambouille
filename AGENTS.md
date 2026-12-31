@@ -41,6 +41,18 @@ tests:
   coverage_target: 90
 ```
 
+### Forge and continuous integration (ontrack-engineering/ADR-0011-forge-and-ci)
+
+```yaml
+forge:
+  vendor: github
+  gate: informative
+  audit: zizmor
+  integration: none
+```
+
+- Pin an action to the commit its tag points to, read from the action's repository (`git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`, the `^{}` line for an annotated tag), never from memory; when you cannot read it, write no SHA and say which pins are missing.
+
 ### Delivery (ontrack-engineering/ADR-0012-delivery)
 
 ```yaml
@@ -102,7 +114,6 @@ tools:
 - Documentation (ontrack-engineering/ADR-0008-documentation)
 - Branching (ontrack-engineering/ADR-0009-branching)
 - Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
-- Forge and continuous integration (ontrack-engineering/ADR-0011-forge-and-ci)
 - Work tracking (ontrack-engineering/ADR-0014-work-tracking)
 - Agent tooling (ontrack-engineering/ADR-0017-agent-tooling)
 - Vulnerabilities (ontrack-engineering/ADR-0019-vulnerabilities)

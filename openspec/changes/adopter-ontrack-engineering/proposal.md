@@ -27,6 +27,9 @@ décisions prises sont recopiées dans `AGENTS.md`, que lisent les agents.
   | 0018 | Dependabot propose les mises à jour, une personne les fusionne | nouveau |
   | 0025 | la version de gitleaks est épinglée par un script | nouveau |
 
+- **Revue du 2026-12-31** : Tristan statue ensuite sur les ADR en attente, une à une. Le tableau
+  ci-dessus donne le point de départ, et `AGENTS.md` l'état à jour.
+- Les actions GitHub sont fixées par SHA et zizmor relit les workflows (ADR-0011).
 - Un `package.json` à la racine, pour les seuls outils `ontrack`, `ontrack-engineering` et
   `openspec`. Il n'entre pas dans l'archive de déploiement.
 - Un workflow `conventions`, sur les propositions de fusion seulement. Il informe et ne
@@ -46,13 +49,14 @@ branche, CodeQL, une cible de couverture, la documentation arc42.
 
 ### Modified Capabilities
 
-_Aucune : `ci.yml` et la spec `continuous-integration` ne changent pas._
+_Aucune : dans `ci.yml`, seules les références des actions changent, et le jeton GitHub n'y est plus
+gardé après la récupération du code. La spec `continuous-integration` ne change pas._
 
 ## Impact
 
 - **Fichiers ajoutés** : `package.json`, `package-lock.json`, `AGENTS.md`,
   `docs/adr/ontrack-engineering/`, `.gitleaks.toml`, `.githooks/pre-commit`,
-  `scripts/gitleaks.sh`, `.github/dependabot.yml`, `.github/workflows/conventions.yml`.
+  `scripts/outil.sh`, `.github/dependabot.yml`, `.github/workflows/conventions.yml`.
 - **Code applicatif, base de données, production** : aucun changement de code. Mais fusionner
   une mise à jour Dependabot déploie, comme toute fusion sur `main`.
 - **Pour nota2k** : des propositions Dependabot à trier chaque semaine, et une commande à

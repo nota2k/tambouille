@@ -96,18 +96,22 @@ Two limits to know before choosing:
 - With aqua, a checksum missing from `aqua-checksums.json` is added on
   first download. Review the file's diff as you would a lockfile's.
 
-Recommandation suivie pour un seul outil : `scripts/gitleaks.sh` porte la version et une somme
-de contrôle par plateforme (macOS et Linux). Le hook et la CI passent par lui.
+`scripts/outil.sh` porte la version et une somme de contrôle par plateforme (macOS et Linux) de
+deux outils : gitleaks ([ADR-0015](ADR-0015-secrets.md)) et zizmor
+([ADR-0011](ADR-0011-forge-and-ci.md)). Le hook et la CI passent par lui.
+
+**Écart :** pour plusieurs outils, le catalogue recommande `mise` ou `aqua`. Avec deux, le script
+reste lisible, et personne n'a de gestionnaire à installer pour faire un commit. Un troisième
+outil justifierait de revoir ce choix.
 
 **Qui met à jour :** une personne, à la main. Elle change la version et les quatre sommes dans la
-même proposition de fusion. Dependabot ne lit pas ce fichier. Un deuxième outil justifierait de
-revoir ce choix.
+même proposition de fusion. Dependabot ne lit pas ce fichier.
 
 ## Consequences
 
 ### Positive
 
-- Le poste de travail et la CI exécutent le même gitleaks.
+- Le poste de travail et la CI exécutent les mêmes versions.
 
 ### Negative
 
