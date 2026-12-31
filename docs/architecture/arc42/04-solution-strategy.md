@@ -1,0 +1,12 @@
+# 4. Stratégie de solution
+
+| Choix | Raison |
+| --- | --- |
+| Deux parties : un site Vue 3 et une API NestJS | Le site reste un paquet de fichiers statiques, simple à héberger |
+| Une seule API, découpée en modules par fonctionnalité | Une seule chose à déployer pour deux personnes |
+| Une base PostgreSQL, lue par Prisma | Le schéma et ses migrations sont versionnés avec le code |
+| Les fichiers sur Cloudflare R2 | R2 gère les requêtes `Range`, donc l'avance rapide marche sans code à nous |
+| Un importeur par source, derrière la même interface | Ajouter une source ne touche pas aux autres |
+| Les fournées en fichiers Markdown, pas en base | Elles s'écrivent et se relisent comme du texte |
+| Aucune file d'attente ni tâche planifiée dans l'API | Une visite ou un appel de n8n déclenche les relectures |
+| Déploiement à chaque fusion sur `main` | La production ne prend pas de retard sur le code |

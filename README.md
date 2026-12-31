@@ -88,6 +88,10 @@ tambouille/
 │       ├── content/      # les fournées, en fichiers
 │       └── utils/        # logique pure, testée sans DOM
 ├── deploy/             # script exécuté sur le serveur
+├── openspec/           # specs et changements en cours (voir OpenSpec)
+├── docs/adr/           # décisions et conventions (voir Conventions)
+├── docs/architecture/  # architecture (arc42) et son modèle LikeC4
+├── mise.toml           # outils hors npm : gitleaks, zizmor, Vale
 └── docker-compose.yml  # PostgreSQL
 ```
 
@@ -96,6 +100,24 @@ chercher. Une fonctionnalité nouvelle qui ne trouve pas son dossier est le sign
 qu'il en manque un.
 
 ## Démarrage
+
+### 0. npm 12
+
+```bash
+npm install -g npm@12.2.3
+```
+
+npm 12 bloque les scripts d'installation des paquets, un chemin d'attaque
+courant. Node 22 et 24 livrent une version qui les exécute encore : elle
+fonctionne, mais affiche `EBADDEVENGINES`. Il faut Node 22.22.2, 24.15 ou plus
+récent.
+
+- **Un paquet a un script bloqué.** Les refus sont écrits dans `allowScripts`,
+  au `package.json`. Aucun paquet n'a aujourd'hui besoin du sien. Si un nouveau
+  paquet en ajoute un, la CI échoue : vérifier que l'application marche sans,
+  puis lancer `npm deny-scripts <paquet>`. L'autoriser se décide à deux.
+- **Une version est trop récente.** `.npmrc` écarte celles de moins de trois
+  jours.
 
 ### 1. Base de données
 
@@ -134,6 +156,58 @@ npm run dev
 ```
 
 L'app tourne sur `http://localhost:5173`. En dev, Vite proxy `/api` vers le backend (voir `vite.config.ts`), donc pas besoin de configurer CORS côté frontend. En revanche, l'URL publique R2 doit être configurée explicitement : voir `frontend/.env.example` et renseigner `VITE_R2_PUBLIC_URL` avec l'URL publique du bucket R2.
+
+## OpenSpec
+
+Une fonctionnalité peut se décrire avant de se coder, avec
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) : `openspec/specs/` dit ce que
+le système fait, `openspec/changes/` ce qu'on veut y changer, et
+`openspec/config.yaml` donne à l'agent le contexte du projet.
+
+Les skills ne sont pas versionnés, chacun les installe sur sa machine (Node
+22.20 ou plus) :
+
+```bash
+npm install -g @fission-ai/openspec@latest
+openspec init --tools claude
+```
+
+Dans Claude Code, un changement suit ensuite trois étapes :
+
+1. `/openspec-propose "l'idée"` rédige la proposition, les specs, le design et les tâches ;
+2. `/openspec-apply-change` les réalise, une fois la proposition relue ;
+3. `/openspec-archive-change` reporte les specs dans `openspec/specs/` et archive le changement.
+
+`openspec list` montre les changements en cours, `openspec validate --all` les vérifie.
+
+## Conventions
+
+Les conventions du dépôt sont des ADR, une décision par fichier, dans
+`docs/adr/ontrack-engineering/`. Elles viennent du catalogue
+[ontrack-engineering](https://github.com/trivoallan/ontrack-engineering), et
+`AGENTS.md` résume celles qui sont acceptées. Les autres, « proposed »,
+n'imposent rien.
+
+Une fois par clone, à la racine, pour refuser tout commit qui contient un secret :
+
+```bash
+mise trust && mise install --locked
+npm install
+npm run hooks
+```
+
+[mise](https://mise.jdx.dev/installing-mise.html) fournit gitleaks, zizmor et Vale, aux versions
+fixées dans `mise.toml`. Sans lui, le hook refuse les commits.
+
+`npm run conventions` lance le contrôle qui tourne aussi sur chaque proposition de
+fusion. Il informe, sans retenir le déploiement. Si gitleaks prend une valeur
+factice pour un secret, l'excepter dans `.gitleaks.toml`.
+
+`mise exec -- npm run lint:docs` relit les textes avec Vale. Les mots du projet, et ceux à éviter,
+sont dans [`docs/glossary.md`](docs/glossary.md).
+
+Pour changer une décision, demander à un agent de suivre `npx ontrack review`.
+Relancer ensuite `npx ontrack apply`, qui met `AGENTS.md` à jour.
 
 ## Flux de syndication
 

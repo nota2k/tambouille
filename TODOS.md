@@ -28,7 +28,7 @@
 
 ### Automate the build and deployment to o2switch
 
-**What:** Superseded. This work is now the OpenSpec change `add-o2switch-deploy`, which carries a proposal, a `deployment` spec, a design and 26 tasks. Read those; do not plan from this entry.
+**What:** Superseded, then closed. This work became the OpenSpec change `add-o2switch-deploy`, archived on 2026-12-31 without syncing its `deployment` spec, because the site has since moved to Plesk. The current procedure is in `backend/README.md`; do not plan from this entry.
 
 **Why it is kept:** it holds two things the change does not. A record of what a reconnaissance refuted, and a piece of reasoning that turned out to rest on a false premise — kept visible rather than quietly deleted, because an error that leaves no trace gets made again.
 

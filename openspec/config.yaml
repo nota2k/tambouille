@@ -1,23 +1,31 @@
 schema: spec-driven
 
-# Project context (optional)
-# This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
+# Contexte montré à l'agent chaque fois qu'il rédige un artefact.
+# N'y mettre que ce qui ne se lit pas dans le code, ou ce qui coûte cher à oublier.
+context: |
+  Tambouille : site de partage et d'écoute de mixs audio.
+  Frontend Vue 3, TypeScript, Vite, Pinia, Tailwind (`frontend/`).
+  Backend NestJS, Prisma 7, PostgreSQL (`backend/`). Fichiers sur Cloudflare R2.
+  Le README racine décrit les fonctionnalités et la découpe des modules.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always include a "Non-goals" section
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Langue : artefacts en français. Restent en anglais les mots que l'outil lit :
+  titres de sections (Purpose, Requirements, Requirement, Scenario, Why, What
+  Changes…), MUST, WHEN, THEN.
+
+  Tests : Jest côté backend, Vitest côté frontend. La CI bloque sur prettier, les
+  tests, les builds et l'e2e ; eslint n'est qu'un rapport.
+
+  Déploiement : toute fusion sur `main` part en production (Plesk, par SSH), et
+  les migrations Prisma y passent avant le code. L'ancien code tourne donc un
+  instant sur le nouveau schéma.
+
+  Les documents de `docs/superpowers/` sont des plans antérieurs ou parallèles à
+  OpenSpec : utiles comme historique, sans valeur de spec.
+
+# Règles propres à un artefact.
+rules:
+  tasks:
+    - Séparer les tâches vérifiables avant la fusion de celles qui demandent un déploiement, et marquer ces dernières comme telles.
 
 # Per-operation guidance (optional)
 # Add advisory guidance for how apply and archive work should be conducted.

@@ -45,6 +45,12 @@ WEB="$HOME_TAMBOUILLE/httpdocs"
 # Le Node que Passenger exécute, pas celui du PATH par défaut.
 export PATH="${NODE_BIN:-/opt/plesk/node/22/bin}:$PATH"
 
+# npm 12 bloque les scripts d'installation des paquets ; le Node 22 de Plesk
+# livre npm 10, qui les exécute. On lance donc npm 12 par `npx`, sans rien
+# installer sur le serveur. Même version que dans .github/workflows/ci.yml.
+NPM_VERSION=12.2.3
+npm12() { npx --yes "npm@$NPM_VERSION" "$@"; }
+
 echo "source      : $SOURCE"
 echo "destination : $HOME_TAMBOUILLE"
 
@@ -76,7 +82,7 @@ remplacer() {
 NOUVEAUX_MODULES=0
 if ! cmp -s "$SOURCE/backend/package-lock.json" "$API/package-lock.json.deployed"; then
   echo "  verrou modifié — installation dans l'archive"
-  (cd "$SOURCE/backend" && npm ci --omit=dev) || {
+  (cd "$SOURCE/backend" && npm12 ci --omit=dev) || {
     echo "ERREUR : npm ci a échoué — rien n'a été modifié" >&2
     exit 1
   }
@@ -89,6 +95,10 @@ fi
 # Avec deploy/prisma.deploy.config.mjs, livré dans l'archive : la configuration
 # du dépôt importe `prisma/config` et `dotenv`, des dépendances de
 # développement qu'un `npm ci --omit=dev` retire.
+#
+# Le script d'installation de `@prisma/engines` est bloqué : Prisma télécharge
+# son moteur de migration ici, au premier lancement. `--min-release-age` répète
+# backend/.npmrc, que l'archive ne contient pas.
 PRISMA_VERSION=$(node -p "require('$SOURCE/backend/package.json').devDependencies.prisma")
 DATABASE_URL=$(grep -E '^DATABASE_URL=' "$API/.env" | head -1 | cut -d= -f2- | tr -d "\"'")
 [ -n "$DATABASE_URL" ] || { echo "ERREUR : DATABASE_URL introuvable dans .env" >&2; exit 1; }
@@ -96,7 +106,7 @@ export DATABASE_URL
 
 echo "migrations (prisma@$PRISMA_VERSION)"
 (cd "$SOURCE/backend" &&
-  npx --yes "prisma@$PRISMA_VERSION" migrate deploy \
+  npm12 exec --yes --min-release-age=3 -- "prisma@$PRISMA_VERSION" migrate deploy \
     --config "$SOURCE/deploy/prisma.deploy.config.mjs") || {
   echo "ERREUR : les migrations ont échoué — l'ancien code reste en ligne" >&2
   exit 1

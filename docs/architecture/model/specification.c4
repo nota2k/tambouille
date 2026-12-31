@@ -1,0 +1,33 @@
+// Le vocabulaire du modèle. La structure vit ici ; les séquences sont en Mermaid,
+// dans les sections arc42 (docs/adr, ADR-0010).
+specification {
+  element actor {
+    notation "Personne ou robot"
+    style { shape person }
+  }
+  element system {
+    notation "Tambouille"
+  }
+  element container {
+    notation "Partie déployée"
+  }
+  element module {
+    notation "Module, un dossier de backend/src"
+    style { shape component }
+  }
+  element database {
+    notation "Base de données"
+    style { shape storage }
+  }
+  element external {
+    notation "Service extérieur"
+    style { color muted }
+  }
+
+  deploymentNode machine {
+    notation "Machine"
+  }
+  deploymentNode runtime {
+    notation "Environnement d'exécution"
+  }
+}

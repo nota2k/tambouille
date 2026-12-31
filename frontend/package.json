@@ -20,6 +20,16 @@
     "format": "prettier --write --experimental-cli src/",
     "format:check": "prettier --check src/"
   },
+  "allowScripts": {
+    "fsevents": false
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": ">=12",
+      "onFail": "warn"
+    }
+  },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "axios": "^1.19.0",
