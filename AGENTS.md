@@ -114,6 +114,5 @@ tools:
 - Writing (ontrack-engineering/ADR-0028-writing)
 - Reading load (ontrack-engineering/ADR-0029-reading-load)
 - Pipeline optimization (ontrack-engineering/ADR-0030-pipeline-optimization)
-- Task runner (ontrack-engineering/ADR-0031-task-runner)
 
 <!-- ontrack:end -->

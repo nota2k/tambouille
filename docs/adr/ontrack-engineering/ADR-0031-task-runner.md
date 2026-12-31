@@ -6,25 +6,22 @@ summary: >-
   One task runner is the entry point for a repository's commands, with five
   task names every repository answers: setup, test, lint, build, check.
   Recommended: mise tasks, delegating to the package scripts.
-status: proposed
+status: rejected
 revision: 1
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0031
 instructions:
   - "Run a repository's commands through the `tasks.runner` tasks `setup`, `test`, `lint` and `build`, and run `check` before pushing. Call a tool directly only where no task covers it."
   - "A new command that people, the CI or an agent run more than once becomes a task that calls the package script or the tool. A workflow step calls that task and never copies its command."
-traits:
-  tasks:
-    runner:
 ---
 
 # Task runner
 
 ## Status
 
-Proposed
+Rejected
 
 ## Context
 
@@ -70,41 +67,27 @@ It says nothing about the commands that call them.
 | --- | --- | --- |
 | `tasks.runner` | `mise` | ADR-0025 already recommends mise and installs it pinned everywhere, so the runner costs no new binary. It works for any language |
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001, ADRs](ADR-0001-record-architecture-decisions.md).
+**Rejeté : les commandes du dépôt n'ont pas de point d'entrée commun.** `mise`, la valeur
+recommandée, n'est pas utilisé ici ([ADR-0025](ADR-0025-tools.md) retient `script`).
 
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-lists the repository's tasks and fails when one of the five is missing:
-
-- with `mise`, from `mise tasks`. A task with no description fails too;
-- with `just`, from `just --summary`. Without just, the check exits 78,
-  "not checked";
-- with `make`, from the targets of the committed `Makefile`;
-- with `scripts`, from the `scripts` of `package.json`. Without one, the
-  check exits 78;
-- with `none`, nothing is listed.
+**Ce qui en tient lieu :** les scripts npm de chaque paquet, `backend/package.json` et
+`frontend/package.json`. Le `package.json` racine ne porte que `conventions` et `hooks`. Le README
+donne les commandes de démarrage, et `.github/workflows/ci.yml` celles que la CI exécute.
 
 ## Consequences
 
 ### Positive
 
-- An agent finds how to test, lint and build a repository in any
-  language, without guessing.
-- A contributor runs before pushing what the CI blocks on.
-- Each command has one definition, for the workstation, the CI and the
-  agent.
+- Aucun fichier de plus, et chaque commande garde une seule définition.
 
 ### Negative
 
-- One more file to read before a command: the runner's, then the script
-  it calls.
-- A workflow step reads `mise run test` where it read `npm test`.
+- Un agent doit lire deux `package.json` pour savoir comment tester et construire.
+- Aucune commande unique ne reproduit la CI avant de pousser.
 
 ### Neutral
 
-- The check reads which tasks exist, not what they run. Review covers
-  the inline commands left in workflows.
+- Les noms diffèrent un peu : `start:dev` au backend, `dev` au frontend.
 
 ## Alternatives Considered
 
