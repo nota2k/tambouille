@@ -14,7 +14,6 @@ function createPrismaMock() {
     mix: { findMany: jest.fn().mockResolvedValue([]) },
     user: { findMany: jest.fn().mockResolvedValue([]) },
     playlist: { findMany: jest.fn().mockResolvedValue([]) },
-    channel: { findMany: jest.fn().mockResolvedValue([]) },
   };
 }
 
@@ -54,9 +53,10 @@ describe('SitemapController', () => {
     return parsed.urlset.url ?? [];
   };
 
-  it('liste les chaînes, et seulement celles qui ont un mix', async () => {
-    prisma.channel.findMany.mockResolvedValue([
+  it('liste les playlists, et seulement celles qui ont un mix', async () => {
+    prisma.playlist.findMany.mockResolvedValue([
       {
+        id: 'pl-2',
         slug: 'nuits-blanches',
         updatedAt: new Date('2026-12-31T00:00:00Z'),
         user: { username: 'pierrot' },
@@ -65,12 +65,12 @@ describe('SitemapController', () => {
     const response = await request(server()).get('/api/sitemap.xml');
     expect(urlsOf(response.text)).toContainEqual(
       expect.objectContaining({
-        loc: 'https://tambouille.example/chaines/pierrot/nuits-blanches',
+        loc: 'https://tambouille.example/playlists/pierrot/nuits-blanches',
       }),
     );
-    expect(prisma.channel.findMany).toHaveBeenCalledWith(
+    expect(prisma.playlist.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { mixes: { some: {} }, user: { username: { not: null } } },
+        where: { items: { some: {} } },
       }),
     );
   });
@@ -102,7 +102,12 @@ describe('SitemapController', () => {
       { username: 'nelly', updatedAt: new Date('2026-08-21T10:00:00.000Z') },
     ]);
     prisma.playlist.findMany.mockResolvedValue([
-      { id: 'pl-1', updatedAt: new Date('2026-08-22T10:00:00.000Z') },
+      {
+        id: 'pl-1',
+        slug: null,
+        updatedAt: new Date('2026-08-22T10:00:00.000Z'),
+        user: { username: 'nelly' },
+      },
     ]);
 
     const response = await request(server())

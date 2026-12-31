@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { usePlayerStore } from '@/stores/player'
 import { mediaSrcset, mediaUrl } from '@/utils/media'
-import { channelRoute, mixRoute } from '@/utils/routes'
+import { mixRoute, playlistRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
 import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
@@ -13,15 +13,17 @@ import AddToPlaylistButton from '@/components/AddToPlaylistButton.vue'
 import ShareButton from '@/components/ShareButton.vue'
 import { mixEmbedUrl, mixShareUrl } from '@/utils/share'
 import { HAUTEUR_EMBED_MIX } from '@/utils/embed'
-import type { Mix } from '@/types'
+import type { Mix, PlaylistVia } from '@/types'
 
 const props = defineProps<{
   mix: Mix
   /**
-   * Sur la page d'une chaîne : dire quand l'épisode est paru, puisque c'est ce
-   * qui la range, et taire le nom de la chaîne, que la page porte déjà.
+   * Sur la page d'une playlist par date : dire quand l'épisode est paru, puisque
+   * c'est ce qui la range, et taire le nom de la playlist, que la page porte déjà.
    */
   showPublished?: boolean
+  /** Dans « Chez tes abonnements » : la playlist suivie qui amène ce mix ici. */
+  via?: PlaylistVia | null
 }>()
 const playerStore = usePlayerStore()
 
@@ -138,14 +140,23 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
           <span aria-hidden="true">·</span>
           <span>paru le {{ formatDate(mix.publishedAt) }}</span>
         </template>
-        <template v-else-if="mix.channel">
+        <template v-else-if="via">
           <span aria-hidden="true">·</span>
           <span>
-            dans la chaîne
+            ajouté à la playlist
+            <RouterLink :to="playlistRoute(via)" class="relative z-10 font-bold hover:underline">{{
+              via.title
+            }}</RouterLink>
+          </span>
+        </template>
+        <template v-else-if="mix.playlist">
+          <span aria-hidden="true">·</span>
+          <span>
+            dans la playlist
             <RouterLink
-              :to="channelRoute({ ...mix.channel, user: mix.user })"
+              :to="playlistRoute({ ...mix.playlist, user: mix.user })"
               class="relative z-10 font-bold hover:underline"
-              >{{ mix.channel.title }}</RouterLink
+              >{{ mix.playlist.title }}</RouterLink
             >
           </span>
         </template>

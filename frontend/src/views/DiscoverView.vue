@@ -5,7 +5,7 @@ import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayerStore } from '@/stores/player'
 import { feedUrl, mediaSrcset, mediaUrl } from '@/utils/media'
-import { channelRoute, mixRoute } from '@/utils/routes'
+import { mixRoute, playlistRoute } from '@/utils/routes'
 import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
 import MixListItem from '@/components/MixListItem.vue'
@@ -25,7 +25,7 @@ import { mixCredit } from '@/composables/useMixCredit'
 import { useSeo } from '@/composables/useSeo'
 import { shareUrl } from '@/utils/share'
 import { DEFAULT_DESCRIPTION, SITE_NAME } from '@/utils/seo'
-import type { Mix, MixListResponse, AuthorSummary } from '@/types'
+import type { FollowedMix, Mix, MixListResponse, AuthorSummary } from '@/types'
 
 const authStore = useAuthStore()
 const playerStore = usePlayerStore()
@@ -122,7 +122,7 @@ const JOURS_A_LA_UNE = 30
 const latestMixes = ref<Mix[]>([])
 const mixALaUne = ref<Mix | null>(null)
 const topMixes = ref<Mix[]>([])
-const followingTopMixes = ref<Mix[]>([])
+const followingTopMixes = ref<FollowedMix[]>([])
 const recentlyPlayedMixes = ref<Mix[]>([])
 
 // Flat search results (shown while searching)
@@ -227,7 +227,9 @@ async function loadSections() {
         })
         .catch(() => null),
       authStore.isAuthenticated
-        ? apiClient.get<MixListResponse>('/mixes/feed/following', { params: { limit: 10 } })
+        ? apiClient.get<{ items: FollowedMix[] }>('/mixes/feed/following', {
+            params: { limit: 10 },
+          })
         : Promise.resolve(null),
       authStore.isAuthenticated
         ? apiClient.get<MixListResponse>('/mixes/me/recent', { params: { limit: 10 } })
@@ -590,12 +592,12 @@ onMounted(loadSections)
                     {{ featuredMix.user.displayName }}
                   </RouterLink>
                   · {{ formatDate(featuredMix.createdAt) }}
-                  <template v-if="featuredMix.channel">
-                    · dans la chaîne
+                  <template v-if="featuredMix.playlist">
+                    · dans la playlist
                     <RouterLink
-                      :to="channelRoute({ ...featuredMix.channel, user: featuredMix.user })"
+                      :to="playlistRoute({ ...featuredMix.playlist, user: featuredMix.user })"
                       class="font-bold hover:underline"
-                      >{{ featuredMix.channel.title }}</RouterLink
+                      >{{ featuredMix.playlist.title }}</RouterLink
                     >
                   </template>
                 </p>
@@ -649,7 +651,7 @@ onMounted(loadSections)
 
           <section v-if="followingTopMixes.length" class="pt-10">
             <p class="tb-eyebrow">Chez tes abonnements</p>
-            <MixListItem v-for="mix in followingTopMixes" :key="mix.id" :mix="mix" />
+            <MixListItem v-for="mix in followingTopMixes" :key="mix.id" :mix="mix" :via="mix.via" />
           </section>
 
           <section v-if="recentlyPlayedMixes.length" class="pt-10">

@@ -15,7 +15,6 @@ jest.mock('../common/upload.utils', () => ({
 
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
-import { PlaylistsService } from '../playlists/playlists.service';
 import { IncongruesVerificationService } from '../incongrues/incongrues.verification.service';
 import {
   monterControleurs,
@@ -37,21 +36,19 @@ describe('UsersController, par ses routes', () => {
     updateAvatar: jest.fn(),
     updateCover: jest.fn(),
   };
-  const playlists = { listByUsername: jest.fn() };
 
   beforeAll(async () => {
     client = await monterControleurs(
       [UsersController],
       [
         { provide: UsersService, useValue: users },
-        { provide: PlaylistsService, useValue: playlists },
         { provide: IncongruesVerificationService, useValue: {} },
       ],
     );
   });
   afterAll(() => client.fermer());
   beforeEach(() => {
-    for (const double of [...Object.values(users), playlists.listByUsername]) {
+    for (const double of Object.values(users)) {
       double.mockReset().mockResolvedValue({ ok: true });
     }
   });
@@ -75,7 +72,6 @@ describe('UsersController, par ses routes', () => {
   it.each([
     ['followers', users.listFollowers],
     ['following', users.listFollowing],
-    ['playlists', playlists.listByUsername],
   ])('pagine /users/:username/%s', async (chemin, methode) => {
     await client.anonyme('get', `/users/nota/${chemin}?page=3`).expect(200);
     expect(methode).toHaveBeenCalledWith('nota', { page: 3, limit: 20 });

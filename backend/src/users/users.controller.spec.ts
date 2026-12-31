@@ -22,7 +22,6 @@ function harnais() {
   const usersService = {
     updateProfile: jest.fn(),
   };
-  const playlistsService = {};
   const verification = {
     demanderJeton: jest.fn().mockResolvedValue({ token: 'tambouille-abc' }),
     verifier: jest.fn().mockResolvedValue({ verifie: true }),
@@ -30,7 +29,6 @@ function harnais() {
   };
   const controleur = new UsersController(
     usersService as never,
-    playlistsService as never,
     verification as never,
   );
   return { controleur, usersService, verification };

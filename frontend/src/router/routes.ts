@@ -46,28 +46,36 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/MixDetailView.vue'),
   },
   {
-    path: '/chaines/nouvelle',
-    name: 'channel-new',
-    component: () => import('@/views/EditChannelView.vue'),
+    path: '/playlists/nouvelle',
+    name: 'playlist-new',
+    component: () => import('@/views/EditPlaylistView.vue'),
     meta: { requiresAuth: true },
   },
   {
     // La même forme que l'adresse d'un mix, et pour la même raison : deux
-    // comptes ont le droit d'avoir une chaîne du même nom.
-    path: '/chaines/:username/:slug',
-    name: 'channel-detail',
-    component: () => import('@/views/ChannelView.vue'),
+    // comptes ont le droit d'avoir une playlist du même nom.
+    path: '/playlists/:username/:slug',
+    name: 'playlist-detail',
+    component: () => import('@/views/PlaylistDetailView.vue'),
   },
   {
-    path: '/chaines/:username/:slug/edit',
-    name: 'channel-edit',
-    component: () => import('@/views/EditChannelView.vue'),
+    path: '/playlists/:username/:slug/edit',
+    name: 'playlist-edit',
+    component: () => import('@/views/EditPlaylistView.vue'),
     meta: { requiresAuth: true },
   },
   {
+    // L'ancienne adresse, par identifiant : déjà partagée, elle mène à la
+    // nouvelle, que la vue pose elle-même une fois la playlist connue.
     path: '/playlists/:id',
-    name: 'playlist-detail',
+    name: 'playlist-by-id',
     component: () => import('@/views/PlaylistDetailView.vue'),
+  },
+  {
+    // Les chaînes sont devenues des playlists, sous le même slug. `.htaccess`
+    // redirige déjà ; ceci sert le développement et les liens internes.
+    path: '/chaines/:suite(.*)',
+    redirect: (to) => ({ path: `/playlists/${String(to.params.suite)}` }),
   },
   {
     // ── Les lecteurs intégrables ──────────────────────────────────────────

@@ -61,8 +61,8 @@ export interface Mix {
   createdAt: string
   /** Le jour où l'épisode est paru chez sa source, ou celui du dépôt. */
   publishedAt: string
-  /** La chaîne où son titulaire l'a rangé. */
-  channel: ChannelRef | null
+  /** La playlist par date où son titulaire l'a rangé : l'émission dont il est un épisode. */
+  playlist: PlaylistRef | null
   updatedAt: string
   userId: string
   user: AuthorSummary
@@ -102,24 +102,47 @@ export interface UserProfile {
   isFollowing: boolean
 }
 
-export interface PlaylistSummary {
+/** De quoi désigner une playlist dans un menu, ou sous un mix. */
+export interface PlaylistRef {
   id: string
   title: string
+  /** Absent d'une playlist d'avant les adresses lisibles : elle se lit alors par identifiant. */
+  slug: string | null
+}
+
+/** `manual` : l'ordre choisi par le titulaire. `date` : du plus récemment paru au plus ancien. */
+export type PlaylistOrder = 'manual' | 'date'
+
+export interface PlaylistSummary extends PlaylistRef {
   description: string | null
+  /** Sa pochette à elle, si elle en a une. Pour l'afficher, voir `coverUrls`. */
+  coverUrl: string | null
+  /** Sa pochette seule, ou celles de ses premiers mix pour la mosaïque. Peut être vide. */
+  coverUrls: string[]
+  order: PlaylistOrder
   createdAt: string
   updatedAt: string
   userId: string
   user: AuthorSummary
   mixesCount: number
-  /** Covers of the first few mixes that have one, for the mosaic thumbnail. May be empty. */
-  coverUrls: string[]
+  followersCount: number
   /** Only present on GET /playlists/me?mixId=. */
   containsMix?: boolean
 }
 
+/** Une playlist sur sa page. Ses mix se demandent à part, page par page. */
 export interface Playlist extends PlaylistSummary {
-  /** Ordered by position. */
-  mixes: Mix[]
+  isFollowing: boolean
+  source: PlaylistSource | null
+}
+
+/** L'endroit d'où viennent les épisodes importés automatiquement. */
+export interface PlaylistSource {
+  label: string
+  url: string
+  /** Les deux suivants ne sont rendus qu'au titulaire. */
+  fetchedAt?: string
+  lastError?: string | null
 }
 
 export interface PlaylistListResponse {
@@ -130,42 +153,11 @@ export interface PlaylistListResponse {
   totalPages: number
 }
 
-/** De quoi désigner une chaîne dans un menu. */
-export interface ChannelRef {
-  id: string
-  title: string
-  slug: string
-}
+/** La playlist suivie qui amène un mix dans « Chez tes abonnements ». */
+export type PlaylistVia = PlaylistRef & { user: Pick<AuthorSummary, 'username'> }
 
-/** Une chaîne : une émission suivie, dans un compte. */
-export interface Channel extends ChannelRef {
-  description: string | null
-  createdAt: string
-  /** Sa pochette, ou celle de son mix le plus récemment paru. */
-  coverUrl: string | null
-  user: AuthorSummary
-  mixesCount: number
-  followersCount: number
-  isFollowing: boolean
-  source: ChannelSource | null
-}
-
-/** L'endroit d'où viennent les épisodes importés automatiquement. */
-export interface ChannelSource {
-  label: string
-  url: string
-  /** Les deux suivants ne sont rendus qu'au titulaire. */
-  fetchedAt?: string
-  lastError?: string | null
-}
-
-export interface ChannelListResponse {
-  items: Channel[]
-  total: number
-  page: number
-  limit: number
-  totalPages: number
-}
+/** Un mix du fil des abonnements. `via` est nul quand c'est son compte qu'on suit. */
+export type FollowedMix = Mix & { via: PlaylistVia | null }
 
 export interface AuthUser {
   id: string

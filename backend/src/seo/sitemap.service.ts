@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { channelPageUrl } from '../channels/channel-public';
+import { playlistPageUrl } from '../playlists/playlist-public';
 import {
   buildSitemap,
   SITEMAP_MAX_URLS,
@@ -15,14 +15,13 @@ import {
 const MAX_MIXES = 40_000;
 const MAX_USERS = 5_000;
 const MAX_PLAYLISTS = 5_000;
-const MAX_CHANNELS = 5_000;
 
 @Injectable()
 export class SitemapService {
   constructor(private readonly prisma: PrismaService) {}
 
   async build(site: string): Promise<string> {
-    const [mixes, users, playlists, channels] = await Promise.all([
+    const [mixes, users, playlists] = await Promise.all([
       this.prisma.mix.findMany({
         select: { id: true, updatedAt: true },
         orderBy: { updatedAt: 'desc' },
@@ -36,21 +35,17 @@ export class SitemapService {
         orderBy: { updatedAt: 'desc' },
         take: MAX_USERS,
       }),
+      // Une playlist vide n'a rien à montrer à un robot.
       this.prisma.playlist.findMany({
-        select: { id: true, updatedAt: true },
-        orderBy: { updatedAt: 'desc' },
-        take: MAX_PLAYLISTS,
-      }),
-      // Une chaîne vide n'a rien à montrer à un robot.
-      this.prisma.channel.findMany({
-        where: { mixes: { some: {} }, user: { username: { not: null } } },
+        where: { items: { some: {} } },
         select: {
+          id: true,
           slug: true,
           updatedAt: true,
           user: { select: { username: true } },
         },
         orderBy: { updatedAt: 'desc' },
-        take: MAX_CHANNELS,
+        take: MAX_PLAYLISTS,
       }),
     ]);
 
@@ -73,14 +68,8 @@ export class SitemapService {
         priority: 0.6,
       })),
       ...playlists.map((playlist) => ({
-        loc: `${site}/playlists/${playlist.id}`,
+        loc: playlistPageUrl(site, playlist),
         lastmod: playlist.updatedAt,
-        changefreq: 'weekly' as const,
-        priority: 0.5,
-      })),
-      ...channels.map((channel) => ({
-        loc: channelPageUrl(site, channel.user.username, channel.slug),
-        lastmod: channel.updatedAt,
         changefreq: 'weekly' as const,
         priority: 0.7,
       })),

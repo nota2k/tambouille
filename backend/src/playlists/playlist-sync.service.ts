@@ -3,11 +3,12 @@ import { ImportsService } from '../imports/imports.service';
 import type { SourceItem } from '../imports/source-importer';
 import { MixesService } from '../mixes/mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { appendMix } from './playlist-items';
 import {
   estAVenir,
   refRecevable,
   UN_SEUL_EPISODE,
-} from './channel-source.service';
+} from './playlist-source.service';
 
 const HEURE_MS = 60 * 60 * 1000;
 
@@ -28,16 +29,16 @@ interface LinkedSource {
   id: string;
   url: string;
   linkedAt: Date;
-  channelId: string;
-  channel: { userId: string };
+  playlistId: string;
+  playlist: { userId: string };
 }
 
 const SOURCE_SELECT = {
   id: true,
   url: true,
   linkedAt: true,
-  channelId: true,
-  channel: { select: { userId: true } },
+  playlistId: true,
+  playlist: { select: { userId: true } },
 } as const;
 
 /** `P2002` : la contrainte d'unicité a tranché en faveur d'un autre passage. */
@@ -62,14 +63,14 @@ function duPlusAncien(items: SourceItem[]): SourceItem[] {
 }
 
 /**
- * Fait arriver dans les chaînes ce que leurs sources publient.
+ * Fait arriver dans les playlists ce que leurs sources publient.
  *
  * Il n'y a pas de planificateur : la relecture pend aux visites. Les deux
  * méthodes publiques se lancent sans être attendues, et ne lèvent jamais.
  */
 @Injectable()
-export class ChannelSyncService {
-  private readonly logger = new Logger(ChannelSyncService.name);
+export class PlaylistSyncService {
+  private readonly logger = new Logger(PlaylistSyncService.name);
 
   /** Le passage général en cours. Évite qu'une salve de visites en ouvre un
    *  par visite ; la garantie, elle, est en base. */
@@ -84,7 +85,7 @@ export class ChannelSyncService {
   /** Relit les sources qui en ont l'âge, les plus anciennement lues d'abord. */
   refreshDue(): Promise<void> {
     this.passage ??= this.guard(async () => {
-      const sources = await this.prisma.channelSource.findMany({
+      const sources = await this.prisma.playlistSource.findMany({
         where: { fetchedAt: { lt: this.dueBefore() } },
         orderBy: { fetchedAt: 'asc' },
         take: MAX_SOURCES_PER_PASS,
@@ -99,11 +100,11 @@ export class ChannelSyncService {
     return this.passage;
   }
 
-  /** La source de cette seule chaîne, si elle en a une et qu'elle a l'âge. */
-  refreshChannel(channelId: string): Promise<void> {
+  /** La source de cette seule playlist, si elle en a une et qu'elle a l'âge. */
+  refreshPlaylist(playlistId: string): Promise<void> {
     return this.guard(async () => {
-      const source = await this.prisma.channelSource.findUnique({
-        where: { channelId },
+      const source = await this.prisma.playlistSource.findUnique({
+        where: { playlistId },
         select: SOURCE_SELECT,
       });
       if (source) await this.refresh(source);
@@ -125,7 +126,7 @@ export class ChannelSyncService {
   private async refresh(source: LinkedSource): Promise<void> {
     // Avant tout appel sortant. De deux visites simultanées, une seule modifie
     // la ligne ; l'autre n'en trouve plus d'assez ancienne et renonce.
-    const { count } = await this.prisma.channelSource.updateMany({
+    const { count } = await this.prisma.playlistSource.updateMany({
       where: { id: source.id, fetchedAt: { lt: this.dueBefore() } },
       data: { fetchedAt: new Date() },
     });
@@ -141,7 +142,7 @@ export class ChannelSyncService {
       lastError = `La source ne se lit pas : ${messageDe(erreur)}`;
     }
     // `updateMany` : la source a pu être déliée entre-temps.
-    await this.prisma.channelSource.updateMany({
+    await this.prisma.playlistSource.updateMany({
       where: { id: source.id },
       data: { lastError },
     });
@@ -152,8 +153,8 @@ export class ChannelSyncService {
     source: LinkedSource,
     items: SourceItem[],
   ): Promise<string | null> {
-    const registre = await this.prisma.channelSourceItem.findMany({
-      where: { channelSourceId: source.id },
+    const registre = await this.prisma.playlistSourceItem.findMany({
+      where: { playlistSourceId: source.id },
       select: { ref: true, status: true, attempts: true, updatedAt: true },
     });
     const vus = new Set(registre.map((ligne) => ligne.ref));
@@ -196,8 +197,8 @@ export class ChannelSyncService {
         this.logger.warn(`Épisode ${ref} en échec : ${String(erreur)}`);
         derniereErreur = `« ${item?.title ?? 'Un épisode'} » n’a pas pu être importé : ${messageDe(erreur)}`;
       }
-      await this.prisma.channelSourceItem.updateMany({
-        where: { channelSourceId: source.id, ref },
+      await this.prisma.playlistSourceItem.updateMany({
+        where: { playlistSourceId: source.id, ref },
         data: { status },
       });
     }
@@ -206,14 +207,14 @@ export class ChannelSyncService {
 
   /** Vrai si ce passage, et lui seul, tient l'épisode. */
   private async reserve(
-    channelSourceId: string,
+    playlistSourceId: string,
     ref: string,
     connu: boolean,
   ): Promise<boolean> {
     if (connu) {
-      const { count } = await this.prisma.channelSourceItem.updateMany({
+      const { count } = await this.prisma.playlistSourceItem.updateMany({
         where: {
-          channelSourceId,
+          playlistSourceId,
           ref,
           OR: [
             { status: 'echec' },
@@ -228,8 +229,8 @@ export class ChannelSyncService {
       return count === 1;
     }
     try {
-      await this.prisma.channelSourceItem.create({
-        data: { channelSourceId, ref, status: 'en_cours', attempts: 1 },
+      await this.prisma.playlistSourceItem.create({
+        data: { playlistSourceId, ref, status: 'en_cours', attempts: 1 },
       });
       return true;
     } catch (erreur) {
@@ -245,22 +246,19 @@ export class ChannelSyncService {
   ): Promise<void> {
     const mix = await this.imports.importItem(ref);
     // Déposé à la main plus tôt, ou créé juste avant un arrêt du serveur : le
-    // mix existe, il ne lui manque que sa chaîne.
+    // mix existe, il ne lui manque que sa playlist. Il garde les autres.
     const existant = await this.prisma.mix.findFirst({
-      where: { userId: source.channel.userId, sourceRef: mix.sourceRef },
+      where: { userId: source.playlist.userId, sourceRef: mix.sourceRef },
       select: { id: true },
     });
     if (existant) {
-      await this.prisma.mix.updateMany({
-        where: { id: existant.id, channelId: null },
-        data: { channelId: source.channelId },
-      });
+      await appendMix(this.prisma, source.playlistId, existant.id, true);
       return;
     }
     await this.mixes.createFromImport(
-      source.channel.userId,
+      source.playlist.userId,
       { ...mix, publishedAt: mix.publishedAt ?? item?.publishedAt },
-      source.channelId,
+      source.playlistId,
     );
   }
 }

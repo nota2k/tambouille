@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { fetchUserPlaylists } from '@/utils/playlists'
 import PlaylistCard from '@/components/PlaylistCard.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
@@ -18,6 +19,7 @@ const totalPages = ref(1)
 const loading = ref(true)
 
 const username = computed(() => String(route.params.username))
+const isOwn = computed(() => useAuthStore().user?.username === username.value)
 
 async function load() {
   loading.value = true
@@ -70,6 +72,10 @@ watch(
     </RouterLink>
 
     <h1 class="mb-6 mt-2 text-2xl font-bold">Playlists ({{ total }})</h1>
+
+    <RouterLink v-if="isOwn" :to="{ name: 'playlist-new' }" class="mb-6 tb-btn-outline">
+      + Nouvelle playlist
+    </RouterLink>
 
     <div v-if="loading" class="py-12 text-center text-tambouille-muted">Chargement...</div>
     <div v-else-if="!playlists.length" class="py-12 text-center text-tambouille-muted">

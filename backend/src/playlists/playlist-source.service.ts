@@ -2,9 +2,9 @@ import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import { ImportsService } from '../imports/imports.service';
 import type { SourceItem } from '../imports/source-importer';
 import { PrismaService } from '../prisma/prisma.service';
-import { ChannelsService } from './channels.service';
+import { PlaylistsService } from './playlists.service';
 
-/** Sources reliées par compte, toutes chaînes confondues. */
+/** Sources reliées par compte, toutes playlists confondues. */
 export const MAX_SOURCES_PER_USER = 10;
 
 /** Un index Postgres refuse une ligne de plus de 2 704 octets. */
@@ -27,29 +27,29 @@ export function estAVenir(item: SourceItem): boolean {
   );
 }
 
-/** Relier une chaîne à une source, et l'en délier. */
+/** Relier une playlist à une source, et l'en délier. */
 @Injectable()
-export class ChannelSourceService {
+export class PlaylistSourceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly imports: ImportsService,
-    private readonly channels: ChannelsService,
+    private readonly playlists: PlaylistsService,
   ) {}
 
   /**
    * Relie, ou relie ailleurs. Tout ce que la source liste déjà entre au
    * registre comme `connu` : la liaison ne crée aucun mix.
    */
-  async link(channelId: string, userId: string, url: string): Promise<void> {
+  async link(playlistId: string, userId: string, url: string): Promise<void> {
     const { username, password } = new URL(url);
     if (username || password) {
       throw new BadRequestException(
         'Cette adresse contient un identifiant, et elle serait affichée à tous.',
       );
     }
-    await this.channels.requireOwned(channelId, userId);
+    await this.playlists.requireOwned(playlistId, userId);
     // Avant l'appel sortant : un refus certain n'a pas à le coûter.
-    await this.assertUnderCap(this.prisma, channelId, userId);
+    await this.assertUnderCap(this.prisma, playlistId, userId);
 
     const items = await this.list(url);
     const label =
@@ -64,16 +64,22 @@ export class ChannelSourceService {
       // Deux liaisons simultanées passeraient toutes deux sous le plafond : la
       // ligne du compte les met à la file.
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
-      await this.assertUnderCap(tx, channelId, userId);
-      await tx.channelSource.deleteMany({ where: { channelId } });
-      const source = await tx.channelSource.create({
-        data: { channelId, url, label: label.slice(0, 200) },
+      await this.assertUnderCap(tx, playlistId, userId);
+      await tx.playlistSource.deleteMany({ where: { playlistId } });
+      // Un épisode qui arrive seul n'a de place évidente que dans un ordre par
+      // date.
+      await tx.playlist.update({
+        where: { id: playlistId },
+        data: { order: 'date' },
+      });
+      const source = await tx.playlistSource.create({
+        data: { playlistId, url, label: label.slice(0, 200) },
         select: { id: true },
       });
       for (let i = 0; i < refs.length; i += INSERT_CHUNK) {
-        await tx.channelSourceItem.createMany({
+        await tx.playlistSourceItem.createMany({
           data: refs.slice(i, i + INSERT_CHUNK).map((ref) => ({
-            channelSourceId: source.id,
+            playlistSourceId: source.id,
             ref,
             status: 'connu',
           })),
@@ -84,9 +90,9 @@ export class ChannelSourceService {
   }
 
   /** Le registre part avec la source ; les mix déjà arrivés restent. */
-  async unlink(channelId: string, userId: string): Promise<void> {
-    await this.channels.requireOwned(channelId, userId);
-    await this.prisma.channelSource.deleteMany({ where: { channelId } });
+  async unlink(playlistId: string, userId: string): Promise<void> {
+    await this.playlists.requireOwned(playlistId, userId);
+    await this.prisma.playlistSource.deleteMany({ where: { playlistId } });
   }
 
   private async list(url: string): Promise<SourceItem[]> {
@@ -105,12 +111,12 @@ export class ChannelSourceService {
   }
 
   private async assertUnderCap(
-    db: Pick<PrismaService, 'channelSource'>,
-    channelId: string,
+    db: Pick<PrismaService, 'playlistSource'>,
+    playlistId: string,
     userId: string,
   ): Promise<void> {
-    const others = await db.channelSource.count({
-      where: { channel: { userId }, channelId: { not: channelId } },
+    const others = await db.playlistSource.count({
+      where: { playlist: { userId }, playlistId: { not: playlistId } },
     });
     if (others >= MAX_SOURCES_PER_USER) {
       throw new BadRequestException(

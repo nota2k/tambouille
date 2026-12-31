@@ -10,7 +10,6 @@ import { mixRoute } from '@/utils/routes'
 import TracklistEditor from '@/components/TracklistEditor.vue'
 import MixAudioPreview from '@/components/MixAudioPreview.vue'
 import TagsField from '@/components/TagsField.vue'
-import ChannelSelect from '@/components/ChannelSelect.vue'
 import type { Mix, MixImport } from '@/types'
 import { useSeo } from '@/composables/useSeo'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -65,7 +64,6 @@ const title = ref('')
 const artist = ref('')
 const description = ref('')
 const tags = ref('')
-const channelId = ref('')
 const trackRows = ref<TrackRow[]>([{ timecode: '', artist: '', title: '' }])
 const existingAudioUrl = ref<string | null>(null)
 /** Null on a Mixcloud-hosted mix, which stores no audio of its own — there is nothing to preview. */
@@ -112,7 +110,6 @@ async function load() {
     artist.value = data.artist ?? ''
     description.value = data.description ?? ''
     tags.value = data.tags.join(', ')
-    channelId.value = data.channel?.id ?? ''
     existingAudioUrl.value = data.audioUrl
     existingCoverUrl.value = data.coverUrl
     sourcePageUrl.value = data.sourcePageUrl
@@ -203,8 +200,6 @@ async function onSubmit() {
   formData.append('artist', artist.value.trim())
   formData.append('description', description.value)
   formData.append('tags', tags.value)
-  // Vide, il sort le mix de sa chaîne.
-  formData.append('channelId', channelId.value)
   formData.append('tracklist', JSON.stringify(tracklist.entries))
   if (coverFile.value) formData.append('cover', coverFile.value)
   else if (coverSourceUrl.value) formData.append('coverSourceUrl', coverSourceUrl.value)
@@ -283,8 +278,6 @@ onMounted(load)
         >
         <TagsField v-model="tags" placeholder="house, deep-house, live" />
       </div>
-
-      <ChannelSelect v-model="channelId" />
 
       <!--
         A Mixcloud-hosted mix has no `audioUrl`, so `MixAudioPreview` renders nothing.

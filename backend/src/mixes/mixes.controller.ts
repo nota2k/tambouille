@@ -31,7 +31,7 @@ import {
 import { CoverImportService } from './cover-import.service';
 import { MixSourceService } from './mix-source.service';
 import { IncongruesSyncService } from '../incongrues/incongrues.sync.service';
-import { ChannelSyncService } from '../channels/channel-sync.service';
+import { PlaylistSyncService } from '../playlists/playlist-sync.service';
 import { CreateMixDto } from './dto/create-mix.dto';
 import { UpdateMixDto } from './dto/update-mix.dto';
 import { QueryMixesDto } from './dto/query-mixes.dto';
@@ -67,8 +67,8 @@ export class MixesController {
     @Inject(forwardRef(() => IncongruesSyncService))
     private readonly incongruesSync: IncongruesSyncService,
     private readonly mixSource: MixSourceService,
-    @Inject(forwardRef(() => ChannelSyncService))
-    private readonly channelSync: ChannelSyncService,
+    @Inject(forwardRef(() => PlaylistSyncService))
+    private readonly playlistSync: PlaylistSyncService,
   ) {}
 
   @Get()
@@ -82,8 +82,8 @@ export class MixesController {
     // de ne rien afficher. Le seuil horaire — et non celui du webhook — garde
     // ceci à un passage par heure au plus, quel que soit le trafic.
     void this.incongruesSync.syncAllRattrapageHoraire().catch(() => undefined);
-    // Même chose pour les sources des chaînes, dont la borne est en base.
-    void this.channelSync.refreshDue();
+    // Même chose pour les sources des playlists, dont la borne est en base.
+    void this.playlistSync.refreshDue();
 
     return this.mixesService.findAll(query, currentUserId);
   }
@@ -301,7 +301,7 @@ export class MixesController {
       dto.sourcePageUrl?.trim() || null,
     );
 
-    await this.mixesService.assertOwnChannel(userId, dto.channelId);
+    await this.mixesService.assertOwnPlaylist(userId, dto.playlistId);
 
     // An uploaded cover always wins over one imported from the source. Best-
     // effort: a source whose cover cannot be fetched still yields a mix,
@@ -334,7 +334,6 @@ export class MixesController {
   ) {
     // Le propriétaire d'abord, la pochette ensuite : voir `assertCanEdit`.
     await this.mixesService.assertCanEdit(id, userId);
-    await this.mixesService.assertOwnChannel(userId, dto.channelId);
 
     // Un import raté rend `undefined` : la pochette actuelle reste.
     const coverUrl = await this.coverImportService.resolveCoverUrl(

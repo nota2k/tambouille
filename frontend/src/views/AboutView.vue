@@ -72,27 +72,27 @@ useSeo({
       vers le mix existant. C'est ce qui évite les doublons.
     </p>
 
-    <!-- ── Chaînes ──────────────────────────────────────────────────────── -->
-    <h2 class="mt-12 font-display text-2xl font-bold">Les chaînes</h2>
+    <!-- ── Playlists ────────────────────────────────────────────────────── -->
+    <h2 class="mt-12 font-display text-2xl font-bold">Les playlists</h2>
     <p class="mt-3 leading-relaxed">
-      Une chaîne réunit les épisodes d'une même émission, dans un compte. Elle a sa page, sa
-      pochette et son flux RSS, et on peut la suivre sans suivre tout le compte.
+      Une playlist réunit des mix, les tiens comme ceux des autres. Elle a sa page, sa pochette et
+      son flux RSS, et on peut la suivre sans suivre tout le compte. Elle est publique, comme tout
+      ce qui est ici.
     </p>
     <p class="mt-3 leading-relaxed">
-      À ne pas confondre avec une playlist : une chaîne est une émission que tu publies, avec tes
-      propres mix, du plus récent au plus ancien. Une playlist est une sélection que tu composes,
-      avec les mix de tout le monde, dans l'ordre que tu veux.
+      Tu choisis son ordre : le tien, mix par mix, ou la date de parution, du plus récent au plus
+      ancien. Le second convient à une émission, et la page de chacun de tes mix renvoie alors vers
+      elle.
     </p>
     <p class="mt-3 leading-relaxed">
-      On remplit une chaîne en y rangeant ses mix, ou en la reliant à l'endroit où l'émission paraît
-      déjà. Les nouveaux épisodes arrivent alors seuls, avec leur source citée et leur audio laissé
-      chez elle.
+      On la remplit à la main, ou en la reliant à l'endroit où l'émission paraît déjà. Les nouveaux
+      épisodes arrivent alors seuls, avec leur source citée et leur audio laissé chez elle.
     </p>
     <p class="mt-3 leading-relaxed">
       Une émission que tu fais est relayée ici et tu préfères que non ?
       <a href="mailto:noreply@tambouille.pantagruweb.club" class="font-bold hover:underline"
         >Écris-nous</a
-      >, avec l'adresse de la chaîne.
+      >, avec l'adresse de la playlist.
     </p>
 
     <!-- ── Fournées ─────────────────────────────────────────────────────── -->
@@ -112,9 +112,8 @@ useSeo({
       liste, et se cumulent.
     </p>
     <p class="mt-3 leading-relaxed">
-      Un cœur met un mix de côté, une playlist en regroupe plusieurs dans l'ordre que tu veux, et
-      s'abonner à un compte rassemble ses dépôts. Le mix à la une de l'accueil est le plus écouté du
-      dernier mois.
+      Un cœur met un mix de côté, et suivre un compte ou une playlist rassemble ses nouveautés sur
+      l'accueil. Le mix à la une de l'accueil est le plus écouté du dernier mois.
     </p>
 
     <!-- ── Emporter ─────────────────────────────────────────────────────── -->
@@ -126,8 +125,8 @@ useSeo({
     </p>
     <p class="mt-3 leading-relaxed">
       Tout est aussi disponible en flux RSS, lisible par n'importe quelle application de podcast :
-      le site entier, un compte, une chaîne, une playlist, une fournée. L'icône de flux apparaît à
-      côté du titre de la page concernée.
+      le site entier, un compte, une playlist, une fournée. L'icône de flux apparaît à côté du titre
+      de la page concernée.
     </p>
 
     <!-- ── Comptes ──────────────────────────────────────────────────────── -->

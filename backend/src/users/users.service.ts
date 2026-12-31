@@ -253,14 +253,14 @@ export class UsersService {
   }
 
   async deleteAccount(userId: string) {
-    const channels = await this.prisma.channel.findMany({
+    const playlists = await this.prisma.playlist.findMany({
       where: { userId, coverUrl: { not: null } },
       select: { coverUrl: true },
     });
     await this.prisma.user.delete({ where: { id: userId } });
     // La base d'abord, comme partout : au pire un objet orphelin, jamais une
-    // chaîne en ligne sans sa pochette.
-    await deleteFromR2(channels.map((channel) => channel.coverUrl));
+    // playlist en ligne sans sa pochette.
+    await deleteFromR2(playlists.map((playlist) => playlist.coverUrl));
   }
 
   async listFollowing(username: string, query: PaginationDto) {

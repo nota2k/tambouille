@@ -129,7 +129,7 @@ describe('UsersService', () => {
         upsert: jest.fn(),
         deleteMany: jest.fn(),
       },
-      channel: {
+      playlist: {
         findMany: jest.fn().mockResolvedValue([{ coverUrl: 'covers/c.webp' }]),
       },
     };
@@ -300,7 +300,7 @@ describe('UsersService', () => {
     );
   });
 
-  it('supprime le compte, et les pochettes de ses chaînes', async () => {
+  it('supprime le compte, et les pochettes de ses playlists', async () => {
     const { sujet, prisma } = harnais();
     await sujet.deleteAccount('u1');
     expect(deleteFromR2).toHaveBeenCalledWith(['covers/c.webp']);

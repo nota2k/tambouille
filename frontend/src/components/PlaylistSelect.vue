@@ -1,21 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { apiErrorMessage } from '@/utils/apiError'
-import { createChannel, fetchMyChannels } from '@/utils/channels'
-import type { ChannelRef } from '@/types'
+import { createPlaylist, fetchMyPlaylists } from '@/utils/playlists'
+import type { PlaylistRef } from '@/types'
 
 /**
- * Le choix de la chaîne d'un mix, ou sa création sur place : quitter la page
+ * Le choix d'une playlist où ranger le mix, ou sa création sur place : quitter la page
  * pour en créer une ferait perdre le formulaire en cours.
  */
 const model = defineModel<string>({ required: true })
-/** L'intitulé à la taille de ceux du formulaire de dépôt. */
-defineProps<{ large?: boolean }>()
 
-/** La valeur de l'option qui ouvre la création. Jamais celle d'une chaîne. */
+/** La valeur de l'option qui ouvre la création. Jamais celle d'une playlist. */
 const NEW = 'new'
 
-const channels = ref<ChannelRef[]>([])
+const playlists = ref<PlaylistRef[]>([])
 const loaded = ref(false)
 
 const creating = ref(false)
@@ -38,9 +36,9 @@ const choice = computed({
 async function open() {
   creating.value = true
   await nextTick()
-  // Envoyer le mix avec un titre laissé là le rangerait nulle part, sans le
+  // Envoyer le mix avec un titre laissé là ne le rangerait nulle part, sans le
   // dire : le navigateur retient le formulaire tant que ce n'est pas tranché.
-  titleField.value?.setCustomValidity('Crée cette chaîne, ou choisis-en une autre dans le menu.')
+  titleField.value?.setCustomValidity('Crée cette playlist, ou choisis-en une autre dans le menu.')
   titleField.value?.focus()
 }
 
@@ -57,12 +55,12 @@ async function create() {
   busy.value = true
   error.value = ''
   try {
-    const channel = await createChannel({ title: cleanTitle, description: '', cover: null })
-    channels.value.push(channel)
-    model.value = channel.id
+    const playlist = await createPlaylist({ title: cleanTitle })
+    playlists.value.push(playlist)
+    model.value = playlist.id
     close()
   } catch (err) {
-    error.value = apiErrorMessage(err, 'La chaîne n’a pas pu être créée')
+    error.value = apiErrorMessage(err, 'La playlist n’a pas pu être créée')
   } finally {
     busy.value = false
   }
@@ -70,7 +68,7 @@ async function create() {
 
 onMounted(async () => {
   try {
-    channels.value = await fetchMyChannels()
+    playlists.value = await fetchMyPlaylists()
     loaded.value = true
   } catch {
     // Ranger un mix est facultatif : sans la liste, le champ reste absent.
@@ -80,18 +78,13 @@ onMounted(async () => {
 
 <template>
   <div v-if="loaded">
-    <label
-      for="mix-channel"
-      class="mb-1.5 block text-tambouille-muted"
-      :class="{ 'text-sm': !large }"
-      >Chaîne</label
-    >
-    <select id="mix-channel" v-model="choice" :disabled="busy" class="w-full tb-field">
+    <label for="mix-playlist" class="mb-1.5 block text-tambouille-muted">Playlist</label>
+    <select id="mix-playlist" v-model="choice" :disabled="busy" class="w-full tb-field">
       <option value="">Aucune</option>
-      <option v-for="channel in channels" :key="channel.id" :value="channel.id">
-        {{ channel.title }}
+      <option v-for="playlist in playlists" :key="playlist.id" :value="playlist.id">
+        {{ playlist.title }}
       </option>
-      <option :value="NEW">+ Nouvelle chaîne…</option>
+      <option :value="NEW">+ Nouvelle playlist…</option>
     </select>
 
     <!-- Pas un `<form>` : ce champ vit déjà dans celui du mix. -->
@@ -102,8 +95,8 @@ onMounted(async () => {
           v-model="title"
           type="text"
           maxlength="120"
-          placeholder="Titre de la chaîne"
-          aria-label="Titre de la nouvelle chaîne"
+          placeholder="Titre de la playlist"
+          aria-label="Titre de la nouvelle playlist"
           class="tb-field min-w-0 flex-1 border-r-0"
           @keydown.enter.prevent="create"
         />
@@ -117,7 +110,7 @@ onMounted(async () => {
         </button>
       </div>
       <p class="mt-1.5 text-xs text-tambouille-muted">
-        Description, pochette et source s'ajoutent ensuite depuis la page de la chaîne.
+        Description, pochette, ordre et source s'ajoutent ensuite depuis sa page.
       </p>
       <p v-if="error" class="mt-1.5 text-sm text-red-700" role="alert">{{ error }}</p>
     </template>

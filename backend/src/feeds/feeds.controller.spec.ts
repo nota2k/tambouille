@@ -19,7 +19,6 @@ function createPrismaMock() {
   return {
     mix: { findMany: jest.fn().mockResolvedValue([]) },
     user: { findUnique: jest.fn() },
-    playlist: { findUnique: jest.fn() },
   };
 }
 
@@ -246,47 +245,6 @@ describe('FeedsController', () => {
 
       await request(server()).get('/api/users/fantome/rss').expect(404);
       expect(prisma.mix.findMany).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('flux de playlist', () => {
-    function playlistOf(...mixes: Record<string, unknown>[]) {
-      return {
-        title: 'Nuit de quinze heures',
-        description: null,
-        user: { displayName: 'Pierrot' },
-        items: mixes.map((mix) => ({ mix })),
-      };
-    }
-
-    it("suit l'ordre de la playlist, pas la chronologie", async () => {
-      prisma.playlist.findUnique.mockResolvedValue(
-        playlistOf(
-          hosted('c', { createdAt: new Date('2020-01-01T00:00:00.000Z') }),
-          hosted('a'),
-        ),
-      );
-
-      const items = itemsOf(
-        (await request(server()).get('/api/playlists/p1/rss')).text,
-      );
-
-      expect(items.map((item) => item.guid['#text'])).toEqual(['c', 'a']);
-      expect(prisma.playlist.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({
-          select: expect.objectContaining({
-            items: expect.objectContaining({
-              orderBy: { position: 'asc' },
-              take: 50,
-            }) as unknown,
-          }) as unknown,
-        }),
-      );
-    });
-
-    it('répond 404 sur une playlist inconnue', async () => {
-      prisma.playlist.findUnique.mockResolvedValue(null);
-      await request(server()).get('/api/playlists/absente/rss').expect(404);
     });
   });
 

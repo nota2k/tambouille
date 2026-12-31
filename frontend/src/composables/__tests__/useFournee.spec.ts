@@ -27,7 +27,7 @@ function mix(id: string): Mix {
     tracklist: [],
     createdAt: '2026-01-01T00:00:00.000Z',
     publishedAt: '2026-01-01T00:00:00.000Z',
-    channel: null,
+    playlist: null,
     updatedAt: '2026-01-01T00:00:00.000Z',
     userId: `u-${id}`,
     user: { id: `u-${id}`, username: id, displayName: id, avatarUrl: null },

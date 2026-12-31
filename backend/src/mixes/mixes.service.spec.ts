@@ -12,7 +12,11 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { MixesService, assertExactlyOneAudioSource } from './mixes.service';
+import {
+  assertExactlyOneAudioSource,
+  MixesService,
+  toMixResponse,
+} from './mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { deleteFromR2 } from '../common/upload.utils';
 import { CoverImportService } from './cover-import.service';
@@ -58,8 +62,9 @@ function createPrismaMock() {
     follow: {
       findMany: jest.fn(),
     },
-    channel: { findUnique: jest.fn() },
-    channelFollow: { findMany: jest.fn().mockResolvedValue([]) },
+    playlist: { findUnique: jest.fn(), findMany: jest.fn() },
+    playlistItem: { findFirst: jest.fn().mockResolvedValue(null) },
+    $queryRaw: jest.fn(),
     deletedSource: {
       upsert: jest.fn(),
     },
@@ -323,11 +328,11 @@ describe('MixesService', () => {
       );
     });
 
-    it('range dans la chaîne et marque ce qui arrive seul', async () => {
+    it('range dans la playlist et marque ce qui arrive seul', async () => {
       await service.createFromImport(USER_ID, IMPORT, 'c1');
       expect(creer).toHaveBeenCalledWith(
         USER_ID,
-        expect.objectContaining({ channelId: 'c1' }),
+        expect.objectContaining({ playlistId: 'c1' }),
         expect.anything(),
         true,
       );
@@ -655,17 +660,7 @@ describe('MixesService', () => {
     });
   });
 
-  /**
-   * This feed has one ordering and the reader does not choose it, so it has to be the
-   * right one: newest first. Two reasons, and either alone is enough.
-   *
-   * It is "what the people I follow have put out", where recency is the whole point —
-   * ranking by plays buries a mix published today under a years-old one by the same
-   * person. And `registerPlay` freezes `playsCount` on a Mixcloud-hosted mix, so a
-   * popularity ordering would sink every imported mix below every uploaded one forever,
-   * by a number it is no longer allowed to earn.
-   */
-  describe('la chaîne et la date de parution', () => {
+  describe('la playlist et la date de parution', () => {
     const DEPOT = {
       title: 'A mix',
       sourceType: 'remote' as const,
@@ -690,92 +685,81 @@ describe('MixesService', () => {
       expect(ecrit().publishedAt).toEqual(attendu);
     });
 
-    it('range un mix dans une chaîne du compte, l’y change et l’en sort', async () => {
-      prisma.channel.findUnique.mockResolvedValue({ userId: USER_ID });
-      await service.create(USER_ID, { ...DEPOT, channelId: 'c1' }, {});
-      expect(ecrit().channelId).toBe('c1');
+    it('range un mix à la fin d’une playlist du compte, dans la même écriture', async () => {
+      prisma.playlist.findUnique.mockResolvedValue({ userId: USER_ID });
+      prisma.playlistItem.findFirst.mockResolvedValue({ position: 7 });
+      await service.create(USER_ID, { ...DEPOT, playlistId: 'c1' }, {});
+      expect(ecrit().playlistItems).toEqual({
+        create: { playlistId: 'c1', position: 8, byOwner: true },
+      });
 
-      prisma.mix.findUnique.mockResolvedValue(mixRow({ userId: USER_ID }));
-      await service.update(MIX_ID, USER_ID, { channelId: 'c2' });
-      await service.update(MIX_ID, USER_ID, { channelId: '' });
-      await service.update(MIX_ID, USER_ID, { title: 'T' });
+      await service.create(USER_ID, DEPOT, {});
       expect(
-        [0, 1, 2].map(
-          (appel) =>
-            (
-              callArg(prisma.mix.update, appel) as {
-                data: { channelId?: string | null };
-              }
-            ).data.channelId,
-        ),
-      ).toEqual(['c2', null, undefined]);
+        (callArg(prisma.mix.create, 1) as { data: { playlistItems: unknown } })
+          .data.playlistItems,
+      ).toBeUndefined();
     });
 
     it.each([
       ['d’un autre compte', { userId: 'autre' }, ForbiddenException],
       ['inconnue', null, NotFoundException],
-    ])('refuse une chaîne %s sans rien écrire', async (_nom, chaine, refus) => {
-      prisma.channel.findUnique.mockResolvedValue(chaine);
-      prisma.mix.findUnique.mockResolvedValue(mixRow({ userId: USER_ID }));
-      await expect(
-        service.create(USER_ID, { ...DEPOT, channelId: 'c1' }, {}),
-      ).rejects.toBeInstanceOf(refus);
-      await expect(
-        service.update(MIX_ID, USER_ID, { channelId: 'c1' }),
-      ).rejects.toBeInstanceOf(refus);
-      expect(prisma.mix.create).not.toHaveBeenCalled();
-      expect(prisma.mix.update).not.toHaveBeenCalled();
+    ])(
+      'refuse une playlist %s sans rien écrire',
+      async (_nom, cible, refus) => {
+        prisma.playlist.findUnique.mockResolvedValue(cible);
+        await expect(
+          service.create(USER_ID, { ...DEPOT, playlistId: 'c1' }, {}),
+        ).rejects.toBeInstanceOf(refus);
+        expect(prisma.mix.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('nomme une playlist au plus, et n’en laisse pas sortir la relation', () => {
+      const playlist = { id: 'c1', title: 'Nuits', slug: 'nuits' };
+      const mix = toMixResponse({ playlistItems: [{ playlist }] });
+      expect(mix).toMatchObject({ playlist });
+      expect(mix).not.toHaveProperty('playlistItems');
+      expect(toMixResponse({ playlistItems: [] }).playlist).toBeNull();
     });
   });
 
-  describe('listFollowingFeed — ordered by recency', () => {
-    it('réunit comptes et chaînes en une requête, même sans aucun compte suivi', async () => {
-      prisma.follow.findMany.mockResolvedValue([]);
-      prisma.channelFollow.findMany.mockResolvedValue([{ channelId: 'c1' }]);
-      await service.listFollowingFeed(USER_ID, {});
-      expect(prisma.mix.findMany).toHaveBeenCalledTimes(1);
-      expect(callArg(prisma.mix.findMany)).toMatchObject({
-        where: { OR: [{ userId: { in: [] } }, { channelId: { in: ['c1'] } }] },
-      });
-    });
+  // L'ordre, le regroupement et la pagination sont dans la requête : c'est
+  // `test/playlists.e2e-spec.ts` qui les prouve, sur une vraie base.
+  describe('listFollowingFeed', () => {
+    it('rend les mix dans l’ordre des arrivées, avec ce qui les amène', async () => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([
+          { mixId: 'm2', playlistId: 'p1' },
+          { mixId: 'parti', playlistId: null },
+          { mixId: 'm1', playlistId: null },
+        ])
+        .mockResolvedValueOnce([{ total: 41 }]);
+      prisma.mix.findMany.mockResolvedValue([{ id: 'm1' }, { id: 'm2' }]);
+      const via = { id: 'p1', title: 'Nuits' };
+      prisma.playlist.findMany.mockResolvedValue([via]);
 
-    beforeEach(() => {
-      prisma.follow.findMany.mockResolvedValue([
-        { followingId: 'followed-user' },
+      const page = await service.listFollowingFeed(USER_ID, { page: 2 });
+      // `parti` : supprimé entre les deux requêtes.
+      expect(page.items).toEqual([
+        expect.objectContaining({ id: 'm2', via }),
+        expect.objectContaining({ id: 'm1', via: null }),
       ]);
+      expect(page).toMatchObject({ total: 41, page: 2, totalPages: 3 });
+    });
+
+    it('rend une page vide à qui ne suit personne', async () => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ total: 0 }]);
       prisma.mix.findMany.mockResolvedValue([]);
-      prisma.mix.count.mockResolvedValue(0);
-    });
-
-    it('asks for the newest mixes first', async () => {
-      await service.listFollowingFeed(USER_ID, {});
-
-      const args = callArg(prisma.mix.findMany) as FindManyArgs;
-      expect(args.orderBy).toEqual({ createdAt: 'desc' });
-    });
-
-    it('never orders the feed by play count', async () => {
-      await service.listFollowingFeed(USER_ID, {});
-
-      // Stated separately from the assertion above, because this is the specific
-      // regression: a frozen counter must not become a permanent ranking.
-      const args = callArg(prisma.mix.findMany) as FindManyArgs;
-      expect(args.orderBy).not.toHaveProperty('playsCount');
-    });
-
-    it('still queries nothing when the user follows nobody', async () => {
-      prisma.follow.findMany.mockResolvedValue([]);
-
-      const result = await service.listFollowingFeed(USER_ID, {});
-
-      expect(result).toEqual({
+      prisma.playlist.findMany.mockResolvedValue([]);
+      await expect(service.listFollowingFeed(USER_ID, {})).resolves.toEqual({
         items: [],
         total: 0,
         page: 1,
         limit: 20,
         totalPages: 1,
       });
-      expect(prisma.mix.findMany).not.toHaveBeenCalled();
     });
   });
 

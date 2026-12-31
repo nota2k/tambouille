@@ -20,7 +20,7 @@ import FavoriteButton from '@/components/FavoriteButton.vue'
 import { mixEmbedUrl, mixShareUrl } from '@/utils/share'
 import { HAUTEUR_EMBED_MIX } from '@/utils/embed'
 import { nomDeLaSource } from '@/utils/source'
-import { channelRoute, mixEditRoute, mixRoute } from '@/utils/routes'
+import { mixEditRoute, mixRoute, playlistRoute } from '@/utils/routes'
 import { taireLeProchainVoile } from '@/composables/useTransitionDePage'
 import { useSeo } from '@/composables/useSeo'
 import type { Mix, TracklistEntry, UserProfile } from '@/types'
@@ -346,13 +346,13 @@ watch(
               {{ mix.user.displayName }}
             </RouterLink>
             · {{ formatDate(mix.createdAt) }}
-            <template v-if="mix.channel">
-              · dans la chaîne
+            <template v-if="mix.playlist">
+              · dans la playlist
               <RouterLink
-                :to="channelRoute({ ...mix.channel, user: mix.user })"
+                :to="playlistRoute({ ...mix.playlist, user: mix.user })"
                 class="font-bold text-tambouille-text hover:underline"
               >
-                {{ mix.channel.title }}
+                {{ mix.playlist.title }}
               </RouterLink>
             </template>
           </p>

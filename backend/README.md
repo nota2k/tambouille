@@ -258,12 +258,12 @@ Le jeton expire au bout de 24 h — passé ce délai, une vérification en atten
 synchronisés ; `DELETE /users/me/incongrues` délie et remet tout à zéro, à
 tout moment, vérifié ou non.
 
-## Les chaînes reliées à une source
+## Les playlists reliées à une source
 
-Une chaîne peut se remplir seule depuis une émission publiée ailleurs. Le module
-`channels` s'en charge, sans planificateur : ce sont les visites qui relancent la
+Une playlist peut se remplir seule depuis une émission publiée ailleurs. Le module
+`playlists` s'en charge, sans planificateur : ce sont les visites qui relancent la
 lecture, sans l'attendre. `GET /mixes` relit toutes les sources en retard, la page
-et le flux d'une chaîne ne relisent que la sienne.
+et le flux d'une playlist ne relisent que la sienne.
 
 | Borne | Valeur | Constante |
 |---|---|---|
@@ -273,8 +273,8 @@ et le flux d'une chaîne ne relisent que la sienne.
 | Essais pour un épisode en échec | 5 | `MAX_ATTEMPTS` |
 | Sources reliées par compte | 10 | `MAX_SOURCES_PER_USER` |
 
-Relier une source inscrit ses épisodes actuels au registre `channel_source_items`
-sans rien importer. Seuls les suivants deviennent des mix. Un épisode daté de plus
+Relier une source inscrit ses épisodes actuels au registre `playlist_source_items`
+sans rien importer, et range la playlist par date. Seuls les suivants deviennent des mix. Un épisode daté de plus
 de sept jours avant la liaison est tenu pour ancien : il s'importe à la main.
 
 Le verrou est en base, et non en mémoire. Deux processus peuvent donc lire la même
@@ -332,9 +332,9 @@ L'orientation EXIF est appliquée aux pixels avant l'encodage : le WebP produit
 ne porte plus la consigne, et une photo prise de travers resterait couchée pour
 toujours.
 
-### Importer des archives dans une chaîne
+### Importer des archives dans une playlist
 
-`src/scripts/import-archives.ts` remplit une chaîne depuis un dossier de mp3, local ou
+`src/scripts/import-archives.ts` remplit une playlist depuis un dossier de mp3, local ou
 WebDAV. Il écrit directement sur R2, donc sans la limite de 250 Mo d'un dépôt.
 **Il ne fait rien sans `--apply`** : à blanc, il lit le forum et ouvre chaque fichier
 sans l'envoyer. En root sur le serveur, depuis le dossier de l'API :
@@ -346,7 +346,7 @@ sudo -u tambouille --preserve-env=ARCHIVES_USER,ARCHIVES_PASSWORD \
   /opt/plesk/node/22/bin/node dist/src/scripts/import-archives.js \
   --manifest=/tmp/manifeste.json \
   --source=https://nuage.exemple/remote.php/dav/files/moi/dossier \
-  --user=compte --channel="Le Secret" --limit=3
+  --user=compte --playlist="Le Secret" --limit=3
 ```
 
 Le manifeste est un tableau JSON. `post` désigne le message du forum qui présente
@@ -363,8 +363,25 @@ l'épisode, `<discussion>/<numéro>` : le titre, le texte et la tracklist en vie
 ]
 ```
 
-Relancé, le script saute les épisodes de même titre et de même date déjà dans la chaîne.
-Il affiche l'adresse de chaque mix créé.
+Relancé, le script saute les épisodes de même titre et de même date déjà dans la playlist.
+Il affiche l'adresse de chaque mix créé. S'il crée la playlist, elle est rangée par date.
+`--channel` reste accepté à la place de `--playlist`.
+
+### Finir la fusion des chaînes et des playlists
+
+La migration `playlists_absorbent_les_chaines` copie chaque chaîne dans une playlist, avec
+son identifiant. Deux commandes la complètent, juste après la mise en ligne, depuis le
+dossier de l'API :
+
+```
+node dist/src/scripts/backfill-playlist-slugs.js            # à blanc
+node dist/src/scripts/backfill-playlist-slugs.js --apply
+node dist/src/scripts/compare-channels.js
+```
+
+La première donne une adresse lisible aux playlists d'avant la fusion. La seconde cherche ce
+qui manquerait à la copie, sans rien modifier, et sort en erreur au premier écart. Les tables
+des chaînes restent en base jusqu'à la version suivante, qui les supprimera.
 
 ### Reprendre les images déjà stockées
 
