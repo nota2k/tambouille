@@ -91,7 +91,7 @@ tambouille/
 ├── openspec/           # specs et changements en cours (voir OpenSpec)
 ├── docs/adr/           # décisions et conventions (voir Conventions)
 ├── docs/architecture/  # architecture (arc42) et son modèle LikeC4
-├── mise.toml           # outils hors npm : gitleaks, zizmor
+├── mise.toml           # outils hors npm : gitleaks, zizmor, Vale
 └── docker-compose.yml  # PostgreSQL
 ```
 
@@ -178,12 +178,15 @@ npm install
 npm run hooks
 ```
 
-[mise](https://mise.jdx.dev/installing-mise.html) fournit gitleaks et zizmor, aux versions
+[mise](https://mise.jdx.dev/installing-mise.html) fournit gitleaks, zizmor et Vale, aux versions
 fixées dans `mise.toml`. Sans lui, le hook refuse les commits.
 
 `npm run conventions` lance le contrôle qui tourne aussi sur chaque proposition de
 fusion. Il informe, sans retenir le déploiement. Si gitleaks prend une valeur
 factice pour un secret, l'excepter dans `.gitleaks.toml`.
+
+`npm run lint:docs` relit les textes avec Vale. Les mots du projet, et ceux à éviter,
+sont dans [`docs/glossary.md`](docs/glossary.md).
 
 Pour changer une décision, demander à un agent de suivre `npx ontrack review`.
 Relancer ensuite `npx ontrack apply`, qui met `AGENTS.md` à jour.

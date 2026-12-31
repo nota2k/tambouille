@@ -1,3 +1,9 @@
+---
+summary: >-
+  Tambouille importe le catalogue de conventions ontrack-engineering et statue sur chacune.
+  Un agent ou un contributeur n'a plus à les deviner.
+---
+
 Issue served: none
 
 ## Why

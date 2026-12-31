@@ -5,10 +5,10 @@ title: Writing
 summary: >-
   Agents write the glossary's terms, in short sentences, with the answer
   first. Vale checks the glossary and the sentence length.
-status: proposed
+status: accepted
 revision: 7
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0028
 instructions:
@@ -16,22 +16,22 @@ instructions:
   - "Put one idea in each sentence, within `writing.sentence_length` words for its language. List three or more parallel items or steps. Keep the reasoning in prose."
 traits:
   writing:
-    glossary:
-    loanwords:
+    glossary: docs/glossary.md
+    loanwords: keep
     sentence_length:
-      english:
-      french:
+      english: none
+      french: 25
     summary:
-      adr:
-      change:
-      track:
+      adr: 40
+      change: 40
+      track: none
 ---
 
 # Writing
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -192,119 +192,37 @@ grep -v '^#' "$1" | sed -E '1s/^[a-z]+(\([^)]*\))?!?: //' | vale --config=.vale/
 their length and the listed calques. For style, the suggested skills below help; no rule is
 reliable enough to block a pull request.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+- **`writing.glossary`** et **`writing.loanwords: keep`** suivent la recommandation : un terme anglais
+  absent du glossaire reste en anglais. **Écart dans le glossaire :** *pull request* se dit
+  « proposition de fusion », le terme déjà employé dans le dépôt.
+- **`writing.sentence_length`** : 25 mots en français, comme recommandé. Aucune règle pour l'anglais,
+  qui n'est pas une langue de documentation ici ([ADR-0002](ADR-0002-localization.md)).
+- **`writing.summary`** : 40 mots, comme recommandé. `track` vaut `none` : le dépôt ne publie pas de
+  catalogue.
 
-**Wire Vale**, in the same pull request:
+**Ce que Vale relit :** les README de la racine et de `backend/`, le glossaire, l'architecture et
+OpenSpec, hors archive. Les fournées n'en font pas partie : ce sont des textes éditoriaux, publiés
+par commit direct. Le reste non plus : `TODOS.md` et `frontend/README.md` sont en anglais, les ADR
+viennent du catalogue, et `docs/superpowers/` est de l'historique.
 
-1. Generate the styles, and again after every change to the glossary:
-   `npx --no-install ontrack-engineering-glossary docs/glossary.md`. It
-   writes `.vale/styles/Glossary<Language>/` for each language column that
-   has something to check (`GlossaryFrench/Avoid.yml` and `Typography.yml`;
-   `GlossaryEnglish/Avoid.yml` only with an `avoid english` column); commit
-   them. A language with nothing to check needs no style in `.vale.ini`. It
-   deletes nothing: remove a style yourself when its column goes.
-2. Commit a `.vale.ini` naming the documentation language's style:
-
-   ```ini
-   StylesPath = .vale/styles
-   # warning, not error: the sentence rules warn.
-   MinAlertLevel = warning
-
-   [*.{md,mdx}]
-   BasedOnStyles = GlossaryFrench
-
-   # The glossary lists the forms to avoid: Avoid would flag every one.
-   [docs/glossary.md]
-   GlossaryFrench.Avoid = NO
-
-   # The files a sentence rule covers; ADR-0029's sections are a good start.
-   [docs/adr/local/*.md]
-   SentenceLength.French = YES
-   ```
-
-   Enable the sentence rule of each language you rule as a number, in the
-   sections of the files written in it.
-   Commit `.vale/styles/SentenceLength/French.yml`, and `English.yml`, for
-   each language you rule as a number: the check prints them too.
-
-   With `docs/en/` and `docs/fr/`, one section each:
-   `[docs/en/**.md]` with `GlossaryEnglish`, `[docs/fr/**.md]` with
-   `GlossaryFrench`. If the typography rule is too noisy for your texts,
-   add `GlossaryFrench.Typography = NO` under the section.
-
-3. Run Vale in a workflow. The action passes on errors unless told
-   otherwise; pin it by commit SHA (ADR-0011) and pin Vale's `version`:
-
-   ```yaml
-   - uses: vale-cli/vale-action@<sha> # v3
-     with:
-       fail_on_error: true
-       version: <x.y.z>
-   ```
-
-   A pipeline that runs `vale` itself pins it like any tool outside the
-   package manager ([ADR-0025](ADR-0025-tools.md)).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root. With `writing.glossary` set to a path,
-it fails when:
-
-- the glossary is not tracked, holds no table, or has no language column;
-- the glossary has a plain `avoid` column, or an `avoid <language>` column
-  with no `<language>` column;
-- the glossary lists a form twice under one `avoid <language>`, or a form
-  another row uses in that language;
-- the glossary lists forms on a row whose cell in that language is empty;
-- a style the generator writes is not tracked or differs from what it
-  writes, or a file under `.vale/styles/Glossary*/` is one it does not
-  write;
-- `.vale.ini` is not tracked, or does not name the style of the
-  documentation language ADR-0002 rules (`documentation`, else `default`);
-- the glossary has no column for that language. Without that ruling,
-  `.vale.ini` must name one of the generated styles;
-- no workflow runs Vale so that it fails: the action with
-  `fail_on_error: true`, `vale` itself, or a task whose command is `vale`
-  (`mise run`, `npm run`, [ADR-0031, task runner](ADR-0031-task-runner.md)). On GitLab
-  ([ADR-0011](ADR-0011-forge-and-ci.md) `forge.vendor: gitlab`), it looks
-  for `vale` in `.gitlab-ci.yml`.
-
-With `writing.sentence_length`, for each language ruled as a number, it
-fails when `.vale/styles/SentenceLength/<Language>.yml` is missing or does
-not match the threshold, or when no `.vale.ini` section enables it. It
-prints what to write. Which files the rule covers is yours to choose.
-
-With `writing.summary`, for `adr`, `change` and `track` ruled as a
-number, it fails on a file in scope with no `summary:`, or one over
-budget. It prints what to write. A local ADR needs one only while it is
-`proposed`. `change` covers `openspec/changes/*/proposal.md`, the archive
-left out, and only when ADR-0016 rules `changes.framework: openspec`.
-`track` left empty takes the value of `adr`.
-
-It does not run Vale on your prose, CI does. `writing.loanwords` is not
-checked.
+La typographie n'est pas vérifiée dans OpenSpec, dont les gabarits imposent des « : » sans espace.
 
 ## Consequences
 
 ### Positive
 
-- An agent knows which word to write, and a wrong one fails the pull
-  request instead of reaching a reader.
-- The team's vocabulary is written down once, and a newcomer reads it.
+- Un même objet garde le même nom dans tous les textes.
+- Chaque proposition OpenSpec dit ce qu'elle change dès la première phrase.
 
 ### Negative
 
-- The glossary is one more file to keep up, and the rule has to be
-  generated again after each edit.
-- An `avoid` form that is right in some sentence blocks it: rephrase, or
-  narrow the form.
+- Une forme à éviter fait échouer le contrôle, même dans une phrase où elle serait juste.
+- Une proposition OpenSpec sans `summary:` fait échouer le contrôle.
+- Des phrases trop longues restent dans les textes existants : Vale les signale sans bloquer.
 
 ### Neutral
 
-- Left to the agent and the reviewer: pull request bodies, and commit
-  messages without the optional hook. So is sentence style beyond length
-  and the listed calques.
+- Les messages de commit et les textes des propositions de fusion ne sont pas vérifiés.
 
 ## Alternatives Considered
 

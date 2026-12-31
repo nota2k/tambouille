@@ -96,8 +96,8 @@ Two limits to know before choosing:
 - With aqua, a checksum missing from `aqua-checksums.json` is added on
   first download. Review the file's diff as you would a lockfile's.
 
-`mise.toml` porte la version de deux outils, gitleaks ([ADR-0015](ADR-0015-secrets.md)) et zizmor
-([ADR-0011](ADR-0011-forge-and-ci.md)), et `mise.lock` leurs sommes de contrôle pour macOS et
+`mise.toml` porte la version de trois outils, gitleaks ([ADR-0015](ADR-0015-secrets.md)), zizmor
+([ADR-0011](ADR-0011-forge-and-ci.md)) et Vale ([ADR-0028](ADR-0028-writing.md)), et `mise.lock` leurs sommes de contrôle pour macOS et
 Linux. Le hook, `npm run conventions` et la CI les prennent là. Avec `locked = true`, mise refuse
 un outil absent de `mise.lock`.
 

@@ -4,6 +4,7 @@
   "description": "Outils du dépôt (conventions, OpenSpec). L'application vit dans backend/ et frontend/.",
   "scripts": {
     "conventions": "mise exec -- sh -c 'ontrack plan && ontrack check'",
+    "lint:docs": "mise exec -- vale README.md backend/README.md docs/glossary.md docs/architecture openspec",
     "hooks": "git config core.hooksPath .githooks"
   },
   "devDependencies": {

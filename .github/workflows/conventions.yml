@@ -48,3 +48,8 @@ jobs:
         env:
           # Lit les réglages de fusion du dépôt (ADR-0009).
           GH_TOKEN: ${{ github.token }}
+
+      # Le vocabulaire bloque, la longueur des phrases avertit (ADR-0028). Se lance même si
+      # l'étape précédente échoue.
+      - run: npm run lint:docs
+        if: ${{ !cancelled() }}
