@@ -1,5 +1,4 @@
 import {
-  ValidationPipe,
   type INestApplication,
   type Provider,
   type Type,
@@ -10,6 +9,7 @@ import { PassportModule } from '@nestjs/passport';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { JwtStrategy } from '../src/auth/strategies/jwt.strategy';
+import { ZodValidationPipe } from '../src/common/zod-validation.pipe';
 
 const SECRET = 'secret-de-test';
 
@@ -42,14 +42,8 @@ export async function monterControleurs(
   }).compile();
 
   const app = module.createNestApplication();
-  // Les mêmes options que `main.ts`.
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      transform: true,
-      forbidNonWhitelisted: true,
-    }),
-  );
+  // Le même pipe que `main.ts`.
+  app.useGlobalPipes(new ZodValidationPipe());
   await app.init();
   return new Client(app, module.get(JwtService).sign({ sub: USER_ID }));
 }
