@@ -47,7 +47,9 @@ nouveautés s'annoncent à côté, une ligne par dépôt.
 Elle a sa page, sa pochette, son flux RSS et ses abonnés. On la range à la main, ou
 par date de parution : elle devient alors la page d'une émission. On peut aussi la
 relier à l'endroit où l'émission paraît déjà. Les nouveaux épisodes arrivent alors
-seuls, avec leur source citée et leur audio laissé chez elle. Le fonctionnement est
+seuls, avec leur source citée et leur audio laissé chez elle. La source peut être un
+membre du forum : ses nouveaux sujets avec un lecteur Mixcloud ou SoundCloud
+deviennent alors des mix. Le fonctionnement est
 décrit dans [`backend/README.md`](backend/README.md).
 
 **Suivre** — chaque compte enregistre jusqu'à dix sources : page d'artiste ou

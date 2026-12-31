@@ -4,29 +4,14 @@ import {
   FORUM_ORIGIN,
   type FlarumDiscussion,
 } from '../imports/flarum.client';
+import { forumMember } from '../imports/musiques-incongrues.importer';
 import { MAX_ITEMS_PER_SOURCE, type ResolvedSource } from './veille.types';
-
-const FORUM_HOST = new URL(FORUM_ORIGIN).hostname;
 
 /** Les lecteurs qui font d'un sujet une sortie. YouTube n'en est pas : sur le
  *  forum, une vidéo illustre un message plus souvent qu'elle n'annonce un
  *  disque ou un mix. */
 const LECTEUR_MUSICAL =
   /data-s9e-mediaembed="(?:mixcloud|soundcloud|bandcamp)"/;
-
-/** Le pseudo porté par la page d'un membre (`/u/<pseudo>`, quel que soit
- *  l'onglet) ou par l'un de ses flux (`/atom/u/<pseudo>/posts`, `/rss/u/…`). */
-export function forumMember(url: URL): string | null {
-  const host = url.hostname.toLowerCase();
-  if (host !== FORUM_HOST && `www.${host}` !== FORUM_HOST) return null;
-  const segment = /^\/(?:(?:atom|rss)\/)?u\/([^/]+)/.exec(url.pathname)?.[1];
-  if (!segment) return null;
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Un membre du forum se suit par les sujets qu'il ouvre avec de la musique, pas
