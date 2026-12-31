@@ -308,7 +308,8 @@ onBeforeUnmount(dropPreview)
 
         <form v-else class="mt-2" @submit.prevent="link">
           <label for="playlist-source" class="mb-1 block text-sm text-tambouille-muted"
-            >Adresse de l'émission : compte Mixcloud, page LYL Radio, flux RSS…</label
+            >Adresse de l'émission : compte Mixcloud, page LYL Radio, membre du forum, flux
+            RSS…</label
           >
           <div class="flex items-stretch">
             <input

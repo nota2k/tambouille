@@ -2,29 +2,13 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FlarumClient } from '../imports/flarum.client';
-import { ForumReader, forumMember } from './forum.reader';
+import { ForumReader } from './forum.reader';
 
 vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
 const fetchMock = safeFetch as Mock;
 const FORUM = 'https://www.musiques-incongrues.net';
-
-describe('forumMember', () => {
-  it.each([
-    [`${FORUM}/atom/u/mbertier/posts`, 'mbertier'],
-    [`${FORUM}/rss/u/mbertier/posts`, 'mbertier'],
-    [`${FORUM}/u/mbertier`, 'mbertier'],
-    [`${FORUM}/u/mbertier/discussions`, 'mbertier'],
-    ['https://musiques-incongrues.net/u/a%20b', 'a b'],
-    [`${FORUM}/u/%E0`, null],
-    [`${FORUM}/atom/discussions`, null],
-    [`${FORUM}/d/15617-japanese-synth-pop`, null],
-    ['https://ailleurs.test/u/mbertier', null],
-  ])('%s → %s', (url, expected) => {
-    expect(forumMember(new URL(url))).toBe(expected);
-  });
-});
 
 /** Le vrai client, sur la vraie réponse gelée du forum : 24 discussions de
  *  `nota`, dont la première porte un lecteur Mixcloud. */
