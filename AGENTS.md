@@ -178,7 +178,6 @@ agent:
 ### Not yet decided
 
 - Software architecture (ontrack-engineering/ADR-0003-architecture)
-- Documentation (ontrack-engineering/ADR-0008-documentation)
 - Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)

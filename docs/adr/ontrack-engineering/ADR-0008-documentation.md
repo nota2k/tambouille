@@ -6,25 +6,19 @@ summary: >-
   Rule where documentation lives, which tool builds it and which version
   the site shows. Recommended: Starlight under docs/, written for the
   public.
-status: proposed
+status: rejected
 revision: 3
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0008
-traits:
-  docs:
-    tool:
-    root:
-    audience:
-    channels:
 ---
 
 # Documentation
 
 ## Status
 
-Proposed
+Rejected
 
 ## Context
 
@@ -155,58 +149,23 @@ none. Asking would force an invented value or an empty key the schema
 refuses. The classification still applies, page by page, when each is
 written.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root. It reads the keys you ruled and checks
-only that the files they imply are committed, not what those files say:
-
-- `docs.tool`: with `starlight`, a `package.json` names
-  `@astrojs/starlight`; with `docusaurus`, a `docusaurus.config.js`, `.mjs`
-  or `.ts`; with `mkdocs`, a `mkdocs.yml`. Each may sit in any folder, so a
-  site kept in its own directory (`site/`) counts;
-- `docs.root`: at least one committed file under that path;
-- `docs.channels`: that it is a list of `release` and `main` when
-  `docs.tool` is not `none`, and absent when it is. Then, among the
-  committed workflows that hold `actions/deploy-pages`, one must run on a
-  push of tags for `release` and on a push to the default branch for
-  `main`. The default branch is the one `origin/HEAD` points to, or `main`.
-  A site deployed by anything other than `actions/deploy-pages` has its
-  triggers not checked.
-
-Any other value has nothing to check, and passes.
+**Rejeté : Tambouille n'a pas de documentation destinée à ses utilisateurs**, ni guide, ni
+tutoriel, ni site. `docs/` contient les ADR et des plans de travail (`docs/superpowers/`). Les
+README s'adressent à ceux qui développent.
 
 ## Consequences
 
 ### Positive
 
-- An agent knows where a page goes and never has to edit a table of
-  contents.
-- A reader of the site's root reads the version they installed, and a
-  feature's pages ship with the feature.
-- A full build stays in seconds, and search works without an external
-  service.
-- With `public`, an agent never writes an internal URL, a customer name or
-  an infrastructure detail into a page.
+- Aucun site de documentation à construire ni à tenir à jour.
 
 ### Negative
 
-- `starlight` is a Node.js site to install, build and keep up to date,
-  even in a repository that has no other JavaScript.
-- Reading `docs/` and rendering Mermaid both take configuration Starlight
-  does not ship by default, and Mermaid goes through a third-party
-  integration.
-- `public` forbids the raw notes and internal details that a private
-  repository's documentation could usefully hold.
-- `[release, main]` doubles the site's build, and the default branch must
-  know how to build under another base path.
+- Un premier guide utilisateur demandera de rouvrir la question.
 
 ### Neutral
 
-- The language of the documentation is decided by
-  [ADR-0002](ADR-0002-localization.md), not here.
+- Les README restent la documentation de développement.
 
 ## Alternatives Considered
 
