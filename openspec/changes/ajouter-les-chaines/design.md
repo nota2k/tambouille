@@ -116,11 +116,44 @@ polymorphe ferait perdre les clés étrangères.
 
 ### 9. Routes et noms
 
-API en `/channels/:username/:slug`, site en `/chaines/:username/:slug`, comme `Mix` et `Playlist`
-gardent leur nom anglais côté code. Le type `FeedChannel` des flux désigne le `<channel>` RSS et
-n'a pas de rapport ; il garde son nom. Le flux est un cinquième résolveur dans `FeedsService`,
-sans toucher au constructeur XML. `toFeedItem` date aujourd'hui sur `createdAt` : la date devient un
-paramètre, que seul ce périmètre fournit.
+Toutes sous `/api`. Le code et l'API disent `channels`, comme `Mix` et `Playlist` gardent leur nom
+anglais ; le site dit `/chaines/:username/:slug`.
+
+| Route | Accès | Effet |
+|---|---|---|
+| `GET /channels/by-slug/:username/:slug` | public | Une chaîne : titre, description, pochette, compte, nombre de mix et d'abonnés, `isFollowing`, `source` |
+| `GET /channels/:id/mixes?page&limit` | public | Ses mix paginés, par date de parution |
+| `GET /channels/:id/rss` | public | Son flux |
+| `GET /preview/channels/:username/:slug` | public | Son aperçu de partage |
+| `GET /users/:username/channels` | public | Les chaînes d'un compte |
+| `GET /users/:username/followed-channels` | public | Les chaînes qu'il suit |
+| `GET /channels/me` | connecté | Mes chaînes, sans pagination, pour le menu de dépôt |
+| `POST /channels` | connecté | Créer : `title`, `description?`, `cover?` (multipart) |
+| `PATCH /channels/:id` | titulaire | Modifier les mêmes champs |
+| `DELETE /channels/:id` | titulaire | Supprimer, les mix restent (204) |
+| `POST` et `DELETE /channels/:id/follow` | connecté | Suivre, ne plus suivre (204) |
+| `PUT /channels/:id/source` | titulaire | Relier : `{ "url": "…" }`, 400 si l'adresse ne se lit pas ou si le plafond est atteint |
+| `DELETE /channels/:id/source` | titulaire | Délier (204) |
+
+| Route existante | Changement |
+|---|---|
+| `POST /mixes`, `PATCH /mixes/:id` | Acceptent `channelId` ; vide à l'édition, il sort le mix de sa chaîne |
+| Toute réponse contenant un mix | Gagne `publishedAt` et `channel` (`id`, `title`, `slug`, ou `null`) |
+| `GET /mixes/feed/following` | Ajoute les mix des chaînes suivies |
+| `GET /mixes/by-source` | Ignore les imports automatiques des autres comptes |
+
+- **`by-slug` en préfixe**, comme pour les mix : `/channels/:username/:slug` aurait la même forme que
+  `/channels/:id/mixes`, et une chaîne intitulée « Mixes » ou « RSS » deviendrait inatteignable.
+- **Le flux est désigné par l'identifiant**, comme celui d'une playlist : l'adresse gardée par un
+  client de podcast survit aussi à un changement de nom d'utilisateur.
+- **`PUT` pour la source**, parce qu'une chaîne en a une au plus. Relier ailleurs remplace la source
+  et repart d'un registre neuf, donc sans importer l'historique de la nouvelle.
+- **`source` rend `label` et `url` à tous**, `fetchedAt` et `lastError` au seul titulaire.
+- Aucune route ne déclenche une relecture à la demande : elle contournerait la borne horaire.
+
+Le type `FeedChannel` des flux désigne le `<channel>` RSS et n'a pas de rapport ; il garde son nom. Le
+flux est un cinquième résolveur dans `FeedsService`, sans toucher au constructeur XML. `toFeedItem`
+date aujourd'hui sur `createdAt` : la date devient un paramètre, que seul ce périmètre fournit.
 
 ## Risks / Trade-offs
 

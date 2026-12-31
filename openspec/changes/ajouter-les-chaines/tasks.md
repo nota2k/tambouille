@@ -23,7 +23,7 @@ Ne rien commencer avant que les suppositions S1 à S8 de `proposal.md` soient tr
 - [ ] 4.2 Gérer la pochette : envoi, remplacement, effacement de R2, repli sur le dernier mix ; vérifier par des tests, y compris à la suppression du compte
 - [ ] 4.3 Accepter `channelId` au dépôt et à l'édition d'un mix, en refusant la chaîne d'autrui ; vérifier par les scénarios de « Ranger un mix »
 - [ ] 4.4 Rendre la chaîne dans la réponse d'un mix et paginer les mix d'une chaîne par `publishedAt` ; vérifier par un test d'ordre 2015 / 2026
-- [ ] 4.5 Suivre et ne plus suivre, et étendre `listFollowingFeed` ; vérifier par les scénarios de « Suivre une chaîne » et le cas d'un compte qui ne suit que des chaînes
+- [ ] 4.5 Suivre et ne plus suivre, lister les chaînes suivies, et étendre `listFollowingFeed` ; vérifier par les scénarios de « Suivre une chaîne » et le cas d'un compte qui ne suit que des chaînes
 
 ## 5. Flux et partage
 
