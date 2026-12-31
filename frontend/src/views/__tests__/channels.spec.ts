@@ -207,13 +207,48 @@ describe('la chaîne d’un mix', () => {
     expect((api.last('PATCH /mixes/m1').body as FormData).get('channelId')).toBe('')
   })
 
-  it('est absente pour un compte sans chaîne', async () => {
-    api.on(MIX, aMix()).on('GET /channels/me', [])
+  it('se crée depuis le formulaire, sans perdre la saisie', async () => {
+    api.on(MIX, aMix()).on('GET /channels/me', []).on('PATCH /mixes/m1', {})
+    const { wrapper, submit, click } = await render(EditMixView, {
+      at: '/mixes/nelly/fond-de-casserole/edit',
+      as: anAccount(),
+      asPage: true,
+    })
+    await wrapper.get('input').setValue('Titre en cours')
+    const select = wrapper.get<HTMLSelectElement>('#mix-channel')
+    await select.setValue('new')
+    await flushPromises()
+    const field = wrapper.get<HTMLInputElement>('[aria-label="Titre de la nouvelle chaîne"]')
+    expect(field.element.validationMessage).toContain('Crée cette chaîne')
+    await field.trigger('keydown', { key: 'Enter' })
+    expect(api.to('POST /channels')).toHaveLength(0)
+
+    await field.setValue(' Nuits blanches ')
+    api.on('POST /channels', failure(400, 'Titre refusé'))
+    await click('Créer')
+    expect(wrapper.text()).toContain('Titre refusé')
+
+    api.on('POST /channels', aChannel())
+    await field.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(field.element.isConnected).toBe(false)
+    await submit()
+    const body = api.last('PATCH /mixes/m1').body as FormData
+    expect(body.get('channelId')).toBe('c1')
+    expect(body.get('title')).toBe('Titre en cours')
+  })
+
+  it('ne se crée plus dès qu’on choisit une autre option', async () => {
+    api.on(MIX, aMix({ channel })).on('GET /channels/me', [channel])
     const { wrapper } = await render(EditMixView, {
       at: '/mixes/nelly/fond-de-casserole/edit',
       as: anAccount(),
     })
-    expect(wrapper.find('#mix-channel').exists()).toBe(false)
+    const select = wrapper.get<HTMLSelectElement>('#mix-channel')
+    await select.setValue('new')
+    await select.setValue('')
+    expect(wrapper.find('[aria-label="Titre de la nouvelle chaîne"]').exists()).toBe(false)
+    expect(select.element.value).toBe('')
   })
 
   it('est citée sur la page du mix', async () => {

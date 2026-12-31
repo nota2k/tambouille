@@ -431,7 +431,7 @@ async function onSubmit() {
             </p>
           </div>
 
-          <ChannelSelect v-model="channelId" class="pt-5" />
+          <ChannelSelect v-model="channelId" large class="pt-5" />
 
           <div class="pt-5">
             <label class="mb-1.5 block text-md text-tambouille-muted">Description</label>

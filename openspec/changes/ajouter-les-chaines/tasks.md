@@ -44,7 +44,7 @@
 
 - [x] 7.1 Page de chaîne : épisodes paginés, bouton Suivre, lien du flux, mention « Relaie … », `useSeo` ; vérifier au navigateur avec et sans pochette, avec et sans source
 - [x] 7.2 Création, édition et suppression, avec la liaison d'une source et sa dernière erreur ; vérifier au navigateur qu'un autre compte n'y accède pas
-- [x] 7.3 Choix de la chaîne dans les formulaires de dépôt et d'édition ; vérifier qu'il est absent pour un compte sans chaîne
+- [x] 7.3 Choix de la chaîne dans les formulaires de dépôt et d'édition ; vérifier qu'on peut en créer une sur place sans perdre la saisie
 - [x] 7.4 Chaînes sur le profil, chaîne sur la page d'un mix, chaînes suivies dans les abonnements, les unes et les autres dans la collection ; vérifier au navigateur
 - [x] 7.5 Décrire les chaînes et le relais dans la page « À propos » et le README ; vérifier que le texte dit à qui écrire pour ne plus être relayé
 
