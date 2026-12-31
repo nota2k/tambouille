@@ -5,22 +5,22 @@ title: Work tracking
 summary: >-
   Rule where work is tracked, and keep agents from writing to the tracker
   unasked. Recommended: the forge's own issues.
-status: proposed
+status: accepted
 revision: 2
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 traits:
   tracking:
-    tool:
-    project:
+    tool: github-issues
+    project: nota2k/tambouille
 ---
 
 # Work tracking
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -82,30 +82,26 @@ including `proposed` and `rejected`:
    offline. An agent that cannot read the tracker never invents a
    reference.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+Recommandation suivie : les issues du dépôt, à côté du code et des propositions de fusion.
+
+`TODOS.md` tenait la liste jusqu'ici, et le dépôt n'avait aucune issue au 2026-12-31. Le fichier
+reste en place tant que ses entrées n'ont pas été déplacées. Le travail nouveau va dans les issues.
 
 ## Consequences
 
 ### Positive
 
-- Every change points to the issue it serves, or says it serves none.
-- Tracker content cannot steer an agent, and the token cannot leak into the
-  repository.
-- Work goes on when the tracker is unreachable.
+- Une tâche peut être attribuée, commentée et fermée.
+- Chaque proposition OpenSpec dit quelle issue elle sert, ou aucune.
 
 ### Negative
 
-- Nothing checks that the `Issue served` line is present or that the issue
-  exists: review has to.
-- Writing to the tracker always takes an explicit request, which is slower
-  than letting an agent update issues as it goes.
+- La liste est à deux endroits tant que `TODOS.md` existe.
+- Rien ne vérifie que la ligne `Issue served` est présente : c'est à la relecture de le voir.
 
 ### Neutral
 
-- Pull requests may still say `Fixes #123` so that GitHub closes the issue;
-  that is a convenience, not the record this ADR asks for.
+- Un agent ne crée, ne modifie ni ne ferme une issue sans qu'on le lui demande.
 
 ## Alternatives Considered
 

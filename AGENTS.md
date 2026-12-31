@@ -96,6 +96,14 @@ frontend:
   framework: vue
 ```
 
+### Work tracking (ontrack-engineering/ADR-0014-work-tracking)
+
+```yaml
+tracking:
+  tool: github-issues
+  project: nota2k/tambouille
+```
+
 ### Secrets (ontrack-engineering/ADR-0015-secrets)
 
 ```yaml
@@ -172,7 +180,6 @@ agent:
 - Software architecture (ontrack-engineering/ADR-0003-architecture)
 - Documentation (ontrack-engineering/ADR-0008-documentation)
 - Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
-- Work tracking (ontrack-engineering/ADR-0014-work-tracking)
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)
 - Writing (ontrack-engineering/ADR-0028-writing)

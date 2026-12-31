@@ -1,3 +1,5 @@
+Issue served: none
+
 ## Why
 
 Les conventions de Tambouille existent, mais dispersées : le README, `openspec/config.yaml`,
