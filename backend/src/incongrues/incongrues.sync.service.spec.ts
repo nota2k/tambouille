@@ -357,7 +357,9 @@ describe('IncongruesSyncService.syncAll', () => {
 
     expect(prisma.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ incongruesVerifiedAt: { not: null } }),
+        where: expect.objectContaining({
+          incongruesVerifiedAt: { not: null },
+        }) as unknown,
       }),
     );
     void flarum;

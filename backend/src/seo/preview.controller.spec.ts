@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import type { App } from 'supertest/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { PreviewController } from './preview.controller';
 import { PreviewService } from './preview.service';
@@ -35,7 +36,7 @@ function mix(overrides: Record<string, unknown> = {}) {
 }
 
 describe('PreviewController', () => {
-  let app: INestApplication;
+  let app: INestApplication<App>;
   let prisma: ReturnType<typeof createPrismaMock>;
 
   beforeAll(() => {
@@ -196,7 +197,7 @@ describe('PreviewController', () => {
 
       expect(prisma.mix.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ slug: 'tabouiedire' }),
+          where: expect.objectContaining({ slug: 'tabouiedire' }) as unknown,
         }),
       );
       expect(text).toContain(

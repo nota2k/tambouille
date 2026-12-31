@@ -70,7 +70,7 @@ describe('UsersController — liaison Musiques Incongrues', () => {
 
     await controleur.updateProfile('u1', {
       displayName: 'Nelly',
-    } as never);
+    });
 
     expect(usersService.updateProfile).toHaveBeenCalledWith('u1', {
       displayName: 'Nelly',

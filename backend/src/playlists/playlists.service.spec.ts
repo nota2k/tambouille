@@ -10,6 +10,7 @@ jest.mock('../common/upload.utils', () => ({
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PlaylistsService } from './playlists.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { callArg } from '../../test/mock-calls';
 
 /**
  * Prisma is mocked: these tests cover the service's own rules (ownership,
@@ -137,7 +138,10 @@ describe('PlaylistsService', () => {
 
       await service.addMix(PLAYLIST_ID, OWNER, MIX_ID);
 
-      const call = prisma.playlistItem.upsert.mock.calls[0][0];
+      const call = callArg(prisma.playlistItem.upsert) as {
+        where: unknown;
+        update: unknown;
+      };
       expect(call.where).toEqual({
         playlistId_mixId: { playlistId: PLAYLIST_ID, mixId: MIX_ID },
       });
@@ -180,7 +184,9 @@ describe('PlaylistsService', () => {
 
       const result = await service.listMine(OWNER, MIX_ID);
 
-      expect(result.map((p: any) => [p.id, p.containsMix])).toEqual([
+      expect(
+        result.map((p) => [p.id, 'containsMix' in p && p.containsMix]),
+      ).toEqual([
         ['p1', false],
         ['p2', true],
       ]);
@@ -209,7 +215,7 @@ describe('PlaylistsService', () => {
         },
       ]);
 
-      const [playlist] = (await service.listMine(OWNER)) as any[];
+      const [playlist] = await service.listMine(OWNER);
 
       expect(playlist.mixesCount).toBe(5);
       expect(playlist.coverUrls).toEqual(['/a.jpg']);
@@ -236,9 +242,9 @@ describe('PlaylistsService', () => {
         ],
       });
 
-      const playlist: any = await service.findOne(PLAYLIST_ID);
+      const playlist = await service.findOne(PLAYLIST_ID);
 
-      expect(playlist.mixes.map((m: any) => m.id)).toEqual(['m1', 'm2']);
+      expect(playlist.mixes.map((m) => m.id)).toEqual(['m1', 'm2']);
       expect(playlist.coverUrls).toEqual(['/1.jpg']);
       expect(playlist.mixesCount).toBe(2);
     });

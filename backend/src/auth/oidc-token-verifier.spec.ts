@@ -1,5 +1,6 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { KeyLike } from 'jose';
 import { OidcTokenVerifier } from './oidc-token-verifier';
 
 /**
@@ -18,24 +19,24 @@ import { OidcTokenVerifier } from './oidc-token-verifier';
 const mockCreateRemoteJWKSet = jest.fn();
 
 jest.mock('jose', () => {
-  const actual = jest.requireActual('jose');
+  const actual = jest.requireActual<typeof import('jose')>('jose');
   return {
     ...actual,
-    createRemoteJWKSet: (...args: unknown[]) => mockCreateRemoteJWKSet(...args),
+    createRemoteJWKSet: (...args: unknown[]) =>
+      mockCreateRemoteJWKSet(...args) as unknown,
   };
 });
 
 // Imported after the mock is registered, and from the real module, so the test
 // signs with the same implementation the subject verifies with.
-const { SignJWT, generateKeyPair, exportSPKI } = jest.requireActual('jose');
+const { SignJWT, generateKeyPair, exportSPKI } =
+  jest.requireActual<typeof import('jose')>('jose');
 
 const ISSUER = 'https://cartemembre.jeancloude.club/realms/jeancloude.club';
 const CLIENT_ID = 'tambouille';
 
-// `jose` hands back Node `KeyObject`s here. Typed loosely on purpose: they only
-// ever travel between the helpers below and the untyped `requireActual` import.
-let publicKey: unknown;
-let privateKey: unknown;
+let publicKey: KeyLike;
+let privateKey: KeyLike;
 
 // No default parameters: `createVerifier({})` must actually mean "the variable
 // is unset", and a default would silently substitute the configured value,
@@ -122,7 +123,7 @@ describe('OidcTokenVerifier', () => {
     // The forgery this guards against: the realm's verification key is public,
     // so an attacker takes its bytes and uses them as an HMAC secret, hoping
     // the verifier will meet it on its own terms.
-    const spki: string = await exportSPKI(publicKey);
+    const spki = await exportSPKI(publicKey);
     const forged = await new SignJWT({
       email: 'attacker@example.com',
       email_verified: true,
@@ -141,7 +142,7 @@ describe('OidcTokenVerifier', () => {
   });
 
   it('refuses a token whose signature does not match its payload', async () => {
-    const [header, payload, signature] = (await signToken()).split('.');
+    const [header, , signature] = (await signToken()).split('.');
     const tampered = [
       header,
       Buffer.from(

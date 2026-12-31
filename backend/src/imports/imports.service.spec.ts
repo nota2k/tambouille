@@ -6,10 +6,8 @@ function stub(name: string, host: string): SourceImporter {
   return {
     name,
     matches: (url) => url.hostname === host,
-    resolve: async () => [],
-    importItem: async () => {
-      throw new Error('unused');
-    },
+    resolve: () => Promise.resolve([]),
+    importItem: () => Promise.reject(new Error('unused')),
   };
 }
 
@@ -54,11 +52,11 @@ describe('ImportsService', () => {
     };
     const one: SourceImporter = {
       ...stub('one', 'one.test'),
-      resolve: async () => mix,
+      resolve: () => Promise.resolve(mix),
     };
     const many: SourceImporter = {
       ...stub('many', 'many.test'),
-      resolve: async () => [{ ref: 'many:1', title: 'A' }],
+      resolve: () => Promise.resolve([{ ref: 'many:1', title: 'A' }]),
     };
     const service = new ImportsService([one, many]);
 
@@ -84,7 +82,7 @@ describe('ImportsService', () => {
     };
     const target: SourceImporter = {
       ...stub('target', 'target.test'),
-      importItem: async (value) => ({ ...imported, sourceRef: value }),
+      importItem: (value) => Promise.resolve({ ...imported, sourceRef: value }),
     };
     const service = new ImportsService([stub('other', 'other.test'), target]);
 

@@ -12,4 +12,3 @@ Relevé du 31 décembre 2026. Le travail à faire se suit dans les
 | `mixes` s'importe en boucle avec `incongrues` et `channels` | L'un ne se comprend ni ne se teste sans l'autre |
 | Les verrous de la synchronisation du forum sont en mémoire | Ils ne protègent qu'un seul processus d'API |
 | `main` n'est pas protégée | Une proposition en échec peut être fusionnée |
-| ESLint signale sans bloquer | Le retard s'accumule |
