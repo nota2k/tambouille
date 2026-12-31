@@ -66,6 +66,20 @@ describe('parseAtom', () => {
     expect(parsed?.items).toEqual([]);
   });
 
+  it('passe les commentaires placés avant le flux', () => {
+    const entry = '<entry><link href="https://x.test/1"/></entry>';
+    const parsed = parseAtom(
+      `<?xml version="1.0"?><!-- a --><!-- b -->${feed(entry)}`,
+    );
+    expect(parsed?.items).toHaveLength(1);
+  });
+
+  it('écarte vite un document hostile', () => {
+    const debut = performance.now();
+    expect(parseAtom('<!--' + '--><!--'.repeat(500_000))).toBeNull();
+    expect(performance.now() - debut).toBeLessThan(1000);
+  });
+
   it.each(['<html><feed></feed></html>', '<rss><channel/></rss>', '', '<feed'])(
     'rend null pour %p',
     (body) => expect(parseAtom(body)).toBeNull(),

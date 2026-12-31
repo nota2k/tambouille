@@ -58,9 +58,10 @@ export function parseAtom(
   xml: string,
 ): { label: string; items: VeilleItem[] } | null {
   // La lecture tente aussi des pages HTML : on ne les donne pas à l'analyseur.
-  if (!/^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<feed[\s>]/.test(xml)) {
-    return null;
-  }
+  // La première balise suffit à trancher : `<?xml` et `<!--` ne commencent pas
+  // par une lettre. Ne pas décrire tout le prologue dans l'expression : sur un
+  // document hostile, elle bloquerait le serveur.
+  if (/<[a-z][^\s/>]*/i.exec(xml)?.[0] !== '<feed') return null;
 
   let document: XmlNode;
   try {
