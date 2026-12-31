@@ -47,7 +47,7 @@ describe('IncongruesVerificationService.demanderJeton', () => {
           incongruesToken: token,
           // La preuve précédente ne vaut plus pour un nouveau pseudo.
           incongruesVerifiedAt: null,
-        }),
+        }) as unknown,
       }),
     );
   });
@@ -84,7 +84,7 @@ describe('IncongruesVerificationService.demanderJeton', () => {
         where: {
           incongruesUsername: 'nota',
           incongruesVerifiedAt: null,
-          incongruesTokenAt: { lt: expect.any(Date) },
+          incongruesTokenAt: { lt: expect.any(Date) as unknown },
         },
       }),
     );
@@ -141,10 +141,10 @@ describe('IncongruesVerificationService.verifier', () => {
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          incongruesVerifiedAt: expect.any(Date),
+          incongruesVerifiedAt: expect.any(Date) as unknown,
           // Consommé : le garder ferait croire à une vérification en attente.
           incongruesToken: null,
-        }),
+        }) as unknown,
       }),
     );
   });
@@ -168,7 +168,7 @@ describe('IncongruesVerificationService.verifier', () => {
 
     await expect(sujet.verifier('u1')).resolves.toEqual({
       verifie: false,
-      raison: expect.stringContaining('pas trouvé'),
+      raison: expect.stringContaining('pas trouvé') as unknown,
     });
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
@@ -184,7 +184,7 @@ describe('IncongruesVerificationService.verifier', () => {
 
     await expect(sujet.verifier('u1')).resolves.toEqual({
       verifie: false,
-      raison: expect.stringContaining('expiré'),
+      raison: expect.stringContaining('expiré') as unknown,
     });
     // Rien ne part sur le réseau pour un jeton dont on sait déjà qu'il est mort.
     expect(flarum.listPostsByAuthor).not.toHaveBeenCalled();
@@ -196,7 +196,7 @@ describe('IncongruesVerificationService.verifier', () => {
     });
     await expect(sujet.verifier('u1')).resolves.toEqual({
       verifie: false,
-      raison: expect.any(String),
+      raison: expect.any(String) as unknown,
     });
   });
 
@@ -249,7 +249,7 @@ describe('IncongruesVerificationService.verifier — garde d’autorisation', ()
 
     await expect(sujet.verifier('u1')).resolves.toEqual({
       verifie: false,
-      raison: expect.stringContaining('pas trouvé'),
+      raison: expect.stringContaining('pas trouvé') as unknown,
     });
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
@@ -291,7 +291,7 @@ describe('IncongruesVerificationService.verifier — garde d’autorisation', ()
 
     await expect(sujet.verifier('u1')).resolves.toEqual({
       verifie: false,
-      raison: expect.stringContaining('pas trouvé'),
+      raison: expect.stringContaining('pas trouvé') as unknown,
     });
   });
 
@@ -317,7 +317,7 @@ describe('IncongruesVerificationService.verifier — garde d’autorisation', ()
 
     await expect(sujet.verifier('u1')).resolves.toEqual({
       verifie: false,
-      raison: expect.stringContaining('pas trouvé'),
+      raison: expect.stringContaining('pas trouvé') as unknown,
     });
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
@@ -340,7 +340,7 @@ describe('IncongruesVerificationService.verifier — anti-rebond', () => {
 
     expect(refus).toEqual({
       verifie: false,
-      raison: expect.stringContaining('patientez'),
+      raison: expect.stringContaining('patientez') as unknown,
     });
     expect(flarum.listPostsByAuthor).toHaveBeenCalledTimes(1);
   });
@@ -432,9 +432,9 @@ describe('IncongruesVerificationService — preuve par le profil', () => {
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          incongruesVerifiedAt: expect.any(Date),
+          incongruesVerifiedAt: expect.any(Date) as unknown,
           incongruesToken: null,
-        }),
+        }) as unknown,
       }),
     );
   });
@@ -508,7 +508,7 @@ describe('IncongruesVerificationService — preuve par le profil', () => {
 
     await expect(sujet.verifier('u1')).resolves.toEqual({
       verifie: false,
-      raison: expect.any(String),
+      raison: expect.any(String) as unknown,
     });
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
