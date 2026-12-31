@@ -251,11 +251,14 @@ describe('IncongruesSyncService.syncUser', () => {
       1,
       undefined,
       discussion('1').pageUrl,
+      'u1',
     );
     expect(mixes.findBySource).toHaveBeenNthCalledWith(
       2,
       MIX.sourceRef,
       MIX.sourcePageUrl,
+      // Le relais d'un autre compte ne bloque pas l'auteur.
+      'u1',
     );
   });
 

@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  aChannel,
   aMix,
   anAccount,
   aPlaylist,
@@ -31,6 +32,10 @@ describe('CollectionView', () => {
       .on(FAVORITES, mixPage([aMix({ id: 'f', title: 'Chéri' })], { total: 4 }))
       .on(PLAYLISTS, { items: [aPlaylist()], total: 3, totalPages: 2 })
       .on('GET /mixes/tags', ['dub'])
+      .on('GET /users/nelly/channels', { items: [aChannel()], total: 1, totalPages: 1 })
+      .on('GET /users/nelly/followed-channels', {
+        items: [aChannel({ id: 'c2', title: 'Aubes', user: author({ id: 'u3' }) })],
+      })
     return render(CollectionView, { as: anAccount(), at: '/collection' })
   }
 
@@ -39,6 +44,9 @@ describe('CollectionView', () => {
     expect(wrapper.text()).toContain('Mix (30)')
     await click('Favoris (4)')
     expect(wrapper.text()).toContain('Chéri')
+    await click('Chaînes (1)')
+    expect(wrapper.text()).toContain('Nuits blanches')
+    expect(wrapper.text()).toMatch(/Chaînes suivies.*Aubes/)
     await click('Playlists (3)')
     expect(wrapper.text()).toContain('Dimanche')
     await click('Suivant')
@@ -75,9 +83,13 @@ describe('CollectionView', () => {
   it('se passe du filtre par tag s’il ne peut pas être lu', async () => {
     api.on('GET /mixes', mixPage([])).on(FAVORITES, mixPage([]))
     api.on(PLAYLISTS, { items: [], total: 0, totalPages: 1 })
+    api.on('GET /users/nelly/channels', { items: [], total: 0, totalPages: 1 })
+    api.on('GET /users/nelly/followed-channels', { items: [] })
     const { wrapper, click } = await render(CollectionView, { as: anAccount() })
     expect(wrapper.findAll('select')).toHaveLength(1)
     expect(wrapper.text()).toContain("Aucun mix pour l'instant.")
+    await click('Chaînes (0)')
+    expect(wrapper.text()).toContain('Aucune chaîne')
     await click('Playlists (0)')
     expect(wrapper.text()).toContain("Aucune playlist pour l'instant.")
   })

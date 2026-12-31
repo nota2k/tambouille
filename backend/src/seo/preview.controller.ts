@@ -83,6 +83,19 @@ export class PreviewController {
     );
   }
 
+  @Get('channels/:username/:slug')
+  channel(
+    @Param('username') username: string,
+    @Param('slug') slug: string,
+    @Req() request: Request,
+    @Res() response: Response,
+    @Headers('if-none-match') ifNoneMatch?: string,
+  ) {
+    return this.serve(request, response, ifNoneMatch, (context) =>
+      this.previewService.channel(username, slug, context),
+    );
+  }
+
   private async serve(
     request: Request,
     response: Response,
@@ -94,7 +107,7 @@ export class PreviewController {
       site: siteBaseUrl(),
     });
     const html = buildPreviewHtml(page);
-    const etag = `W/"${createHash('sha1').update(html).digest('base64url')}"`;
+    const etag = `W/"${createHash('sha256').update(html).digest('base64url')}"`;
 
     response.setHeader('Cache-Control', `public, max-age=${MAX_AGE_SECONDS}`);
     response.setHeader('ETag', etag);

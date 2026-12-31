@@ -11,6 +11,7 @@ import { usePlayerStore } from '@/stores/player'
 import type {
   AuthorSummary,
   AuthUser,
+  Channel,
   Comment,
   Mix,
   MixListResponse,
@@ -155,6 +156,8 @@ export function aMix(over: Partial<Mix> = {}): Mix {
     tags: [],
     tracklist: [],
     createdAt: '2026-01-15T12:00:00.000Z',
+    publishedAt: '2026-01-15T12:00:00.000Z',
+    channel: null,
     updatedAt: '2026-01-15T12:00:00.000Z',
     userId: 'u1',
     user: author(),
@@ -177,6 +180,23 @@ export function aPlaylist(over: Partial<PlaylistSummary> = {}): PlaylistSummary 
     user: author(),
     mixesCount: 0,
     coverUrls: [],
+    ...over,
+  }
+}
+
+export function aChannel(over: Partial<Channel> = {}): Channel {
+  return {
+    id: 'c1',
+    title: 'Nuits blanches',
+    slug: 'nuits-blanches',
+    description: null,
+    createdAt: '2026-01-15T12:00:00.000Z',
+    coverUrl: null,
+    user: author(),
+    mixesCount: 0,
+    followersCount: 0,
+    isFollowing: false,
+    source: null,
     ...over,
   }
 }

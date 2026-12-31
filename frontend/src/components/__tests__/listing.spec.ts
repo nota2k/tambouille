@@ -53,6 +53,16 @@ describe('les cartes de mix', () => {
     expect(wrapper.text()).toMatch(/Ron Trent\s*— importé par\s*Nelly/)
   })
 
+  it('MixListItem mène à la chaîne, et la tait sur la page de celle-ci', async () => {
+    const channel = { id: 'c1', title: 'Nuits blanches', slug: 'nuits-blanches' }
+    const { wrapper } = await render(MixListItem, { props: { mix: aMix({ channel }) } })
+    const link = wrapper.findAll('a').find((a) => a.text() === 'Nuits blanches')
+    expect(link?.attributes('href')).toBe('/chaines/nelly/nuits-blanches')
+
+    await wrapper.setProps({ showPublished: true })
+    expect(wrapper.text()).not.toContain('Nuits blanches')
+  })
+
   it('MixMiniCard, MixSlider et MixGrid lancent le mix choisi', async () => {
     const mini = await render(MixMiniCard, { props: { mix } })
     await mini.click('Lire ce mix')

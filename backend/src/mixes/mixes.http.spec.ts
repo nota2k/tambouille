@@ -13,6 +13,7 @@ import { MixesController } from './mixes.controller';
 import { MixesService } from './mixes.service';
 import { CoverImportService } from './cover-import.service';
 import { MixSourceService } from './mix-source.service';
+import { ChannelSyncService } from '../channels/channel-sync.service';
 import { IncongruesSyncService } from '../incongrues/incongrues.sync.service';
 import {
   monterControleurs,
@@ -43,6 +44,7 @@ describe('MixesController, par ses routes', () => {
     remove: jest.fn(),
   };
   const source = { refetch: jest.fn() };
+  const channelSync = { refreshDue: jest.fn() };
   const incongrues = { syncAllRattrapageHoraire: jest.fn() };
 
   const r2PublicUrl = process.env.R2_PUBLIC_URL;
@@ -56,6 +58,7 @@ describe('MixesController, par ses routes', () => {
         { provide: CoverImportService, useValue: {} },
         { provide: MixSourceService, useValue: source },
         { provide: IncongruesSyncService, useValue: incongrues },
+        { provide: ChannelSyncService, useValue: channelSync },
       ],
     );
   });

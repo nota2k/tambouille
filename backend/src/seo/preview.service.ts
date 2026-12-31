@@ -6,6 +6,11 @@ import {
   type MediaBases,
 } from '../common/audio-source';
 import {
+  CHANNEL_COVER_SELECT,
+  channelCover,
+  channelPageUrl,
+} from '../channels/channel-public';
+import {
   previewDescription,
   SITE_NAME,
   type PreviewPage,
@@ -278,6 +283,57 @@ export class PreviewService {
         numTracks: count,
         ...(playlist.description ? { description: playlist.description } : {}),
         author: { '@type': 'Person', name: playlist.user.displayName },
+      },
+    };
+  }
+
+  async channel(
+    username: string,
+    slug: string,
+    context: PreviewContext,
+  ): Promise<PreviewPage> {
+    const channel = await this.prisma.channel.findFirst({
+      where: {
+        slug,
+        user: { username: { equals: username, mode: 'insensitive' } },
+      },
+      select: {
+        title: true,
+        slug: true,
+        description: true,
+        user: { select: { username: true, displayName: true } },
+        _count: { select: { mixes: true } },
+        ...CHANNEL_COVER_SELECT,
+      },
+    });
+    if (!channel) throw new NotFoundException("Cette chaîne n'existe pas");
+
+    const url = channelPageUrl(
+      context.site,
+      channel.user.username,
+      channel.slug,
+    );
+    const cover = channelCover(channel);
+    const image = cover ? publicMediaUrl(cover, context.bases) : null;
+    const auteur = channel.user.displayName;
+
+    return {
+      title: `${channel.title}, une chaîne de ${auteur}`,
+      description: previewDescription(
+        channel.description,
+        `Une chaîne de ${auteur} sur ${SITE_NAME}, ${channel._count.mixes} mix à écouter.`,
+      ),
+      canonical: url,
+      image,
+      type: 'music.playlist',
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'PodcastSeries',
+        name: channel.title,
+        url,
+        ...(channel.description ? { description: channel.description } : {}),
+        ...(image ? { image } : {}),
+        author: { '@type': 'Person', name: auteur },
       },
     };
   }

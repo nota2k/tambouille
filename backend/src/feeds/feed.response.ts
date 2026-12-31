@@ -19,7 +19,7 @@ const MAX_AGE_SECONDS = 900;
  * aucun changement ne peut se cacher.
  */
 function etagOf(xml: string): string {
-  return `W/"${createHash('sha1').update(xml).digest('base64url')}"`;
+  return `W/"${createHash('sha256').update(xml).digest('base64url')}"`;
 }
 
 /**

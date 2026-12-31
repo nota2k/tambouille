@@ -67,6 +67,10 @@
   RewriteCond %{ENV:ROBOT_APERCU} =1
   RewriteRule ^playlists/([^/]+)/?$ https://api.tambouille.pantagruweb.club/api/preview/playlists/$1 [R=302,L]
 
+  # Deux segments, comme un mix : `/chaines/<compte>/<slug>/edit` n'en a pas.
+  RewriteCond %{ENV:ROBOT_APERCU} =1
+  RewriteRule ^chaines/([^/]+)/([^/]+)/?$ https://api.tambouille.pantagruweb.club/api/preview/channels/$1/$2 [R=302,L]
+
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   # Un fichier manquant sous /assets/ doit rester un 404. Lui servir index.html

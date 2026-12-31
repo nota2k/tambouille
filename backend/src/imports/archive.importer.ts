@@ -77,7 +77,11 @@ const archiveFile = z.object({
 const archivePayload = z.object({
   files: z.array(archiveFile).nullish(),
   metadata: z
-    .object({ creator: chaineSeulement, description: chaineSeulement })
+    .object({
+      creator: chaineSeulement,
+      description: chaineSeulement,
+      publicdate: chaineSeulement,
+    })
     .nullish(),
 });
 
@@ -162,6 +166,12 @@ export function parseLength(raw: unknown): number | undefined {
   if (parts.some((part) => !Number.isFinite(part))) return undefined;
   const seconds = parts.reduce((acc, part) => acc * 60 + part, 0);
   return seconds > 0 ? Math.round(seconds) : undefined;
+}
+
+/** « 2015-03-02 10:00:00 », en UTC sans le dire : lue telle quelle, elle
+ *  serait prise pour l'heure du serveur. */
+function dateUtc(brute?: string | null): string | undefined {
+  return brute ? `${brute.trim().replace(' ', 'T')}Z` : undefined;
 }
 
 export function extractIdentifier(url: URL): string | null {
@@ -300,7 +310,8 @@ export class ArchiveImporter implements SourceImporter {
 
     const payload = await this.readMetadata(identifier);
     const metadata = payload.metadata ?? {};
-    const item = parseArchiveItem(identifier, payload).find(
+    const items = parseArchiveItem(identifier, payload);
+    const item = items.find(
       (candidate) => candidate.ref === encodeRef('archive', value),
     );
     if (!item) {
@@ -327,6 +338,12 @@ export class ArchiveImporter implements SourceImporter {
       sourceRef: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(fileName)}`,
       sourceLabel: 'Archive.org',
       sourcePageUrl: `https://archive.org/details/${encodeURIComponent(identifier)}`,
+      // La date de mise en ligne vaut pour l'item entier. Sur un item à
+      // plusieurs fichiers, elle daterait du premier jour un fichier ajouté
+      // hier : on préfère n'en donner aucune.
+      ...(items.length > 1
+        ? { sourcePageIsList: true }
+        : { publishedAt: dateUtc(metadata.publicdate) }),
     };
   }
 

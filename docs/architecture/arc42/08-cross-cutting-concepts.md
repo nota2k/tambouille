@@ -43,4 +43,5 @@ recrée pas.
 ## Pannes des voisins
 
 Une source en panne n'empêche pas d'afficher une page. Le module `veille` garde le dernier
-instantané de chaque source pendant une heure, et note l'erreur.
+instantané de chaque source pendant une heure, et note l'erreur. Le module `channels` fait de même
+pour les sources reliées, et son verrou est en base.

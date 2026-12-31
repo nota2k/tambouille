@@ -58,6 +58,8 @@ function createPrismaMock() {
     follow: {
       findMany: jest.fn(),
     },
+    channel: { findUnique: jest.fn() },
+    channelFollow: { findMany: jest.fn().mockResolvedValue([]) },
     deletedSource: {
       upsert: jest.fn(),
     },
@@ -249,6 +251,7 @@ describe('MixesService', () => {
           tracklist: JSON.stringify(IMPORT.tracklist),
         }),
         expect.anything(),
+        false,
       );
     });
 
@@ -312,9 +315,22 @@ describe('MixesService', () => {
         undefined,
         IMPORT.coverSourceUrl,
       );
-      expect(creer).toHaveBeenCalledWith(USER_ID, expect.anything(), {
-        coverUrl: 'covers/importee.webp',
-      });
+      expect(creer).toHaveBeenCalledWith(
+        USER_ID,
+        expect.anything(),
+        { coverUrl: 'covers/importee.webp' },
+        false,
+      );
+    });
+
+    it('range dans la chaîne et marque ce qui arrive seul', async () => {
+      await service.createFromImport(USER_ID, IMPORT, 'c1');
+      expect(creer).toHaveBeenCalledWith(
+        USER_ID,
+        expect.objectContaining({ channelId: 'c1' }),
+        expect.anything(),
+        true,
+      );
     });
 
     it('crée le mix même quand la pochette ne peut pas être récupérée', async () => {
@@ -649,7 +665,80 @@ describe('MixesService', () => {
    * popularity ordering would sink every imported mix below every uploaded one forever,
    * by a number it is no longer allowed to earn.
    */
+  describe('la chaîne et la date de parution', () => {
+    const DEPOT = {
+      title: 'A mix',
+      sourceType: 'remote' as const,
+      sourceRef: 'https://a.test/x.mp3',
+    };
+    const ecrit = () =>
+      (callArg(prisma.mix.create) as { data: Record<string, unknown> }).data;
+
+    it.each([
+      [
+        'une date passée',
+        '2015-03-01T10:00:00Z',
+        new Date('2015-03-01T10:00:00Z'),
+      ],
+      ['aucune date', undefined, undefined],
+      ['une date illisible', 'hier soir', undefined],
+      ['une date future', '2999-01-01', undefined],
+      ['une année absurde', '0015-01-01', undefined],
+    ])('%s', async (_nom, publishedAt, attendu) => {
+      await service.create(USER_ID, { ...DEPOT, publishedAt }, {});
+      // `undefined` laisse la base mettre la date de dépôt.
+      expect(ecrit().publishedAt).toEqual(attendu);
+    });
+
+    it('range un mix dans une chaîne du compte, l’y change et l’en sort', async () => {
+      prisma.channel.findUnique.mockResolvedValue({ userId: USER_ID });
+      await service.create(USER_ID, { ...DEPOT, channelId: 'c1' }, {});
+      expect(ecrit().channelId).toBe('c1');
+
+      prisma.mix.findUnique.mockResolvedValue(mixRow({ userId: USER_ID }));
+      await service.update(MIX_ID, USER_ID, { channelId: 'c2' });
+      await service.update(MIX_ID, USER_ID, { channelId: '' });
+      await service.update(MIX_ID, USER_ID, { title: 'T' });
+      expect(
+        [0, 1, 2].map(
+          (appel) =>
+            (
+              callArg(prisma.mix.update, appel) as {
+                data: { channelId?: string | null };
+              }
+            ).data.channelId,
+        ),
+      ).toEqual(['c2', null, undefined]);
+    });
+
+    it.each([
+      ['d’un autre compte', { userId: 'autre' }, ForbiddenException],
+      ['inconnue', null, NotFoundException],
+    ])('refuse une chaîne %s sans rien écrire', async (_nom, chaine, refus) => {
+      prisma.channel.findUnique.mockResolvedValue(chaine);
+      prisma.mix.findUnique.mockResolvedValue(mixRow({ userId: USER_ID }));
+      await expect(
+        service.create(USER_ID, { ...DEPOT, channelId: 'c1' }, {}),
+      ).rejects.toBeInstanceOf(refus);
+      await expect(
+        service.update(MIX_ID, USER_ID, { channelId: 'c1' }),
+      ).rejects.toBeInstanceOf(refus);
+      expect(prisma.mix.create).not.toHaveBeenCalled();
+      expect(prisma.mix.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('listFollowingFeed — ordered by recency', () => {
+    it('réunit comptes et chaînes en une requête, même sans aucun compte suivi', async () => {
+      prisma.follow.findMany.mockResolvedValue([]);
+      prisma.channelFollow.findMany.mockResolvedValue([{ channelId: 'c1' }]);
+      await service.listFollowingFeed(USER_ID, {});
+      expect(prisma.mix.findMany).toHaveBeenCalledTimes(1);
+      expect(callArg(prisma.mix.findMany)).toMatchObject({
+        where: { OR: [{ userId: { in: [] } }, { channelId: { in: ['c1'] } }] },
+      });
+    });
+
     beforeEach(() => {
       prisma.follow.findMany.mockResolvedValue([
         { followingId: 'followed-user' },
@@ -1155,7 +1244,12 @@ describe('MixesService', () => {
 
       expect(prisma.mix.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { OR: [{ sourceRef: '/Notamusic/antimythes/' }] },
+          where: {
+            AND: [
+              { OR: [{ sourceRef: '/Notamusic/antimythes/' }] },
+              { OR: [{ importedAutomatically: false }] },
+            ],
+          },
         }),
       );
     });
@@ -1171,13 +1265,28 @@ describe('MixesService', () => {
       expect(prisma.mix.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            OR: [
-              { sourceRef: 'https://cdn/a.mp3' },
-              { sourcePageUrl: 'https://ouiedire.net/e/54' },
+            AND: [
+              {
+                OR: [
+                  { sourceRef: 'https://cdn/a.mp3' },
+                  { sourcePageUrl: 'https://ouiedire.net/e/54' },
+                ],
+              },
+              { OR: [{ importedAutomatically: false }] },
             ],
           },
         }),
       );
+    });
+
+    it('compte le relais automatique du compte lui-même, pas celui des autres', async () => {
+      await service.findBySource('/a/b/', undefined, USER_ID);
+      const { where } = callArg(prisma.mix.findFirst) as {
+        where: { AND: unknown[] };
+      };
+      expect(where.AND[1]).toEqual({
+        OR: [{ importedAutomatically: false }, { userId: USER_ID }],
+      });
     });
 
     it('rend le plus ancien quand plusieurs mix partagent la source', async () => {

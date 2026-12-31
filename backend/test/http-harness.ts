@@ -48,7 +48,7 @@ export async function monterControleurs(
   return new Client(app, module.get(JwtService).sign({ sub: USER_ID }));
 }
 
-type Methode = 'get' | 'post' | 'patch' | 'delete';
+type Methode = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 export class Client {
   constructor(

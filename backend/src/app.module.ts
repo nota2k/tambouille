@@ -8,6 +8,7 @@ import { PlaylistsModule } from './playlists/playlists.module';
 import { CommentsModule } from './comments/comments.module';
 import { MixcloudModule } from './mixcloud/mixcloud.module';
 import { ImportsModule } from './imports/imports.module';
+import { ChannelsModule } from './channels/channels.module';
 import { FeedsModule } from './feeds/feeds.module';
 import { SeoModule } from './seo/seo.module';
 import { VeilleModule } from './veille/veille.module';
@@ -21,6 +22,7 @@ import { IncongruesModule } from './incongrues/incongrues.module';
     UsersModule,
     MixesModule,
     PlaylistsModule,
+    ChannelsModule,
     CommentsModule,
     MixcloudModule,
     ImportsModule,

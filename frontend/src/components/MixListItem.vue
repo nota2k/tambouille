@@ -2,8 +2,9 @@
 import { computed } from 'vue'
 import { usePlayerStore } from '@/stores/player'
 import { mediaSrcset, mediaUrl } from '@/utils/media'
-import { mixRoute } from '@/utils/routes'
+import { channelRoute, mixRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
+import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
 import { mixCredit } from '@/composables/useMixCredit'
 import WaveformPlayer from '@/components/WaveformPlayer.vue'
@@ -14,7 +15,14 @@ import { mixEmbedUrl, mixShareUrl } from '@/utils/share'
 import { HAUTEUR_EMBED_MIX } from '@/utils/embed'
 import type { Mix } from '@/types'
 
-const props = defineProps<{ mix: Mix }>()
+const props = defineProps<{
+  mix: Mix
+  /**
+   * Sur la page d'une chaîne : dire quand l'épisode est paru, puisque c'est ce
+   * qui la range, et taire le nom de la chaîne, que la page porte déjà.
+   */
+  showPublished?: boolean
+}>()
 const playerStore = usePlayerStore()
 
 const duration = computed(() => formatDuration(props.mix.durationSec))
@@ -126,6 +134,21 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
              personne n'a écouté le dit. -->
         <span aria-hidden="true">·</span>
         <span>{{ mix.playsCount }} {{ mix.playsCount > 1 ? 'écoutes' : 'écoute' }}</span>
+        <template v-if="showPublished">
+          <span aria-hidden="true">·</span>
+          <span>paru le {{ formatDate(mix.publishedAt) }}</span>
+        </template>
+        <template v-else-if="mix.channel">
+          <span aria-hidden="true">·</span>
+          <span>
+            dans la chaîne
+            <RouterLink
+              :to="channelRoute({ ...mix.channel, user: mix.user })"
+              class="relative z-10 font-bold hover:underline"
+              >{{ mix.channel.title }}</RouterLink
+            >
+          </span>
+        </template>
       </p>
 
       <WaveformPlayer :mix="mix" class="relative z-10 mt-2" />

@@ -109,6 +109,13 @@ describe('PodcastImporter.refetch', () => {
     expect(safeFetch).toHaveBeenCalledTimes(1);
   });
 
+  it('dit que l’adresse du flux ne désigne pas l’épisode', async () => {
+    // Sans quoi le contrôle de doublon refuserait tout épisode après le premier.
+    const mix = await new PodcastImporter().refetch(new URL(FEED), AUDIO);
+    expect(mix.sourcePageIsList).toBe(true);
+    expect(new Date(mix.publishedAt!).getUTCFullYear()).toBe(2025);
+  });
+
   it("répond 404 quand l'épisode a quitté le flux", async () => {
     await expect(
       new PodcastImporter().refetch(
@@ -138,7 +145,25 @@ describe('ArchiveImporter.refetch', () => {
       sourceRef,
     );
     expect(mix.sourceRef).toBe(sourceRef);
+    // Vingt morceaux partagent cette page : elle n'en désigne aucun, et sa
+    // date de mise en ligne n'en date aucun.
+    expect(mix.sourcePageIsList).toBe(true);
+    expect(mix.publishedAt).toBeUndefined();
     expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('laisse la page désigner le mix quand l’item n’a qu’un fichier', async () => {
+    (safeFetch as jest.Mock).mockResolvedValue({
+      body: Buffer.from(
+        JSON.stringify({
+          files: [{ name: 'seul.mp3', format: 'VBR MP3' }],
+          metadata: { publicdate: '2015-03-02 10:00:00' },
+        }),
+      ),
+    });
+    const mix = await new ArchiveImporter().importItem('un-item/seul.mp3');
+    expect(mix.sourcePageIsList).toBeUndefined();
+    expect(mix.publishedAt).toBe('2015-03-02T10:00:00Z');
   });
 
   it('dit le message commun quand le fichier a quitté l’item', async () => {

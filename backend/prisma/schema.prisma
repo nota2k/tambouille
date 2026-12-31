@@ -75,6 +75,9 @@ model User {
 
   deletedSources DeletedSource[]
 
+  channels         Channel[]
+  followedChannels ChannelFollow[]
+
   @@map("users")
 }
 
@@ -136,8 +139,20 @@ model Mix {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  /// Quand l'épisode est paru chez sa source, ou la date de dépôt à défaut.
+  /// N'ordonne que les chaînes et leur flux : le reste du site suit `createdAt`,
+  /// qui dit « ce qui vient d'arriver ici ».
+  publishedAt           DateTime @default(now())
+  /// Arrivé seul depuis la source d'une chaîne. Un tel mix n'empêche aucun
+  /// AUTRE compte de publier le même épisode, à commencer par son auteur.
+  importedAutomatically Boolean  @default(false)
+
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Supprimer une chaîne garde ses mix : ils en sortent.
+  channelId String?
+  channel   Channel? @relation(fields: [channelId], references: [id], onDelete: SetNull)
 
   tracklist     TracklistEntry[]
   favorites     Favorite[]
@@ -148,7 +163,83 @@ model Mix {
   @@unique([userId, slug])
   @@index([userId])
   @@index([createdAt])
+  @@index([channelId, publishedAt])
   @@map("mixes")
+}
+
+/// Une émission suivie, dans un compte. Ses mix appartiennent tous au compte de
+/// la chaîne : c'est `MixesService` qui le garantit, à l'écriture.
+model Channel {
+  id          String   @id @default(uuid())
+  title       String
+  /// Figé à la création, comme celui d'un mix : des clients sont abonnés.
+  slug        String
+  description String?
+  /// Clé R2. Null : la page montre la pochette du dernier mix paru.
+  coverUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  mixes   Mix[]
+  follows ChannelFollow[]
+  source  ChannelSource?
+
+  @@unique([userId, slug])
+  @@map("channels")
+}
+
+model ChannelFollow {
+  userId    String
+  channelId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, channelId])
+  @@index([channelId])
+  @@map("channel_follows")
+}
+
+/// La source qui remplit une chaîne. Une au plus par chaîne.
+model ChannelSource {
+  id        String   @id @default(uuid())
+  channelId String   @unique
+  url       String
+  label     String
+  linkedAt  DateTime @default(now())
+  /// Avancée AVANT chaque lecture, par une mise à jour conditionnelle : c'est
+  /// elle qui tient la borne d'une lecture par heure.
+  fetchedAt DateTime @default(now())
+  /// Le dernier échec. Servi au seul titulaire de la chaîne.
+  lastError String?
+
+  channel Channel             @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  items   ChannelSourceItem[]
+
+  @@index([fetchedAt])
+  @@map("channel_sources")
+}
+
+/// Le registre des épisodes vus dans une source. `status` vaut `connu` (déjà
+/// paru à la liaison), `en_cours`, `importe` ou `echec`. Un mix supprimé garde
+/// sa ligne : c'est ce qui l'empêche de revenir.
+model ChannelSourceItem {
+  id              String   @id @default(uuid())
+  channelSourceId String
+  /// `SourceItem.ref`, la seule identité d'un épisode chez sa source.
+  ref             String
+  status          String
+  attempts        Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  channelSource ChannelSource @relation(fields: [channelSourceId], references: [id], onDelete: Cascade)
+
+  @@unique([channelSourceId, ref])
+  @@map("channel_source_items")
 }
 
 model Playlist {

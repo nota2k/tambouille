@@ -258,6 +258,32 @@ Le jeton expire au bout de 24 h — passé ce délai, une vérification en atten
 synchronisés ; `DELETE /users/me/incongrues` délie et remet tout à zéro, à
 tout moment, vérifié ou non.
 
+## Les chaînes reliées à une source
+
+Une chaîne peut se remplir seule depuis une émission publiée ailleurs. Le module
+`channels` s'en charge, sans planificateur : ce sont les visites qui relancent la
+lecture, sans l'attendre. `GET /mixes` relit toutes les sources en retard, la page
+et le flux d'une chaîne ne relisent que la sienne.
+
+| Borne | Valeur | Constante |
+|---|---|---|
+| Relecture d'une source | une fois par heure au plus | `REFRESH_INTERVAL_MS` |
+| Sources lues par passage | 10 | `MAX_SOURCES_PER_PASS` |
+| Épisodes importés par source et par passage | 5 | `MAX_ITEMS_PER_PASS` |
+| Essais pour un épisode en échec | 5 | `MAX_ATTEMPTS` |
+| Sources reliées par compte | 10 | `MAX_SOURCES_PER_USER` |
+
+Relier une source inscrit ses épisodes actuels au registre `channel_source_items`
+sans rien importer. Seuls les suivants deviennent des mix. Un épisode daté de plus
+de sept jours avant la liaison est tenu pour ancien : il s'importe à la main.
+
+Le verrou est en base, et non en mémoire. Deux processus peuvent donc lire la même
+source sans créer deux fois le même mix. Un mix supprimé ne revient pas, puisque son
+épisode reste au registre.
+
+Un mix arrivé par ce chemin porte `importedAutomatically`. Il ne bloque pas les autres
+comptes : l'auteur de l'émission peut toujours publier son épisode.
+
 ## Les fournées, côté backend
 
 Le flux `/api/fournees/:numero/rss` lit les fichiers markdown de fournée. Ils

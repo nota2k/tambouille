@@ -26,7 +26,7 @@ export class SitemapController {
     @Headers('if-none-match') ifNoneMatch?: string,
   ): Promise<void> {
     const xml = await this.sitemapService.build(siteBaseUrl());
-    const etag = `W/"${createHash('sha1').update(xml).digest('base64url')}"`;
+    const etag = `W/"${createHash('sha256').update(xml).digest('base64url')}"`;
 
     response.setHeader('Cache-Control', `public, max-age=${MAX_AGE_SECONDS}`);
     response.setHeader('ETag', etag);

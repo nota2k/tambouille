@@ -1,5 +1,5 @@
 import type { RouteLocationNamedRaw } from 'vue-router'
-import type { Mix } from '@/types'
+import type { Channel, Mix } from '@/types'
 
 /**
  * Où vit un mix, en un seul endroit.
@@ -30,4 +30,25 @@ export function mixRoute(mix: MixLocalisable): RouteLocationNamedRaw {
 /** L'adresse de son formulaire d'édition. */
 export function mixEditRoute(mix: MixLocalisable): RouteLocationNamedRaw {
   return { name: 'mix-edit', params: { username: mix.user.username, slug: mix.slug } }
+}
+
+/** Une chaîne se désigne comme un mix : son slug n'est unique que par compte. */
+export type ChannelLocalisable = Pick<Channel, 'slug'> & {
+  user: Pick<Channel['user'], 'username'>
+}
+
+/** L'adresse publique d'une chaîne. */
+export function channelRoute(channel: ChannelLocalisable): RouteLocationNamedRaw {
+  return {
+    name: 'channel-detail',
+    params: { username: channel.user.username, slug: channel.slug },
+  }
+}
+
+/** L'adresse de son formulaire d'édition. */
+export function channelEditRoute(channel: ChannelLocalisable): RouteLocationNamedRaw {
+  return {
+    name: 'channel-edit',
+    params: { username: channel.user.username, slug: channel.slug },
+  }
 }

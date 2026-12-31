@@ -31,6 +31,16 @@ export interface MixImport {
   sourceRef: string;
   sourceLabel: string;
   sourcePageUrl?: string;
+  /**
+   * Vrai quand `sourcePageUrl` est commune à plusieurs mix : l'adresse d'un
+   * flux, ou celle d'un item à plusieurs fichiers. Elle ne dit alors pas DE
+   * QUEL mix il s'agit, et le contrôle de doublon ne doit pas s'y fier : dès le
+   * premier épisode en ligne, il refuserait tous les autres.
+   */
+  sourcePageIsList?: boolean;
+  /** Quand la source dit l'avoir publié, telle qu'elle l'écrit. Voir
+   *  `dateDeParution` pour ce qu'on en garde. */
+  publishedAt?: string;
 }
 
 export interface SourceImporter {

@@ -52,6 +52,8 @@ export class UpdateMixDto extends zodDto(
        * un fichier envoyé dans la même requête l'emporte.
        */
       coverSourceUrl: z.string().max(2048).optional(),
+      /** Une chaîne du compte ; vide, le mix sort de la sienne. */
+      channelId: z.literal('').or(z.uuid()).optional(),
     })
     .refine(sourceRefLisible, SOURCE_REF_INVALIDE),
 ) {}
