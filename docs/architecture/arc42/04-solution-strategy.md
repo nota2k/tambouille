@@ -9,4 +9,4 @@
 | Un importeur par source, derrière la même interface | Ajouter une source ne touche pas aux autres |
 | Les fournées en fichiers Markdown, pas en base | Elles s'écrivent et se relisent comme du texte |
 | Aucune file d'attente ni tâche planifiée dans l'API | Une visite ou un appel de n8n déclenche les relectures |
-| Déploiement à chaque fusion sur `main` | La production ne prend pas de retard sur le code |
+| La production sert une version étiquetée, plus les fournées de `main` | On fusionne sans montrer, et un retour arrière a un nom |

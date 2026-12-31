@@ -42,7 +42,8 @@ n'est jamais recalculé, un titre corrigé ne déplace donc pas la fournée.
 
 Le bandeau apparaît et disparaît tout seul à ses dates, sans redéploiement.
 Le publier une première fois demande en revanche un déploiement, puisque le
-fichier est embarqué dans le bundle.
+fichier est embarqué dans le bundle. Il part de lui-même quand le fichier est
+poussé sur `main`, sans attendre une version ni embarquer le code en attente.
 
 `display: false` le retire quoi qu'en disent les dates. Absent, il vaut `true`,
 et une valeur qui n'est ni l'un ni l'autre fait échouer la CI plutôt que de

@@ -11,6 +11,19 @@ validation:
   data_files: vitest
 ```
 
+### Livraison par version (local/ADR-0002-livraison-par-version)
+
+```yaml
+delivery:
+  target: platform
+  environments: [{ name: production, trigger: tag }]
+  release_tool: release-please
+  release_notes: changelog
+  registry: none
+deployment:
+  manifests: deploy/
+```
+
 ### Record architecture decisions (ontrack-engineering/ADR-0001-record-architecture-decisions)
 
 ```yaml
@@ -91,19 +104,6 @@ forge:
 ```
 
 - Pin an action to the commit its tag points to, read from the action's repository (`git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`, the `^{}` line for an annotated tag), never from memory; when you cannot read it, write no SHA and say which pins are missing.
-
-### Delivery (ontrack-engineering/ADR-0012-delivery)
-
-```yaml
-delivery:
-  target: platform
-  environments: [{ name: production, trigger: merge }]
-  release_tool: none
-  release_notes: none
-  registry: none
-deployment:
-  manifests: deploy/
-```
 
 ### Frontend (ontrack-engineering/ADR-0013-frontend)
 

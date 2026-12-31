@@ -141,10 +141,11 @@ Variables d'environnement (`backend/.env`) : `DATABASE_URL`, `JWT_SECRET`, `JWT_
 ⚠️ Pense à changer `JWT_SECRET` avant tout déploiement.
 
 Le déploiement en production est décrit dans [`backend/README.md`](backend/README.md) :
-il part de lui-même à chaque fusion sur `main`, derrière les trois vérifications,
-et n'aboutit que si le script lancé sur le serveur Plesk a réussi. Le
-déclenchement manuel reste disponible depuis *Actions › CI › Run workflow* : son
-entrée `ref` est le retour arrière. Les migrations partent avec le déploiement,
+fusionner sur `main` ne suffit pas. La production sert une version, que l'on
+publie en fusionnant la proposition tenue par release-please. Une fournée
+poussée sur `main`, elle, part aussitôt. Le déclenchement manuel reste
+disponible depuis *Actions › CI › Run workflow* : son entrée `ref` est le retour
+arrière. Les migrations partent avec le déploiement,
 avant le code : si elles échouent, l'ancien code reste en ligne.
 
 ### 3. Frontend

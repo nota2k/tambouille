@@ -9,16 +9,31 @@ migrations Prisma.
 
 ## Comment une version arrive en production
 
-Chaque fusion sur `main` part en production d'elle-même, derrière les trois
-vérifications. Le déclenchement manuel reste, depuis _Actions › CI › Run
-workflow_.
+Fusionner sur `main` ne met rien en ligne. **La production est une version, plus
+les fournées de `main`** ([ADR-0002 locale, livraison par version](../docs/adr/local/ADR-0002-livraison-par-version.md)).
+
+| Pour                          | Faire                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| publier ce qui attend         | fusionner la proposition « version X.Y.Z », que release-please tient à jour                                                 |
+| publier une fournée           | la pousser sur `main` : elle part seule, sur la version en ligne                                                            |
+| corriger en urgence           | fusionner le correctif, puis la proposition de version                                                                      |
+| corriger sans le reste        | tirer une branche de l'étiquette en ligne, corriger, la donner à `ref`, puis fusionner aussi le correctif dans `main`       |
+| revenir en arrière            | _Actions › CI › Run workflow_, avec l'étiquette précédente dans `ref`                                                       |
+| savoir ce qui tourne en ligne | ouvrir <https://tambouille.pantagruweb.club/version.txt>                                                                    |
+
+Un correctif parti par une branche et pas encore dans `main` disparaît à la
+version suivante.
 
 ```
 push sur main ──▶ backend · frontend · e2e          les trois vérifications
                     │
                     ▼  needs
+              release              tient la proposition de version,
+                    │              crée l'étiquette si elle est fusionnée
+                    ▼  si une version est créée, ou une fournée touchée
               deploy
                     │
+     assemble la version et les fournées de main (deploy/version.sh)
      construit les deux paquets sur le runner
                     │
      tar czf - (artefacts + deploy/plesk-deploy.sh)
@@ -36,7 +51,7 @@ push sur main ──▶ backend · frontend · e2e          les trois vérificat
                     │               touch tmp/restart.txt
                     │◀──── code de sortie du script ─┘
                     │
-     vérifie que l'API et le site répondent
+     vérifie que l'API et le site répondent, et version.txt
 ```
 
 Le serveur est un Plesk mutualisé (pastis-hosting). Tambouille y a son propre
@@ -81,10 +96,10 @@ recopier en `~/bin/tambouille-deploy-entry.sh` (mode 700).
 
 | Entrée | Effet                                                                                                                       |
 | ------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `ref`  | Déploie une référence précise. **C'est le retour arrière** : redéployer un commit connu-bon, sans rien révoquer ni réécrire |
+| `ref`  | Déploie une étiquette, une branche ou un commit. **C'est le retour arrière**. Vide, redéploie la dernière version           |
 
-Les trois vérifications testent la même référence que celle déployée. Deux
-limites au retour arrière :
+Les trois vérifications testent la même référence que celle déployée, et les
+fournées de `main` y sont posées. Deux limites au retour arrière :
 
 - **Les migrations ne reviennent pas.** Redéployer un ancien commit remet
   l'ancien code sur le schéma actuel. Sûr tant que les migrations ne font
@@ -142,7 +157,7 @@ la migration doit être rejouée —, avec la même option `--config`.
 
 Si une reprise de données doit s'intercaler entre deux migrations — une colonne
 à remplir avant qu'un `NOT NULL` ne la ferme —, la découper en deux
-déploiements.
+versions : tout ce qui attend sur `main` part d'un coup.
 
 ## Secrets
 
