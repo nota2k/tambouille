@@ -75,13 +75,18 @@ autre n'y est jamais passé. Quand tous y sont passés, le plus anciennement ser
 
 ### Requirement: Nouveautés groupées
 
-L'accueil MUST annoncer sous le menu les cinq derniers dépôts, du plus récent au plus ancien. Les mix
+L'accueil MUST annoncer les cinq derniers dépôts, du plus récent au plus ancien. Sur grand écran, ils
+MUST être en haut de la colonne de droite. Sur téléphone, ils MUST suivre directement le menu. Les mix
 déposés le même jour par un même compte dans une même émission MUST tenir sur une seule ligne, comme ceux
 qu'il dépose le même jour hors de toute émission.
 
 #### Scenario: Import et dépôt le même jour
 - **WHEN** un compte importe 34 mix dans une émission et qu'un autre dépose un mix
 - **THEN** les nouveautés montrent une ligne pour l'import, avec le nombre de mix, et une pour le mix
+
+#### Scenario: Visible dès l'arrivée
+- **WHEN** un visiteur ouvre l'accueil sur un ordinateur
+- **THEN** il voit les nouveautés sans faire défiler la page
 
 #### Scenario: Suivre une ligne
 - **WHEN** un visiteur choisit une ligne

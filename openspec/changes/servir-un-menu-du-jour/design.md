@@ -18,7 +18,7 @@ Motivation et suppositions : voir `proposal.md`. Ce que le code et les données 
 | S2 | Un tirage sur les mix seuls donnerait près de neuf places sur dix au compte qui a importé ses archives |
 | S3 | « Le Secret », 191 mix, éclipserait les 12 mix isolés du même compte |
 | S4 | Un délai fixe ne tient pas : à trois mix par jour, les 33 de Nelly sont tous servis en onze jours |
-| S5 | Un nouveau dépôt n'est visible que dans « Récents », ce qui peut décourager |
+| S5 | Le nombre est une constante. Plus de lignes repousseraient « Au hasard » vers le bas |
 | S6 | L'onglet « Récents » disparaît, puisque l'accueil n'est plus chronologique |
 
 ## Goals / Non-Goals
@@ -74,7 +74,11 @@ Trafic d'Influences » et mène à la playlist, ou au profil pour des mix isolé
 
 ### 5. À l'écran
 
-L'ordre devient : « À la une », « Au menu aujourd'hui », « Nouveautés », puis les sections du compte connecté.
+La colonne principale enchaîne « À la une », « Au menu aujourd'hui », puis les sections du compte connecté.
+Celle de droite s'ouvre sur « Nouveautés », avant « Au hasard », les tags et les contributeurs. Sous le
+menu, les nouveautés seraient en bas de page, et un nouveau dépôt passerait inaperçu. Sur téléphone, où
+il n'y a qu'une colonne, elles suivent directement le menu.
+
 Un mix à la une n'est pas répété dans le menu, qui en montre alors cinq. Les onglets deviennent « Au
 menu », « Récents » et « Plus écoutés ». Le menu garde les lignes actuelles : même
 format avec ou sans pochette. Si une des routes échoue, seule sa section disparaît.

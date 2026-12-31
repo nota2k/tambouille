@@ -1,7 +1,7 @@
 ---
 summary: >-
   L'accueil sert chaque jour six mix tirés au sort dans tout le catalogue, à parts égales entre
-  contributeurs. Les nouveautés passent dessous, une ligne par dépôt groupé.
+  contributeurs. Les nouveautés passent à côté, une ligne par dépôt groupé.
 ---
 
 Issue served: none
@@ -17,8 +17,13 @@ Cette liste doit donner envie d'écouter. La date de dépôt n'y aide pas, et la
 
 ## Décidé et supposé
 
-Tristan a décidé trois points le 31 décembre 2026 : la liste principale donne envie au lieu de
-raconter l'activité, elle vient d'un tirage au sort, et l'absence de pochette ne change rien.
+Tristan a décidé quatre points le 31 décembre 2026 :
+
+- la liste principale donne envie, au lieu de raconter l'activité ;
+- elle vient d'un tirage au sort ;
+- l'absence de pochette ne change rien ;
+- les nouveautés passent en haut de la colonne de droite.
+
 Le reste est supposé, à confirmer avec Nelly. `design.md` dit ce qu'un refus changerait.
 
 | # | Supposition |
@@ -27,13 +32,13 @@ Le reste est supposé, à confirmer avec Nelly. `design.md` dit ce qu'un refus c
 | S2 | L'égalité se fait entre contributeurs, quel que soit leur nombre de mix |
 | S3 | Chez un contributeur, chaque émission compte autant que l'ensemble de ses mix isolés |
 | S4 | Un mix ne revient qu'une fois servis tous les autres de la même émission, ou tous les autres mix isolés |
-| S5 | Les nouveautés restent sur l'accueil, sous le menu, en cinq lignes au plus |
+| S5 | Les nouveautés tiennent en cinq lignes au plus |
 | S6 | L'onglet « Récents » ouvre la liste complète, du plus récent au plus ancien |
 
 ## What Changes
 
 - « Au menu aujourd'hui » remplace « Derniers mix ».
-- « Nouveautés » suit le menu : les mix d'un même dépôt groupé y tiennent sur une ligne.
+- « Nouveautés » ouvre la colonne de droite : les mix d'un même dépôt groupé y tiennent sur une ligne.
 - « Au hasard » pioche dans tout le catalogue, et non plus parmi les mix déjà chargés.
 - Les tags et les contributeurs de la colonne viennent du menu, et non plus des derniers dépôts.
 - « Récents » devient une vraie liste paginée. Aujourd'hui, cet onglet ne montre que dix mix.

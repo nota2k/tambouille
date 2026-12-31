@@ -14,7 +14,7 @@
 ## 3. Accueil
 
 - [ ] 3.1 Remplacer « Derniers mix » par le menu, sans répéter la une ; vérifier au navigateur, sur ordinateur et téléphone, avec et sans pochette
-- [ ] 3.2 Ajouter « Nouveautés » ; vérifier les trois destinations d'une ligne
+- [ ] 3.2 Ajouter « Nouveautés » en haut de la colonne de droite, et après le menu sur téléphone ; vérifier les deux écrans et les trois destinations d'une ligne
 - [ ] 3.3 Brancher « Au hasard » sur sa route, et la colonne sur le menu ; vérifier par test
 - [ ] 3.4 Ajouter l'onglet « Au menu » et paginer « Récents » ; vérifier au clavier et au navigateur
 - [ ] 3.5 Faire disparaître seule une section en échec ; vérifier par un test par route
