@@ -50,8 +50,8 @@ export class MailService implements OnModuleInit {
     const host = this.required('SMTP_HOST');
     const from = this.required('SMTP_FROM');
 
-    // Defaulted rather than required, because production may be relying on
-    // the default: o2switch's submission port is 465, which is implicit TLS.
+    // Defaulted rather than required: 465 is implicit TLS, the safe choice,
+    // and the port production uses (Resend).
     const rawPort = this.config.get<string>('SMTP_PORT') ?? '465';
     const port = Number(rawPort);
     if (!Number.isInteger(port) || port <= 0 || port > 65535) {
