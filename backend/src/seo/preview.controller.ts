@@ -107,7 +107,7 @@ export class PreviewController {
       site: siteBaseUrl(),
     });
     const html = buildPreviewHtml(page);
-    const etag = `W/"${createHash('sha1').update(html).digest('base64url')}"`;
+    const etag = `W/"${createHash('sha256').update(html).digest('base64url')}"`;
 
     response.setHeader('Cache-Control', `public, max-age=${MAX_AGE_SECONDS}`);
     response.setHeader('ETag', etag);

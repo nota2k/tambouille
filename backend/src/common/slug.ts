@@ -33,7 +33,8 @@ export function slugifierTitre(titre: string, repli = REPLI): string {
     // Tout ce qui n'est ni lettre latine ni chiffre devient une coupure : c'est
     // plus sûr que d'énumérer la ponctuation, qui est ici sans limite.
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    // Un seul tiret à chaque bout : la ligne d'avant les a déjà réunis.
+    .replace(/^-|-$/g, '');
 
   if (!brut) return repli;
 
