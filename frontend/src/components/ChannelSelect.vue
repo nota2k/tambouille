@@ -119,7 +119,7 @@ onMounted(async () => {
       <p class="mt-1.5 text-xs text-tambouille-muted">
         Description, pochette et source s'ajoutent ensuite depuis la page de la chaîne.
       </p>
-      <p v-if="error" class="mt-1.5 text-sm text-red-400">{{ error }}</p>
+      <p v-if="error" class="mt-1.5 text-sm text-red-700" role="alert">{{ error }}</p>
     </template>
   </div>
 </template>

@@ -105,17 +105,23 @@ watch(() => [route.params.username, route.params.slug], load)
           v-if="channel.coverUrl"
           :src="mediaUrl(channel.coverUrl)"
           decoding="async"
-          class="mx-auto aspect-square w-48 shrink-0 object-cover sm:mx-0"
+          class="mx-auto aspect-square w-48 shrink-0 self-start object-cover sm:mx-0"
           alt=""
         />
         <div
           v-else
-          class="mx-auto aspect-square w-48 shrink-0 bg-tambouille-surface-hover sm:mx-0"
-        />
+          class="mx-auto flex aspect-square w-48 shrink-0 items-center justify-center self-start bg-tambouille-surface-hover text-tambouille-faint sm:mx-0"
+        >
+          <svg viewBox="0 0 24 24" class="h-12 w-12 fill-current" aria-hidden="true">
+            <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z" />
+          </svg>
+        </div>
 
         <div class="min-w-0 flex-1">
           <p class="text-xs uppercase tracking-wide text-tambouille-muted">Chaîne</p>
-          <h1 class="break-words text-2xl font-bold">{{ channel.title }}</h1>
+          <h1 class="break-words text-[clamp(1.75rem,4vw,2.75rem)] leading-[1.05]">
+            {{ channel.title }}
+          </h1>
           <p class="text-tambouille-muted">
             <RouterLink
               :to="{ name: 'profile', params: { username: channel.user.username } }"
@@ -138,8 +144,11 @@ watch(() => [route.params.username, route.params.slug], load)
             >
           </p>
 
-          <div class="mt-4 flex flex-wrap items-stretch gap-3">
+          <div class="mt-4 flex flex-wrap items-center gap-3">
             <ChannelFollowButton :channel="channel" />
+            <RouterLink v-if="isOwner" :to="channelEditRoute(channel)" class="tb-btn-outline">
+              Modifier cette chaîne
+            </RouterLink>
             <ShareButton :url="channelShareUrl(channel)" />
             <FeedLink :href="feedUrl(`/channels/${channel.id}/rss`)" :title="channel.title" />
           </div>
@@ -150,14 +159,6 @@ watch(() => [route.params.username, route.params.slug], load)
           >
             {{ channel.description }}
           </p>
-
-          <RouterLink
-            v-if="isOwner"
-            :to="channelEditRoute(channel)"
-            class="mt-6 inline-block text-sm text-tambouille-muted hover:underline"
-          >
-            Modifier cette chaîne
-          </RouterLink>
         </div>
       </div>
 

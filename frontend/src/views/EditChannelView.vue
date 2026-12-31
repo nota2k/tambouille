@@ -39,6 +39,7 @@ const cover = ref<File | null>(null)
 const coverPreview = ref<string | null>(null)
 const saving = ref(false)
 const error = ref('')
+const removeError = ref('')
 
 const sourceUrl = ref('')
 const sourceBusy = ref(false)
@@ -140,12 +141,12 @@ async function remove() {
   if (!confirm('Supprimer cette chaîne ? Ses mix restent en ligne, hors de toute chaîne.')) return
 
   saving.value = true
-  error.value = ''
+  removeError.value = ''
   try {
     await deleteChannel(channel.value.id)
     router.push({ name: 'profile', params: { username: channel.value.user.username } })
   } catch (err) {
-    error.value = apiErrorMessage(err, 'La chaîne n’a pas pu être supprimée')
+    removeError.value = apiErrorMessage(err, 'La chaîne n’a pas pu être supprimée')
   } finally {
     saving.value = false
   }
@@ -227,6 +228,25 @@ onBeforeUnmount(dropPreview)
             alt=""
           />
         </div>
+
+        <p v-if="error" class="text-sm text-red-700" role="alert">{{ error }}</p>
+
+        <!-- Avant la source : la relier ou la délier agit tout de suite, sans « Enregistrer ». -->
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="submit" :disabled="saving" class="tb-btn">
+            {{ isNew ? 'Créer la chaîne' : 'Enregistrer' }}
+          </button>
+          <RouterLink
+            :to="
+              channel
+                ? channelRoute(channel)
+                : { name: 'profile', params: { username: authStore.user?.username } }
+            "
+            class="tb-btn-outline"
+          >
+            Annuler
+          </RouterLink>
+        </div>
       </form>
 
       <section v-if="channel" class="mt-8 border-t border-tambouille-border pt-6">
@@ -245,7 +265,7 @@ onBeforeUnmount(dropPreview)
               >, relue le {{ formatMoment(channel.source.fetchedAt) }}</template
             >.
           </p>
-          <p v-if="channel.source.lastError" class="mt-2 text-sm text-red-400">
+          <p v-if="channel.source.lastError" class="mt-2 text-sm text-red-700">
             Dernière relecture en échec : {{ channel.source.lastError }}
           </p>
           <button type="button" :disabled="sourceBusy" class="mt-3 tb-btn-outline" @click="unlink">
@@ -281,37 +301,23 @@ onBeforeUnmount(dropPreview)
             cette adresse seront visibles par tout le monde : n'y mets pas de flux privé.
           </p>
         </form>
-        <p v-if="sourceError" class="mt-2 text-sm text-red-400">{{ sourceError }}</p>
+        <p v-if="sourceError" class="mt-2 text-sm text-red-700" role="alert">{{ sourceError }}</p>
       </section>
       <p v-else class="mt-5 text-sm text-tambouille-muted">
         Une fois la chaîne créée, tu pourras la relier à une source pour qu'elle se remplisse seule.
       </p>
 
-      <p v-if="error" class="mt-6 text-sm text-red-400">{{ error }}</p>
-
-      <div class="mt-6 flex flex-wrap items-center gap-3">
-        <button type="submit" form="channel-form" :disabled="saving" class="tb-btn">
-          {{ isNew ? 'Créer la chaîne' : 'Enregistrer' }}
-        </button>
-        <RouterLink
-          :to="
-            channel
-              ? channelRoute(channel)
-              : { name: 'profile', params: { username: authStore.user?.username } }
-          "
-          class="tb-btn-outline"
-        >
-          Annuler
-        </RouterLink>
+      <div v-if="channel" class="mt-8 border-t border-tambouille-border pt-6">
         <button
-          v-if="channel"
           type="button"
           :disabled="saving"
-          class="ml-auto text-sm text-red-400 hover:underline disabled:opacity-50"
+          class="py-2 text-sm text-red-700 hover:underline disabled:opacity-50"
           @click="remove"
         >
           Supprimer la chaîne
         </button>
+        <p class="text-xs text-tambouille-muted">Ses mix restent en ligne, hors de toute chaîne.</p>
+        <p v-if="removeError" class="mt-2 text-sm text-red-700" role="alert">{{ removeError }}</p>
       </div>
     </template>
   </div>

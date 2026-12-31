@@ -18,9 +18,16 @@ defineProps<{ channel: Channel; showAuthor?: boolean }>()
         class="h-16 w-16 shrink-0 object-cover"
         alt=""
       />
-      <div v-else class="h-16 w-16 shrink-0 bg-tambouille-surface-hover" />
+      <div
+        v-else
+        class="flex h-16 w-16 shrink-0 items-center justify-center bg-tambouille-surface-hover text-tambouille-faint"
+      >
+        <svg viewBox="0 0 24 24" class="h-6 w-6 fill-current" aria-hidden="true">
+          <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z" />
+        </svg>
+      </div>
       <div class="min-w-0">
-        <h3 class="truncate font-bold">{{ channel.title }}</h3>
+        <h3 class="line-clamp-2 break-words font-bold">{{ channel.title }}</h3>
         <p class="text-sm text-tambouille-muted">
           <template v-if="showAuthor">{{ channel.user.displayName }} · </template
           >{{ channel.mixesCount }} mix<template v-if="channel.source">
@@ -29,6 +36,6 @@ defineProps<{ channel: Channel; showAuthor?: boolean }>()
         </p>
       </div>
     </RouterLink>
-    <ChannelFollowButton :channel="channel" />
+    <ChannelFollowButton :channel="channel" compact />
   </div>
 </template>

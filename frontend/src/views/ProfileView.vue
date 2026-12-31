@@ -406,7 +406,7 @@ onMounted(loadProfile)
             </p>
           </div>
 
-          <div class="flex shrink-0 flex-wrap gap-3 sm:pb-2">
+          <div class="flex shrink-0 flex-wrap items-center gap-3 sm:pb-2">
             <FeedLink
               :href="feedUrl(`/users/${profile.username}/rss`)"
               :title="profile.displayName"

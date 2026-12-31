@@ -6,7 +6,11 @@ import { toggleChannelFollow } from '@/utils/channels'
 import type { Channel } from '@/types'
 
 /** Suivre une chaîne. Rien sur les siennes : on ne suit pas sa propre chaîne. */
-const props = defineProps<{ channel: Channel }>()
+const props = defineProps<{
+  channel: Channel
+  /** Dans une liste, où la largeur minimale des boutons mangerait le nom de la chaîne. */
+  compact?: boolean
+}>()
 
 const authStore = useAuthStore()
 const router = useRouter()
@@ -34,7 +38,7 @@ async function toggle() {
     type="button"
     :disabled="busy"
     :aria-pressed="channel.isFollowing"
-    :class="channel.isFollowing ? 'tb-btn-outline' : 'tb-btn'"
+    :class="[channel.isFollowing ? 'tb-btn-outline' : 'tb-btn', { 'min-w-0! px-3!': compact }]"
     @click="toggle"
   >
     {{ channel.isFollowing ? 'Suivie' : 'Suivre' }}

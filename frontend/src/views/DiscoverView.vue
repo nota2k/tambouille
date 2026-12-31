@@ -587,8 +587,9 @@ onMounted(loadSections)
                     :to="{ name: 'profile', params: { username: featuredMix.user.username } }"
                     class="font-bold hover:underline"
                   >
-                    {{ featuredMix.user.displayName }} </RouterLink
-                  >· {{ formatDate(featuredMix.createdAt) }}
+                    {{ featuredMix.user.displayName }}
+                  </RouterLink>
+                  · {{ formatDate(featuredMix.createdAt) }}
                   <template v-if="featuredMix.channel">
                     · dans la chaîne
                     <RouterLink
