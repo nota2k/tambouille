@@ -185,7 +185,7 @@ fixées dans `mise.toml`. Sans lui, le hook refuse les commits.
 fusion. Il informe, sans retenir le déploiement. Si gitleaks prend une valeur
 factice pour un secret, l'excepter dans `.gitleaks.toml`.
 
-`npm run lint:docs` relit les textes avec Vale. Les mots du projet, et ceux à éviter,
+`mise exec -- npm run lint:docs` relit les textes avec Vale. Les mots du projet, et ceux à éviter,
 sont dans [`docs/glossary.md`](docs/glossary.md).
 
 Pour changer une décision, demander à un agent de suivre `npx ontrack review`.
