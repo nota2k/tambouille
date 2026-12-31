@@ -4,8 +4,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsObject,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 import { safeFetch } from '../common/safe-fetch';
 import { stripHtml } from '../common/strip-html';
+import { validateResponse } from './validate-response';
 import {
   encodeRef,
   type MixImport,
@@ -27,6 +36,18 @@ const SHOW_EPISODE_LIMIT = 100;
  *  held to the shape LYL actually mints — never a path, never a query. */
 const SLUG_PATTERN = /^[A-Za-z0-9._-]+$/;
 
+class LylFile {
+  @IsOptional()
+  @IsString()
+  url?: string;
+}
+
+class LylStyle {
+  @IsOptional()
+  @IsString()
+  name?: string;
+}
+
 /**
  * lyl.live is a React app that ships an empty document: there is no HTML to
  * read, unlike Ouïedire. Its Strapi back-office is public in read mode, and
@@ -39,17 +60,60 @@ const SLUG_PATTERN = /^[A-Za-z0-9._-]+$/;
  * the Mixcloud and SoundCloud mirrors, which are deliberately ignored. The mp3
  * is the original and plays without a third-party widget.
  */
-export interface LylEpisode {
-  title: string;
-  slug: string;
+export class LylEpisode {
+  /** Facultatif : une émission sans titre s'importe en « Sans titre ». */
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @IsString()
+  slug!: string;
+
+  @IsOptional()
+  @IsString()
   artists?: string;
+
+  @IsOptional()
+  @IsString()
   description?: string;
+
+  @IsOptional()
+  @IsString()
   startAt?: string;
+
+  @IsOptional()
+  @IsString()
   duration?: string;
+
+  @IsOptional()
+  @IsString()
   tracks?: string;
-  audio?: { url?: string } | null;
-  image?: { url?: string } | null;
-  styles?: { name?: string }[] | null;
+
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => LylFile)
+  audio?: LylFile | null;
+
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => LylFile)
+  image?: LylFile | null;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => LylStyle)
+  styles?: LylStyle[] | null;
+}
+
+/** La réponse de `/api/episodes` : `data` est la liste des épisodes. */
+export class LylEpisodesResponse {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => LylEpisode)
+  data!: LylEpisode[];
 }
 
 export function parseLylUrl(
@@ -244,11 +308,8 @@ export class LylImporter implements SourceImporter {
       throw new BadGatewayException('Réponse illisible depuis LYL Radio');
     }
 
-    const data = (parsed as { data?: unknown })?.data;
-    if (!Array.isArray(data)) {
-      throw new BadGatewayException('Réponse inattendue depuis LYL Radio');
-    }
-    return data as LylEpisode[];
+    return validateResponse(LylEpisodesResponse, parsed, 'depuis LYL Radio')
+      .data;
   }
 }
 

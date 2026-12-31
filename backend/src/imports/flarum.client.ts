@@ -1,5 +1,14 @@
 import { BadGatewayException, Injectable } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsObject,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 import { safeFetch } from '../common/safe-fetch';
+import { validateResponse } from './validate-response';
 
 export const FORUM_ORIGIN = 'https://www.musiques-incongrues.net';
 
@@ -47,11 +56,127 @@ function versQueryString(params: Record<string, string>): string {
     .join('&');
 }
 
-interface JsonApiRessource {
-  type: string;
-  id: string;
-  attributes?: Record<string, unknown>;
-  relationships?: Record<string, { data?: { id: string } | { id: string }[] }>;
+/** Le lien d'une relation JSON:API vers une ressource de `included`. */
+class JsonApiRef {
+  @IsString()
+  id!: string;
+}
+
+class RelationSimple {
+  @IsOptional()
+  // `ValidateNested` seul laisse passer une liste.
+  @IsObject()
+  @ValidateNested()
+  @Type(() => JsonApiRef)
+  data?: JsonApiRef | null;
+}
+
+class RelationMultiple {
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => JsonApiRef)
+  data?: JsonApiRef[] | null;
+}
+
+/** Les attributs que ce client lit, tous types de ressource confondus. Aucun
+ *  n'est obligatoire : chaque type n'en porte qu'une partie. */
+class JsonApiAttributes {
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  slug?: string;
+
+  @IsOptional()
+  @IsString()
+  createdAt?: string;
+
+  @IsOptional()
+  @IsString()
+  contentHtml?: string;
+
+  @IsOptional()
+  @IsString()
+  username?: string;
+
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  /** Sans règle, exprès : une chaîne sur une réponse de profil, mais une liste
+   *  ou un objet sur un message d'événement (renommage, changement de tag). */
+  content?: unknown;
+}
+
+class JsonApiRelationships {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RelationSimple)
+  user?: RelationSimple;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RelationSimple)
+  firstPost?: RelationSimple;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RelationMultiple)
+  taxonomyTerms?: RelationMultiple;
+}
+
+class JsonApiRessource {
+  @IsString()
+  type!: string;
+
+  @IsString()
+  id!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => JsonApiAttributes)
+  attributes?: JsonApiAttributes;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => JsonApiRelationships)
+  relationships?: JsonApiRelationships;
+}
+
+class JsonApiDocument {
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => JsonApiRessource)
+  included?: JsonApiRessource[];
+}
+
+/** `/api/discussions`, `/api/posts` : `data` est une liste. */
+class JsonApiListe extends JsonApiDocument {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => JsonApiRessource)
+  data!: JsonApiRessource[];
+}
+
+/** `/api/discussions/<id>`, `/api/users/<id>` : `data` est une ressource. */
+class JsonApiFiche extends JsonApiDocument {
+  @IsOptional()
+  // `ValidateNested` seul laisse passer une liste.
+  @IsObject()
+  @ValidateNested()
+  @Type(() => JsonApiRessource)
+  data?: JsonApiRessource | null;
+}
+
+/** Les ressources rattachées, retrouvées par « type:id ». */
+function indexer(
+  included: JsonApiRessource[] | null | undefined,
+): Map<string, JsonApiRessource> {
+  return new Map((included ?? []).map((r) => [`${r.type}:${r.id}`, r]));
 }
 
 /**
@@ -73,7 +198,7 @@ export class FlarumClient {
       // c'est vraiment, et c'est elle qui décide de l'attribution.
       include: 'firstPost,taxonomyTerms,user',
     });
-    return this.lire(`${FORUM_ORIGIN}/api/discussions?${params}`);
+    return this.lireListe(`${FORUM_ORIGIN}/api/discussions?${params}`);
   }
 
   /**
@@ -99,27 +224,15 @@ export class FlarumClient {
       // rendus sont d'un même auteur.
       include: 'user',
     });
-    const { body } = await safeFetch(`${FORUM_ORIGIN}/api/posts?${params}`, {
-      maxBytes: API_MAX_BYTES,
-      timeoutMs: FETCH_TIMEOUT_MS,
-      accept: 'application/json',
-    });
-
-    let document: { data?: JsonApiRessource[]; included?: JsonApiRessource[] };
-    try {
-      document = JSON.parse(body.toString('utf8')) as typeof document;
-    } catch {
-      throw new BadGatewayException('Réponse illisible du forum');
-    }
-
-    const inclus = new Map(
-      (document.included ?? []).map((r) => [`${r.type}:${r.id}`, r]),
+    const document = await this.lireJson(
+      `${FORUM_ORIGIN}/api/posts?${params}`,
+      JsonApiListe,
     );
 
-    return (document.data ?? []).map((brute) => {
-      const auteurId = (
-        brute.relationships?.user?.data as { id: string } | undefined
-      )?.id;
+    const inclus = indexer(document.included);
+
+    return document.data.map((brute) => {
+      const auteurId = brute.relationships?.user?.data?.id;
       const auteur = auteurId ? inclus.get(`users:${auteurId}`) : undefined;
       return {
         id: brute.id,
@@ -153,7 +266,10 @@ export class FlarumClient {
       'page[limit]': '1',
       include: 'user',
     });
-    const document = await this.lireJson(`${FORUM_ORIGIN}/api/posts?${params}`);
+    const document = await this.lireJson(
+      `${FORUM_ORIGIN}/api/posts?${params}`,
+      JsonApiListe,
+    );
 
     const recherche = username.trim().toLowerCase();
     for (const r of document.included ?? []) {
@@ -183,11 +299,13 @@ export class FlarumClient {
     const params = versQueryString({ include: 'masqueradeAnswers' });
     const document = await this.lireJson(
       `${FORUM_ORIGIN}/api/users/${encodeURIComponent(userId)}?${params}`,
+      JsonApiFiche,
     );
 
     return (document.included ?? [])
       .filter((r) => r.type === 'masquerade-answer')
-      .map((r) => String(r.attributes?.content ?? ''));
+      .map((r) => r.attributes?.content)
+      .map((content) => (typeof content === 'string' ? content : ''));
   }
 
   /**
@@ -205,7 +323,7 @@ export class FlarumClient {
       'page[limit]': String(limit),
       include: 'firstPost,user',
     });
-    return this.lire(`${FORUM_ORIGIN}/api/discussions?${params}`);
+    return this.lireListe(`${FORUM_ORIGIN}/api/discussions?${params}`);
   }
 
   async getDiscussion(id: string): Promise<FlarumDiscussion> {
@@ -216,55 +334,42 @@ export class FlarumClient {
     const params = versQueryString({
       include: 'firstPost,taxonomyTerms,user',
     });
-    const [discussion] = await this.lire(
+    const document = await this.lireJson(
       `${FORUM_ORIGIN}/api/discussions/${encodeURIComponent(id)}?${params}`,
+      JsonApiFiche,
     );
-    if (!discussion) {
+    if (!document.data) {
       throw new BadGatewayException('Discussion introuvable sur le forum');
     }
-    return discussion;
+    return this.assembler(document.data, indexer(document.included));
   }
 
   /** Une réponse JSON:API du forum, lue et analysée. Factorisée parce que
    *  quatre points d'entrée en ont besoin, et qu'une copie de plus serait une
    *  copie de plus où la gestion d'erreur peut diverger. */
-  private async lireJson(endpoint: string): Promise<{
-    data?: unknown;
-    included?: JsonApiRessource[];
-  }> {
+  private async lireJson<T extends JsonApiDocument>(
+    endpoint: string,
+    schema: new () => T,
+  ): Promise<T> {
     const { body } = await safeFetch(endpoint, {
       maxBytes: API_MAX_BYTES,
       timeoutMs: FETCH_TIMEOUT_MS,
       accept: 'application/json',
     });
 
+    let parsed: unknown;
     try {
-      return JSON.parse(body.toString('utf8')) as {
-        data?: unknown;
-        included?: JsonApiRessource[];
-      };
+      parsed = JSON.parse(body.toString('utf8'));
     } catch {
       throw new BadGatewayException('Réponse illisible du forum');
     }
+    return validateResponse(schema, parsed, 'du forum');
   }
 
-  private async lire(endpoint: string): Promise<FlarumDiscussion[]> {
-    const document = await this.lireJson(endpoint);
-
-    // `/api/discussions` rend un tableau, `/api/discussions/<id>` un objet.
-    // Les deux passent par ici pour que le rattachement du premier message ne
-    // soit écrit qu'une fois.
-    const brutes = Array.isArray(document.data)
-      ? (document.data as JsonApiRessource[])
-      : document.data
-        ? [document.data as JsonApiRessource]
-        : [];
-
-    const inclus = new Map(
-      (document.included ?? []).map((r) => [`${r.type}:${r.id}`, r]),
-    );
-
-    return brutes.map((brute) => this.assembler(brute, inclus));
+  private async lireListe(endpoint: string): Promise<FlarumDiscussion[]> {
+    const document = await this.lireJson(endpoint, JsonApiListe);
+    const inclus = indexer(document.included);
+    return document.data.map((brute) => this.assembler(brute, inclus));
   }
 
   private assembler(
@@ -272,20 +377,14 @@ export class FlarumClient {
     inclus: Map<string, JsonApiRessource>,
   ): FlarumDiscussion {
     const attrs = brute.attributes ?? {};
-    const premierId = (
-      brute.relationships?.firstPost?.data as { id: string } | undefined
-    )?.id;
+    const premierId = brute.relationships?.firstPost?.data?.id;
     const premier = premierId ? inclus.get(`posts:${premierId}`) : undefined;
 
-    const termes = (brute.relationships?.taxonomyTerms?.data ?? []) as {
-      id: string;
-    }[];
+    const termes = brute.relationships?.taxonomyTerms?.data ?? [];
 
     // Absent quand la réponse n'inclut pas la relation `user` (`listByAuthor`,
     // `getDiscussion`) : seule `listRecentDiscussions` la demande.
-    const auteurId = (
-      brute.relationships?.user?.data as { id: string } | undefined
-    )?.id;
+    const auteurId = brute.relationships?.user?.data?.id;
     const auteur = auteurId ? inclus.get(`users:${auteurId}`) : undefined;
 
     return {
