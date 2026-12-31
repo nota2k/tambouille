@@ -5,22 +5,22 @@ title: Validation
 summary: >-
   Validate every input at the boundary against a schema. Recommended:
   pydantic or zod at run time, and JSON Schema for data files.
-status: proposed
+status: accepted
 revision: 1
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 traits:
   validation:
-    boundary:
-    data_files:
+    boundary: class-validator
+    data_files: vitest
 ---
 
 # Validation
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -100,28 +100,32 @@ has no second source to drift from. Where both exist (a file read by a
 model), **the model is authoritative**. The schema is derived from it, or
 aligned by hand in the same pull request.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+Les deux valeurs s'écartent de la recommandation et constatent l'existant.
+
+- **`boundary: class-validator`**, et non `zod`. Un `ValidationPipe` global (`backend/src/main.ts`)
+  valide les entrées de l'API et refuse les champs inconnus. Passer à `zod` demanderait de migrer
+  toutes les classes de l'API.
+- **`data_files: vitest`**, et non `json-schema`. `fournees-files.spec.ts` lit chaque vrai fichier
+  de fournée et échoue s'il est mal formé.
+
+**Pas encore suivi :** les réponses des sites tiers (LYL, SoundCloud, Archive.org, le forum) sont
+lues sans schéma déclaré.
 
 ## Consequences
 
 ### Positive
 
-- Every entry point validates with the same mechanism, and an added field is
-  validated by adding it to the model.
-- A data file's error shows in the editor of whoever makes it, before
-  review.
+- Une nouvelle route valide ses entrées comme les autres, par une classe `class-validator`.
+- Une fournée mal formée fait échouer la CI avant d'atteindre l'accueil.
 
 ### Negative
 
-- One more runtime dependency for `boundary`.
-- A schema attached to nothing guards nothing: each data file has to be
-  linked to its schema, which is a step people forget.
+- L'erreur d'une fournée apparaît dans la CI, pas dans l'éditeur.
+- Une réponse tierce qui change de forme n'est pas arrêtée par un schéma.
 
 ### Neutral
 
-- Internal structures stay unvalidated on purpose; the language checks them.
+- Les structures internes ne sont pas validées : le typage s'en charge.
 
 ## Alternatives Considered
 

@@ -18,6 +18,14 @@ languages:
     name: TypeScript
 ```
 
+### Validation (ontrack-engineering/ADR-0005-validation)
+
+```yaml
+validation:
+  boundary: class-validator
+  data_files: vitest
+```
+
 ### Commits (ontrack-engineering/ADR-0006-commits)
 
 ```yaml
@@ -84,7 +92,6 @@ tools:
 
 - Localization (ontrack-engineering/ADR-0002-localization)
 - Software architecture (ontrack-engineering/ADR-0003-architecture)
-- Validation (ontrack-engineering/ADR-0005-validation)
 - Tests (ontrack-engineering/ADR-0007-tests)
 - Documentation (ontrack-engineering/ADR-0008-documentation)
 - Branching (ontrack-engineering/ADR-0009-branching)
