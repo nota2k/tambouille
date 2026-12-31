@@ -258,7 +258,7 @@ describe('MixesController', () => {
     };
     await expect(controller.create(USER_ID, dto, {})).rejects.toThrow();
     await expect(controller.update('m', USER_ID, dto)).rejects.toThrow();
-    expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+    expect(importFromUrl).not.toHaveBeenCalled();
   });
 
   describe('create — nothing is written before the audio source is known', () => {

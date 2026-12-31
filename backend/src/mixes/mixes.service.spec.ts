@@ -671,7 +671,8 @@ describe('MixesService', () => {
       sourceType: 'remote' as const,
       sourceRef: 'https://a.test/x.mp3',
     };
-    const ecrit = () => prisma.mix.create.mock.calls[0][0].data;
+    const ecrit = () =>
+      (callArg(prisma.mix.create) as { data: Record<string, unknown> }).data;
 
     it.each([
       [
@@ -699,7 +700,14 @@ describe('MixesService', () => {
       await service.update(MIX_ID, USER_ID, { channelId: '' });
       await service.update(MIX_ID, USER_ID, { title: 'T' });
       expect(
-        prisma.mix.update.mock.calls.map(([{ data }]) => data.channelId),
+        [0, 1, 2].map(
+          (appel) =>
+            (
+              callArg(prisma.mix.update, appel) as {
+                data: { channelId?: string | null };
+              }
+            ).data.channelId,
+        ),
       ).toEqual(['c2', null, undefined]);
     });
 
@@ -726,8 +734,8 @@ describe('MixesService', () => {
       prisma.channelFollow.findMany.mockResolvedValue([{ channelId: 'c1' }]);
       await service.listFollowingFeed(USER_ID, {});
       expect(prisma.mix.findMany).toHaveBeenCalledTimes(1);
-      expect(prisma.mix.findMany.mock.calls[0][0].where).toEqual({
-        OR: [{ userId: { in: [] } }, { channelId: { in: ['c1'] } }],
+      expect(callArg(prisma.mix.findMany)).toMatchObject({
+        where: { OR: [{ userId: { in: [] } }, { channelId: { in: ['c1'] } }] },
       });
     });
 
@@ -1273,7 +1281,9 @@ describe('MixesService', () => {
 
     it('compte le relais automatique du compte lui-même, pas celui des autres', async () => {
       await service.findBySource('/a/b/', undefined, USER_ID);
-      const [{ where }] = prisma.mix.findFirst.mock.calls[0];
+      const { where } = callArg(prisma.mix.findFirst) as {
+        where: { AND: unknown[] };
+      };
       expect(where.AND[1]).toEqual({
         OR: [{ importedAutomatically: false }, { userId: USER_ID }],
       });
