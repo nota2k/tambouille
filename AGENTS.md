@@ -41,6 +41,15 @@ tests:
   coverage_target: 90
 ```
 
+### Branching (ontrack-engineering/ADR-0009-branching)
+
+```yaml
+branching:
+  model: github-flow
+  merge: squash
+  prefixes: [feat, fix, docs, perf, style]
+```
+
 ### Forge and continuous integration (ontrack-engineering/ADR-0011-forge-and-ci)
 
 ```yaml
@@ -112,7 +121,6 @@ tools:
 - Localization (ontrack-engineering/ADR-0002-localization)
 - Software architecture (ontrack-engineering/ADR-0003-architecture)
 - Documentation (ontrack-engineering/ADR-0008-documentation)
-- Branching (ontrack-engineering/ADR-0009-branching)
 - Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
 - Work tracking (ontrack-engineering/ADR-0014-work-tracking)
 - Agent tooling (ontrack-engineering/ADR-0017-agent-tooling)

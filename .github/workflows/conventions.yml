@@ -39,3 +39,6 @@ jobs:
       - run: git remote set-head origin main
 
       - run: npm run conventions
+        env:
+          # Lit les réglages de fusion du dépôt (ADR-0009).
+          GH_TOKEN: ${{ github.token }}
