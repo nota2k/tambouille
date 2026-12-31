@@ -269,6 +269,37 @@ export class FlarumClient {
     return this.assembler(document.data, indexer(document.included));
   }
 
+  /** Un message par son numéro dans la discussion, celui de l'adresse
+   *  `/d/<id>/<numéro>`. */
+  async getPost(discussionId: string, number: number): Promise<FlarumPost> {
+    const params = versQueryString({
+      'filter[discussion]': discussionId,
+      'filter[number]': String(number),
+      include: 'user',
+    });
+    const document = await this.lireJson(
+      `${FORUM_ORIGIN}/api/posts?${params}`,
+      jsonApiListe,
+    );
+    // Un filtre que le forum ignorerait rendrait d'autres messages : un seul
+    // est attendu, et rien n'est deviné au-delà.
+    if (document.data.length !== 1) {
+      throw new BadGatewayException(
+        `Message ${discussionId}/${number} introuvable sur le forum`,
+      );
+    }
+    const [brute] = document.data;
+    const auteurId = brute.relationships?.user?.data?.id;
+    return {
+      id: brute.id,
+      contentHtml: brute.attributes?.contentHtml ?? '',
+      createdAt: brute.attributes?.createdAt ?? '',
+      authorUsername:
+        indexer(document.included).get(`users:${auteurId}`)?.attributes
+          ?.username ?? undefined,
+    };
+  }
+
   /** Une réponse JSON:API du forum, lue et analysée. Factorisée parce que
    *  quatre points d'entrée en ont besoin, et qu'une copie de plus serait une
    *  copie de plus où la gestion d'erreur peut diverger. */

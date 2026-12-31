@@ -332,6 +332,29 @@ L'orientation EXIF est appliquée aux pixels avant l'encodage : le WebP produit
 ne porte plus la consigne, et une photo prise de travers resterait couchée pour
 toujours.
 
+### Importer des archives dans une chaîne
+
+`src/scripts/import-archives.ts` remplit une chaîne depuis un dossier de mp3, local ou
+WebDAV. Il écrit directement sur R2, donc sans la limite de 250 Mo d'un dépôt.
+**Il ne fait rien sans `--apply`.** Depuis `~/tambouille/backend`, nodevenv activé :
+
+```
+export ARCHIVES_USER=… ARCHIVES_PASSWORD=…      # WebDAV seulement
+node dist/src/scripts/import-archives.js --manifest=le-secret.json \
+  --source=https://nuage.exemple/remote.php/dav/files/moi/dossier \
+  --user=compte --channel="Le Secret" --limit=3 --apply
+```
+
+Le manifeste est un tableau JSON. `post` désigne le message du forum qui présente
+l'épisode, `<discussion>/<numéro>` : le titre, le texte et la tracklist en viennent.
+
+```json
+[{ "file": "Le_Secret_6.1.mp3", "title": "Le Secret 6.1", "publishedAt": "2015-09-21", "post": "9537/1" }]
+```
+
+Relancé, le script saute les épisodes de même titre et de même date déjà dans la chaîne.
+Il affiche l'adresse de chaque mix créé.
+
 ### Reprendre les images déjà stockées
 
 `src/scripts/backfill-webp.ts` convertit l'existant : les pochettes de mix, les
