@@ -29,6 +29,7 @@ push sur main ──▶ backend · frontend · e2e          les trois vérificat
                     │             exécute transit/deploy/plesk-deploy.sh :
                     │               vérifie que l'archive est complète
                     │               npm ci --omit=dev DANS l'archive (si le verrou a changé)
+                    │               vérifie le .env du serveur  (s'arrête s'il est refusé)
                     │               prisma migrate deploy   (s'arrête s'il échoue)
                     │               remplace dist, generated, fournees
                     │               échange node_modules    (un mv)
@@ -107,6 +108,9 @@ lancé par la CI) les garde.
   s'installent dans l'archive, les migrations tournent depuis l'archive ; si
   l'une ou l'autre échoue, le script s'arrête et l'ancien code continue de
   tourner, sur un `node_modules` intact.
+- **Le `.env` du serveur est contrôlé avant les migrations.** Le script lance
+  `check-env`, le contrôle que l'API fait au démarrage. S'il refuse, l'ancien
+  code reste en ligne et le journal de la CI nomme la variable à corriger.
 - **`node_modules` s'échange, il ne se vide pas.** Un `npm ci` en place
   laisserait l'appli sans dépendances pendant l'installation, et à moitié
   installée en cas d'échec.
@@ -155,8 +159,8 @@ exécutables depuis un fork.
 
 `backend/.env` vit sur le serveur et n'est jamais transféré : le déploiement ne
 peut pas l'écraser, et ne peut pas non plus le renseigner. Une variable nouvelle
-demande un geste manuel, et son absence ne se voit qu'en empruntant le chemin
-qui la lit.
+demande un geste manuel. L'absence de `DATABASE_URL` ou de `JWT_SECRET` arrête le
+déploiement ; celle des autres ne se voit qu'en empruntant le chemin qui les lit.
 
 `INCONGRUES_WEBHOOK_SECRET` est de cette famille. Il garde la sonnette qui
 prévient Tambouille qu'un mix vient d'être posté sur le forum Musiques

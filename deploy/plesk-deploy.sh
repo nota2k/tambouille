@@ -26,10 +26,12 @@
 #    sous l'appli en marche : un `npm ci` en place viderait `node_modules`
 #    pendant des minutes, et un échec le laisserait à moitié vide — Passenger
 #    ne redémarrerait plus au premier processus relancé.
-# 3. Les migrations, avec la configuration et le schéma de l'archive. Si elles
+# 3. Le `.env` du serveur passe le contrôle que la nouvelle version fera au
+#    démarrage. Refusé, il l'empêcherait de démarrer : on s'arrête avant.
+# 4. Les migrations, avec la configuration et le schéma de l'archive. Si elles
 #    échouent, on s'arrête : rien n'a encore été touché sur le serveur, l'ancien
 #    code continue de tourner sur un schéma qu'il connaît.
-# 4. Le code, puis l'échange de `node_modules` (un `mv`, quasi instantané),
+# 5. Le code, puis l'échange de `node_modules` (un `mv`, quasi instantané),
 #    puis le front, puis le redémarrage.
 #
 # Sur o2switch, Prisma 7 ne tenait pas dans la limite mémoire des processus
@@ -91,7 +93,17 @@ else
   echo "  verrou inchangé — installation sautée"
 fi
 
-# ── 3. Les migrations ─────────────────────────────────────────────────────────
+# ── 3. Le .env du serveur ─────────────────────────────────────────────────────
+# Lancé depuis le répertoire de l'API, dont il lit le `.env` comme le fera l'API.
+# Verrou inchangé, l'archive n'a pas de `node_modules` : NODE_PATH désigne alors
+# ceux du serveur. Le message nomme les variables, jamais leur valeur.
+(cd "$API" && NODE_PATH="$API/node_modules" \
+  node "$SOURCE/backend/dist/src/scripts/check-env.js") || {
+  echo "ERREUR : le .env du serveur serait refusé — l'ancien code reste en ligne" >&2
+  exit 1
+}
+
+# ── 4. Les migrations ─────────────────────────────────────────────────────────
 # Avec deploy/prisma.deploy.config.mjs, livré dans l'archive : la configuration
 # du dépôt importe `prisma/config` et `dotenv`, des dépendances de
 # développement qu'un `npm ci --omit=dev` retire.
@@ -112,7 +124,7 @@ echo "migrations (prisma@$PRISMA_VERSION)"
   exit 1
 }
 
-# ── 4. Le code et les dépendances ─────────────────────────────────────────────
+# ── 5. Le code et les dépendances ─────────────────────────────────────────────
 remplacer "$SOURCE/backend/prisma" "$API/prisma"
 remplacer "$SOURCE/backend/dist" "$API/dist"
 remplacer "$SOURCE/backend/generated" "$API/generated"
@@ -145,7 +157,7 @@ find "$SOURCE/frontend/dist" -maxdepth 1 -type f -print0 |
     echo "  copié    : $WEB/$(basename "$fichier")"
   done
 
-# ── 4. Le redémarrage ─────────────────────────────────────────────────────────
+# ── 6. Le redémarrage ─────────────────────────────────────────────────────────
 mkdir -p "$API/tmp"
 touch "$API/tmp/restart.txt"
 echo "  redémarrage demandé"

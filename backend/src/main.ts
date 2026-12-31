@@ -3,7 +3,12 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import { AppModule } from './app.module';
+import { checkEnv } from './common/check-env';
 import { ZodValidationPipe } from './common/zod-validation.pipe';
+
+// Avant de construire quoi que ce soit : un secret public ou une base absente se
+// dit ici, pas à la première requête.
+checkEnv(process.env);
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -56,6 +61,6 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT || 3000);
 }
 void bootstrap();
