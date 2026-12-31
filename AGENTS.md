@@ -101,6 +101,13 @@ changes:
   schema: spec-driven
 ```
 
+### Agent tooling (ontrack-engineering/ADR-0017-agent-tooling)
+
+```yaml
+agent:
+  hosts: []
+```
+
 ### Dependencies (ontrack-engineering/ADR-0018-dependencies)
 
 ```yaml
@@ -123,7 +130,6 @@ tools:
 - Documentation (ontrack-engineering/ADR-0008-documentation)
 - Architecture documentation (ontrack-engineering/ADR-0010-architecture-documentation)
 - Work tracking (ontrack-engineering/ADR-0014-work-tracking)
-- Agent tooling (ontrack-engineering/ADR-0017-agent-tooling)
 - Vulnerabilities (ontrack-engineering/ADR-0019-vulnerabilities)
 - Adding a dependency (ontrack-engineering/ADR-0020-adding-dependencies)
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
