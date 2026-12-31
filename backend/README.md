@@ -336,20 +336,31 @@ toujours.
 
 `src/scripts/import-archives.ts` remplit une chaîne depuis un dossier de mp3, local ou
 WebDAV. Il écrit directement sur R2, donc sans la limite de 250 Mo d'un dépôt.
-**Il ne fait rien sans `--apply`.** Depuis `~/tambouille/backend`, nodevenv activé :
+**Il ne fait rien sans `--apply`** : à blanc, il lit le forum et ouvre chaque fichier
+sans l'envoyer. En root sur le serveur, depuis le dossier de l'API :
 
 ```
-export ARCHIVES_USER=… ARCHIVES_PASSWORD=…      # WebDAV seulement
-node dist/src/scripts/import-archives.js --manifest=le-secret.json \
+export ARCHIVES_USER=…                          # WebDAV seulement
+read -rs ARCHIVES_PASSWORD && export ARCHIVES_PASSWORD
+sudo -u tambouille --preserve-env=ARCHIVES_USER,ARCHIVES_PASSWORD \
+  /opt/plesk/node/22/bin/node dist/src/scripts/import-archives.js \
+  --manifest=/tmp/manifeste.json \
   --source=https://nuage.exemple/remote.php/dav/files/moi/dossier \
-  --user=compte --channel="Le Secret" --limit=3 --apply
+  --user=compte --channel="Le Secret" --limit=3
 ```
 
 Le manifeste est un tableau JSON. `post` désigne le message du forum qui présente
 l'épisode, `<discussion>/<numéro>` : le titre, le texte et la tracklist en viennent.
 
 ```json
-[{ "file": "Le_Secret_6.1.mp3", "title": "Le Secret 6.1", "publishedAt": "2015-09-21", "post": "9537/1" }]
+[
+  {
+    "file": "Le_Secret_6.1.mp3",
+    "title": "Le Secret 6.1",
+    "publishedAt": "2015-09-21",
+    "post": "9537/1"
+  }
+]
 ```
 
 Relancé, le script saute les épisodes de même titre et de même date déjà dans la chaîne.

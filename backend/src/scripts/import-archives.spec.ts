@@ -168,6 +168,14 @@ describe('import-archives', () => {
     expect(createMix).not.toHaveBeenCalled();
   });
 
+  it('à blanc, signale un fichier absent du dossier', async () => {
+    await rm(join(dossier, 'b.mp3'));
+    const { sortie, erreurs, code } = await lancerScript(main, args());
+    expect(erreurs).toContain('ÉCHEC b.mp3');
+    expect(sortie).toContain('1 à importer, 0 déjà en place, 1 en échec');
+    expect(code).toBe(1);
+  });
+
   it('garde le titre du manifeste quand le forum en donne un autre', async () => {
     getPost.mockResolvedValue({ contentHtml: 'Épisode 7.1<br>Avec :<br>' });
     const { sortie } = await lancerScript(main, args('--limit=1'));

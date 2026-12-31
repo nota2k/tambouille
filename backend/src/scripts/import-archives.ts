@@ -14,6 +14,8 @@ import 'dotenv/config';
 import { createReadStream } from 'fs';
 import { readFile, stat } from 'fs/promises';
 import { join } from 'path';
+import { Readable } from 'stream';
+import type { ReadableStream } from 'stream/web';
 import { z } from 'zod';
 import { ChannelsService } from '../channels/channels.service';
 import { stripHtml } from '../common/strip-html';
@@ -147,7 +149,7 @@ export function describeEpisode(texte: string, post: string): string {
 
 interface Audio {
   size: number;
-  body: AsyncIterable<Uint8Array>;
+  body: Readable;
 }
 
 /** Ouvre un fichier du dossier, local ou WebDAV. */
@@ -169,7 +171,7 @@ export async function openAudio(source: string, file: string): Promise<Audio> {
     await reponse.body?.cancel();
     throw new Error(`le dossier répond ${reponse.status} (${type})`);
   }
-  return { size, body: reponse.body as unknown as AsyncIterable<Uint8Array> };
+  return { size, body: Readable.fromWeb(reponse.body as ReadableStream) };
 }
 
 async function importer(options: Options, episodes: Episode[]) {
@@ -231,12 +233,16 @@ async function importer(options: Options, episodes: Episode[]) {
           continue;
         }
 
+        const audio = await openAudio(options.source, episode.file);
         console.log(
           `  ${episode.file} → ${title}, ${episode.publishedAt ?? 'sans date'}, ` +
-            `${message?.tracklist.length ?? 0} morceaux`,
+            `${message?.tracklist.length ?? 0} morceaux, ` +
+            `${Math.round(audio.size / 1024 / 1024)} Mio`,
         );
-        if (options.apply && channel) {
-          const audio = await openAudio(options.source, episode.file);
+        // À blanc, le fichier est ouvert puis relâché : c'est ce qui vérifie le
+        // mot de passe et les noms avant le vrai passage.
+        if (!options.apply) audio.body.destroy();
+        else if (channel) {
           const audioUrl = await putStreamToR2(
             'audio',
             audio.body,
