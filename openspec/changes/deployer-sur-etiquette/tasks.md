@@ -11,7 +11,7 @@
 
 ## 3. Versions
 
-- [x] 3.1 Configurer release-please : type `simple`, première version 1.0.0, historique antérieur exclu, dossier des fournées exclu
+- [x] 3.1 Configurer release-please : type `simple`, première version 0.1.0, changement cassant en version mineure avant la 1.0.0, historique antérieur exclu, dossier des fournées exclu
 - [x] 3.2 Ajouter le job `release` après les trois vérifications, action fixée par SHA, droits d'écriture limités à ce job
 - [x] 3.3 Donner le préfixe `fix` aux dépendances livrées dans `dependabot.yml`
 
@@ -29,7 +29,7 @@
 
 ## 6. Après la fusion
 
-- [ ] 6.1 Fusionner la version 1.0.0 et vérifier son déploiement _(demande un déploiement)_
+- [ ] 6.1 Fusionner la version 0.1.0 et vérifier son déploiement _(demande un déploiement)_
 - [ ] 6.2 Fusionner un changement ordinaire et vérifier que la production ne bouge pas _(demande la fusion)_
 - [ ] 6.3 Pousser une fournée alors que du code attend, et vérifier qu'elle seule paraît _(demande un déploiement)_
 - [ ] 6.4 Redéployer l'étiquette précédente, une fois la deuxième version sortie _(demande un déploiement)_

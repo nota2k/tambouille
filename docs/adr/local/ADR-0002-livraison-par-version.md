@@ -51,7 +51,10 @@ Un second site de préproduction a été écarté, car trop lourd à entretenir.
 Le site publie `version.txt`, qui nomme le commit en ligne. Le déploiement d'une fournée le relit.
 
 **Ce qui fait une version** : `feat`, `fix`, `perf`, `revert` et tout changement cassant.
-Dependabot écrit `fix` pour une dépendance livrée. La première version est 1.0.0.
+Dependabot écrit `fix` pour une dépendance livrée. La première version est 0.1.0.
+
+**Avant la 1.0.0, un changement cassant donne une version mineure** (`bump-minor-pre-major`).
+Passer à la 1.0.0 reste un geste voulu : un commit dont le pied porte `Release-As: 1.0.0`.
 
 Écart à la recommandation : `changelog` et non `highlights`, car personne n'installe Tambouille.
 
