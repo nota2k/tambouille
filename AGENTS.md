@@ -107,7 +107,6 @@ tools:
 - Agent tooling (ontrack-engineering/ADR-0017-agent-tooling)
 - Vulnerabilities (ontrack-engineering/ADR-0019-vulnerabilities)
 - Adding a dependency (ontrack-engineering/ADR-0020-adding-dependencies)
-- Build provenance (ontrack-engineering/ADR-0021-build-provenance)
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)
 - Code scanning (ontrack-engineering/ADR-0024-code-scanning)

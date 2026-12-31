@@ -5,22 +5,19 @@ title: Build provenance
 summary: >-
   Attest how each release was built, from which source. Recommended: SLSA
   build level 2, signed on GitHub-hosted runners.
-status: proposed
+status: rejected
 revision: 1
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0021
-traits:
-  supply_chain:
-    build_level:
 ---
 
 # Build provenance
 
 ## Status
 
-Proposed
+Rejected
 
 ## Context
 
@@ -106,49 +103,26 @@ steps:
       subject-path: dist/*
 ```
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+**Rejeté : la convention ne s'applique pas.** Tambouille ne publie ni paquet, ni image, ni version.
+[ADR-0012](ADR-0012-delivery.md) dit `delivery.target: platform`, cas où cet ADR demande lui-même le
+rejet.
 
-Write the value as a bare number (`2`, not `"2"`).
-
-**The `check:` line stays.** Once this ADR is `accepted`, `ontrack check`
-runs it from your repository's root. It reads the keys you ruled and checks
-only that the files they imply are committed, not what those files say:
-
-- `supply_chain.build_level`: with `1`, `2` or `3`, a workflow holds
-  `actions/attest-build-provenance`, `--provenance` or
-  `pypa/gh-action-pypi-publish`. It does not tell the levels apart.
-
-Any other value has nothing to check, and passes.
-
-With ADR-0011's `forge.vendor: gitlab`, no level is not measured: the check says
-so, and passes without reading anything.
+**Ce qui en tient lieu :** la CI construit le site et l'envoie au serveur Plesk par SSH. Chaque
+déploiement correspond à une exécution du workflow `CI`, qui nomme son commit.
 
 ## Consequences
 
 ### Positive
 
-- A consumer can tell which commit and which workflow produced what they
-  install, and refuse what no workflow explains.
-- A token leaked from a workstation can no longer publish a package that
-  passes for a release.
-- An agent setting up a release knows what to add to the workflow.
+- Aucun mécanisme de signature à entretenir pour un artefact que personne n'installe.
 
 ### Negative
 
-- The publishing workflow gains `id-token: write`, a permission to keep
-  confined to that job.
-- Level 2 does not protect against a step that tampers with the build
-  from inside the workflow.
-- The protection exists only where someone verifies.
-- A private repository on GitHub Free, Pro or Team cannot use npm provenance
-  or GitHub artifact attestations. Level `2` there takes a public repository
-  or GitHub Enterprise Cloud.
+- Rien ne prouve, depuis le serveur, quel commit y tourne : il faut lire l'historique de la CI.
 
 ### Neutral
 
-- Attestations live on GitHub or in the registry, outside the repository.
+- À revoir si le dépôt publie un jour un paquet ou une image.
 
 ## Alternatives Considered
 
