@@ -5,21 +5,21 @@ title: Software architecture
 summary: >-
   Rule the software architecture pattern. Recommended: hexagonal, so an
   agent changes and tests the domain without a running environment.
-status: proposed
+status: accepted
 revision: 1
-date:
-authors: []
+date: 2026-12-31
+authors: [Tristan Rivoallan]
 supersedes: []
 traits:
   architecture:
-    pattern:
+    pattern: layered
 ---
 
 # Software architecture
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -54,28 +54,33 @@ application service of moderate size. Under about 500 lines, or for a
 repository that is not a service, `monolithic` is often the honest value. If
 the convention has no object here, rule `rejected`.
 
-Everything below disappears when you rule, from this sentence up to the
-Consequences heading, which stays. To rule, follow the steps in
-[ADR-0001](ADR-0001-record-architecture-decisions.md).
+**Écart :** le catalogue recommande `hexagonal`. L'API est en couches, dans un module NestJS par
+fonctionnalité :
+
+1. le contrôleur reçoit la requête, vérifie l'accès et valide l'entrée par son DTO ;
+2. le service porte la règle métier et appelle Prisma directement ;
+3. un contrôleur n'appelle jamais Prisma.
+
+Passer à l'hexagonale demanderait de sortir Prisma de 13 services, pour un dépôt tenu par deux
+personnes. Les importeurs de `imports/` ont déjà une interface commune : une source s'ajoute sans
+toucher aux autres.
+
+La structure est décrite dans la [section 5](../../architecture/arc42/05-building-block-view.md)
+du document d'architecture.
 
 ## Consequences
 
 ### Positive
 
-- An agent knows where new code goes and which way dependencies point.
-- Domain rules are tested without a database, a network or a framework.
+- Un agent sait où va le code nouveau, et la structure est celle de NestJS.
 
 ### Negative
 
-- Ports and adapters add indirection that a small repository does not need.
-- Every external dependency needs an adapter, which is more files to write
-  up front.
+- Tester une règle métier demande de remplacer Prisma par un double.
 
 ### Neutral
 
-- The pattern names the structure. The directory layout, package names and
-  dependency rules are still decided in this repository. This ADR's body or
-  the architecture document describes them.
+- Le site n'est pas concerné : il suit le découpage habituel de Vue.
 
 ## Alternatives Considered
 

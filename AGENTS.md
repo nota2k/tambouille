@@ -24,6 +24,13 @@ localization:
 
 - Write documentation, commit messages, code and comments in the language the matching `localization.language` key rules (`localization.language.default` when that key is empty) from the first draft, and never write English first to translate it.
 
+### Software architecture (ontrack-engineering/ADR-0003-architecture)
+
+```yaml
+architecture:
+  pattern: layered
+```
+
 ### Languages (ontrack-engineering/ADR-0004-languages)
 
 ```yaml
@@ -186,7 +193,6 @@ agent:
 
 ### Not yet decided
 
-- Software architecture (ontrack-engineering/ADR-0003-architecture)
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)
 - Writing (ontrack-engineering/ADR-0028-writing)
