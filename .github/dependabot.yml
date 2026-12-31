@@ -1,12 +1,15 @@
 # Une passe par semaine, trois jours après publication au plus tôt (ADR-0018).
-# Rien ne se fusionne tout seul : une fusion sur `main` déploie en production.
+# Rien ne se fusionne tout seul : une fusion entre dans la prochaine version.
+#
+# Une dépendance livrée porte `fix`, qui fait une version ; un outil de développement porte
+# `chore`, qui n'en fait pas (docs/adr/local, ADR-0002).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /backend
     schedule: { interval: weekly }
     cooldown: { default-days: 3 }
-    commit-message: { prefix: "chore(backend)" }
+    commit-message: { prefix: "fix(backend)", prefix-development: "chore(backend)" }
     groups:
       mineures: { update-types: [minor, patch] }
 
@@ -14,7 +17,7 @@ updates:
     directory: /frontend
     schedule: { interval: weekly }
     cooldown: { default-days: 3 }
-    commit-message: { prefix: "chore(frontend)" }
+    commit-message: { prefix: "fix(frontend)", prefix-development: "chore(frontend)" }
     groups:
       mineures: { update-types: [minor, patch] }
 

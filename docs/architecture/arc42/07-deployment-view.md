@@ -10,8 +10,8 @@ Vue du modèle : `production`. Pour la voir, suivre la [section 5](05-building-b
 | Serveur Plesk, PostgreSQL | La base |
 | Cloudflare R2 | L'audio et les images |
 
-Chaque fusion sur `main` se déploie seule, une fois les contrôles `backend`, `frontend` et `e2e`
-verts. Les migrations passent avant le code : si elles échouent, l'ancien code reste en ligne.
+Une version se déploie quand sa proposition est fusionnée, une fois les contrôles `backend`,
+`frontend` et `e2e` verts. Une fournée poussée sur `main` part aussitôt, sur la version en ligne. Les migrations passent avant le code : si elles échouent, l'ancien code reste en ligne.
 
 La procédure, les secrets et les règles de sûreté sont dans
 [`backend/README.md`](../../../backend/README.md).

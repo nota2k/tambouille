@@ -145,13 +145,14 @@ L'API tourne sur `http://localhost:3000`, préfixée en `/api`.
 
 Variables d'environnement (`backend/.env`) : `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `FRONTEND_URL`.
 
-⚠️ Pense à changer `JWT_SECRET` avant tout déploiement.
+L'API refuse de démarrer si `DATABASE_URL` ou `JWT_SECRET` manque, ou si `JWT_SECRET` garde la valeur de `backend/.env.example`. La commande pour en générer un est dans ce fichier.
 
 Le déploiement en production est décrit dans [`backend/README.md`](backend/README.md) :
-il part de lui-même à chaque fusion sur `main`, derrière les trois vérifications,
-et n'aboutit que si le script lancé sur le serveur Plesk a réussi. Le
-déclenchement manuel reste disponible depuis *Actions › CI › Run workflow* : son
-entrée `ref` est le retour arrière. Les migrations partent avec le déploiement,
+fusionner sur `main` ne suffit pas. La production sert une version, que l'on
+publie en fusionnant la proposition tenue par release-please. Une fournée
+poussée sur `main`, elle, part aussitôt. Le déclenchement manuel reste
+disponible depuis *Actions › CI › Run workflow* : son entrée `ref` est le retour
+arrière. Les migrations partent avec le déploiement,
 avant le code : si elles échouent, l'ancien code reste en ligne.
 
 ### 3. Frontend

@@ -5,27 +5,25 @@ on:
     branches: [main]
   push:
     branches: [main]
-  # Le déploiement partait d'abord sur commande seule, le temps qu'on lui fasse
-  # confiance. Il part maintenant aussi de lui-même sur `main` — c'est le point
-  # du chantier : la production a servi neuf jours de code périmé parce que
-  # déployer était un geste qu'on pouvait simplement ne pas faire.
+  # Une poussée sur `main` ne déploie que dans deux cas : elle fusionne la
+  # proposition de version tenue par release-please, ou elle touche une fournée
+  # (docs/adr/local, ADR-0002). Le reste attend la version suivante.
   #
-  # `workflow_dispatch` reste, et n'est pas un vestige : `ref` est le retour
-  # arrière. Redéployer une version connue-bonne en la désignant, sans révoquer
-  # de commit ni réécrire l'historique.
+  # `workflow_dispatch` : `ref` est le retour arrière, et le chemin d'un correctif
+  # urgent. Vide, il redéploie la dernière version.
   workflow_dispatch:
     inputs:
       ref:
-        description: "Référence à déployer (défaut : la branche courante)"
+        description: "Étiquette, branche ou commit à déployer (défaut : la dernière version)"
         required: false
         type: string
 
-# Une nouvelle poussée sur une proposition de fusion annule l'exécution en cours
-# pour cette même référence : seul le dernier état compte. Les exécutions sur
-# `main` ne sont jamais annulées — chacune correspond à un commit distinct de
-# l'historique, et en perdre une laisserait un trou.
+# Une nouvelle poussée sur une proposition de fusion annule l'exécution en cours :
+# seul le dernier état compte. Sur `main`, chaque exécution a son propre groupe.
+# Dans un groupe partagé, GitHub annulerait celle qui attend quand une autre
+# arrive : une fournée ou une version ne partirait jamais.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Aucune tâche de vérification ne lit de secret, et c'est délibéré : elles
@@ -47,17 +45,45 @@ env:
   npm_config_strict_allow_scripts: ${{ !inputs.ref }}
 
 jobs:
+  # Ce que l'exécution doit tester et déployer. Voir deploy/version.sh.
+  cible:
+    name: cible
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.cible.outputs.sha }}
+      nom: ${{ steps.cible.outputs.nom }}
+      fournees: ${{ steps.cible.outputs.fournees }}
+      version: ${{ steps.cible.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name != 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: cible
+        if: github.event_name != 'pull_request'
+        env:
+          AVANT: ${{ github.event.before }}
+          REF: ${{ inputs.ref }}
+        run: bash deploy/version.sh cible >> "$GITHUB_OUTPUT"
+
   backend:
     name: backend
+    needs: cible
+    # Sur une proposition, ces tâches tournent même si `cible` échoue : GitHub
+    # compte une tâche ignorée comme réussie, et rien ne serait testé.
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.cible.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        # La référence choisie au déclenchement manuel, comme la tâche `deploy` :
-        # sans elle, un `ref` partirait en production sur la foi des tests d'un
+        # Le commit choisi au déclenchement manuel, comme la tâche `deploy` :
+        # sans lui, un `ref` partirait en production sur la foi des tests d'un
         # autre arbre. Vide hors `workflow_dispatch`, donc sans effet ailleurs.
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.cible.outputs.sha }}
           persist-credentials: false
 
       # Node 22 : la seule version qui satisfasse à la fois le `engines` du
@@ -103,17 +129,23 @@ jobs:
       - name: Tester le script de déploiement
         run: bash deploy/plesk-deploy.test.sh
 
+      # Absent des versions d'avant ce mécanisme, qui restent un retour arrière.
+      - name: Tester le choix de la version à déployer
+        run: "[ ! -f deploy/version.test.sh ] || bash deploy/version.test.sh"
+
       - run: npm run lint:check
         working-directory: backend
 
   frontend:
     name: frontend
+    needs: cible
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.cible.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.cible.outputs.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -146,6 +178,8 @@ jobs:
 
   e2e:
     name: e2e
+    needs: cible
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.cible.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -175,7 +209,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.cible.outputs.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -199,42 +233,80 @@ jobs:
         env:
           DATABASE_URL: postgresql://tambouille:tambouille@localhost:5432/tambouille?schema=public
 
+  # Tient à jour la proposition de version et, quand elle vient d'être fusionnée,
+  # crée l'étiquette. Dans ce workflow et non à part : une étiquette créée avec le
+  # jeton de GitHub Actions ne déclenche aucun autre workflow.
+  release:
+    name: release
+    needs: [cible, backend, frontend, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Seule tâche qui écrit dans le dépôt. Elle ne lit aucun secret du serveur.
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    concurrency:
+      group: release-please
+      queue: max
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      # L'étiquette ne se crée que dans l'exécution du commit qui fusionne la
+      # proposition : c'est lui que les vérifications ci-dessus ont testé.
+      - id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          config-file: .github/release-please-config.json
+          manifest-file: .release-please-manifest.json
+          skip-github-release: ${{ needs.cible.outputs.version != 'true' }}
+
   # ─────────────────────────────────────────────────────────────────────────
   # Déploiement vers le serveur Plesk, par SSH.
   #
-  # `needs` sur les trois vérifications : déployer sans qu'elles soient vertes
-  # est impossible, et c'est une propriété du graphe des tâches. La condition
-  # ci-dessous nomme ses deux événements plutôt que d'écarter le troisième, et ce
-  # n'est pas du style : elle est ce qui garantit qu'aucune `pull_request`
-  # n'atteint cette tâche, donc que les secrets ne sont jamais exposés à du code
-  # venu d'un fork. Écrite en négatif — « sauf pull_request » — un quatrième
-  # déclencheur ajouté plus tard y tomberait sans qu'on l'ait voulu. Et le test
-  # sur `github.ref` n'est pas décoratif : sans lui, une poussée sur n'importe
-  # quelle branche déploierait en production.
+  # La production est une version, plus les fournées de `main`. Trois cas :
+  # - une version vient d'être créée : elle part, et la tâche `release` exige les
+  #   trois vérifications vertes ;
+  # - la poussée touche une fournée : on redéploie le commit déjà en ligne avec
+  #   les fournées de `main`. Une vérification rouge sur `main` ne la retient pas,
+  #   puisque ce code-là ne part pas ;
+  # - déclenchement manuel : la référence choisie, une fois testée.
   #
-  # Chez o2switch, SSH était filtré depuis les runners et le déploiement passait
-  # par l'API cPanel. Le serveur Plesk accepte SSH : la CI y envoie une archive
-  # et lit le code de sortie du script, donc elle sait si le déploiement a
-  # réussi. Voir backend/README.md, « Déploiement ».
+  # La condition nomme ses événements plutôt que d'écarter `pull_request` : c'est
+  # ce qui garantit que les secrets ne sont jamais exposés à du code venu d'un
+  # fork, même si un déclencheur s'ajoute un jour.
+  #
+  # La CI envoie une archive et lit le code de sortie du script, donc elle sait si
+  # le déploiement a réussi. Voir backend/README.md, « Déploiement ».
   # ─────────────────────────────────────────────────────────────────────────
   deploy:
     name: deploy
-    needs: [backend, frontend, e2e]
+    needs: [cible, backend, frontend, e2e, release]
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      !cancelled() && (
+        (github.event_name == 'workflow_dispatch' &&
+          needs.backend.result == 'success' &&
+          needs.frontend.result == 'success' &&
+          needs.e2e.result == 'success') ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          (needs.release.outputs.release_created == 'true' ||
+            needs.cible.outputs.fournees == 'true'))
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Deux déploiements ne se chevauchent jamais, et aucun n'est annulé en cours
-    # de route : interrompre celui-ci laisserait le serveur mi-ancien mi-neuf.
+    # Deux déploiements ne se chevauchent jamais, et aucun n'est annulé, ni en
+    # cours (le serveur resterait mi-ancien mi-neuf), ni en attente (`queue`).
     concurrency:
       group: deploy-production
-      cancel-in-progress: false
+      queue: max
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -246,13 +318,42 @@ jobs:
       - name: Installer npm 12
         run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
 
-      - name: Construire le backend
-        working-directory: backend
-        run: npm ci && npm run build
+      - name: Choisir la version
+        id: version
+        env:
+          ETIQUETTE: ${{ needs.release.outputs.tag_name }}
+          ETIQUETTE_SHA: ${{ needs.release.outputs.sha }}
+          CHOIX_SHA: ${{ needs.cible.outputs.sha }}
+          CHOIX_NOM: ${{ needs.cible.outputs.nom }}
+          VERIFIE: ${{ needs.backend.result == 'success' && needs.frontend.result == 'success' && needs.e2e.result == 'success' }}
+        run: bash deploy/version.sh a-deployer >> "$GITHUB_OUTPUT"
 
-      - name: Construire le frontend
-        working-directory: frontend
-        run: npm ci && npm run build
+      - name: Assembler la version et les fournées de main
+        env:
+          SHA: ${{ steps.version.outputs.sha }}
+          NOM: ${{ steps.version.outputs.nom }}
+        run: |
+          bash deploy/version.sh assembler "$SHA" "$RUNNER_TEMP/version"
+          echo "Déploiement de $NOM ($SHA)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Construire le backend
+        run: cd "$RUNNER_TEMP/version/backend" && npm ci && npm run build
+
+      # Les fournées de `main` relues par les tests de CETTE version : une fournée
+      # qui demande du code pas encore publié s'arrête ici.
+      - name: Relire les fournées et construire le frontend
+        env:
+          SHA: ${{ steps.version.outputs.sha }}
+          NOM: ${{ steps.version.outputs.nom }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/version/frontend"
+          npm ci
+          npx vitest run src/content
+          npm run build
+          # Servi à la racine du site : il dit quel commit tourne, et le prochain
+          # déploiement de fournée le relit.
+          echo "$SHA $NOM" > dist/version.txt
 
       # ── Envoi ────────────────────────────────────────────────────────────
       #
@@ -284,6 +385,7 @@ jobs:
           SSH_HOST: ${{ secrets.PLESK_SSH_HOST }}
         run: |
           set -euo pipefail
+          cd "$RUNNER_TEMP/version"
           tar czf - \
             backend/dist backend/generated backend/prisma \
             backend/package.json backend/package-lock.json \
@@ -292,9 +394,12 @@ jobs:
             ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes \
               "nellybabtb@$SSH_HOST"
 
-      - name: Vérifier que le site répond
+      - name: Vérifier que le site répond, avec la bonne version
+        env:
+          SHA: ${{ steps.version.outputs.sha }}
         run: |
           set -euo pipefail
           sleep 5
           curl -fsS -o /dev/null -w 'API  %{http_code}\n' https://api.tambouille.pantagruweb.club/api/mixes
           curl -fsS -o /dev/null -w 'site %{http_code}\n' https://tambouille.pantagruweb.club/
+          curl -fsS "https://tambouille.pantagruweb.club/version.txt?$SHA" | grep "^$SHA "
