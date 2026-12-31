@@ -84,9 +84,9 @@ useSeo({
       avec les mix de tout le monde, dans l'ordre que tu veux.
     </p>
     <p class="mt-3 leading-relaxed">
-      On la remplit en y rangeant ses mix, ou en la reliant à l'endroit où l'émission paraît déjà.
-      Les nouveaux épisodes arrivent alors seuls, avec leur source citée et leur audio laissé chez
-      elle.
+      On remplit une chaîne en y rangeant ses mix, ou en la reliant à l'endroit où l'émission paraît
+      déjà. Les nouveaux épisodes arrivent alors seuls, avec leur source citée et leur audio laissé
+      chez elle.
     </p>
     <p class="mt-3 leading-relaxed">
       Une émission que tu fais est relayée ici et tu préfères que non ?
