@@ -177,18 +177,22 @@ export class UserChannelsController {
   constructor(private readonly channels: ChannelsService) {}
 
   @Get(':username/channels')
+  @UseGuards(OptionalJwtAuthGuard)
   listByUser(
     @Param('username') username: string,
     @Query() query: PaginationDto,
+    @OptionalUserId() currentUserId?: string,
   ) {
-    return this.channels.listByUsername(username, query);
+    return this.channels.listByUsername(username, query, currentUserId);
   }
 
   @Get(':username/followed-channels')
+  @UseGuards(OptionalJwtAuthGuard)
   listFollowed(
     @Param('username') username: string,
     @Query() query: PaginationDto,
+    @OptionalUserId() currentUserId?: string,
   ) {
-    return this.channels.listFollowedBy(username, query);
+    return this.channels.listFollowedBy(username, query, currentUserId);
   }
 }

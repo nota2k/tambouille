@@ -102,8 +102,11 @@ describe('UploadView, le dépôt d’un fichier', () => {
 
 describe('UploadView, l’import', () => {
   it('préremplit le formulaire, et laisse l’audio à sa source sur demande', async () => {
+    api.on('GET /channels/me', [{ id: 'c1', title: 'Nuits blanches', slug: 'nuits-blanches' }])
     const { wrapper, importFrom, submit, title, audio, fields } = await open()
-    api.on(RESOLVE, { kind: 'mix', mix: IMPORT }).on(DUPLICATE, { mix: null })
+    const publishedAt = '2015-03-02T12:00:00.000Z'
+    api.on(RESOLVE, { kind: 'mix', mix: { ...IMPORT, publishedAt } }).on(DUPLICATE, { mix: null })
+    await wrapper.get('#mix-channel').setValue('c1')
     await chooseFile(audio(), new File(['1'], 'un.mp3'))
     await importFrom('https://mixcloud.test/dj/12/')
 
@@ -128,6 +131,8 @@ describe('UploadView, l’import', () => {
       sourceRef: '/dj/12/',
       sourcePageUrl: IMPORT.sourcePageUrl,
       durationSec: '7200',
+      publishedAt,
+      channelId: 'c1',
       coverSourceUrl: IMPORT.coverSourceUrl,
     })
     expect(fields()).not.toHaveProperty('audio')

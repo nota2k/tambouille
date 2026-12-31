@@ -145,7 +145,12 @@ describe('ChannelsService', () => {
     it('liste les siennes, celles d’un compte et celles qu’il suit', async () => {
       const { service, prisma } = harnais();
       await service.listMine(OWNER);
-      await service.listByUsername('pierrot', {});
+      prisma.channel.findMany.mockResolvedValue([
+        ligne({ follows: [{ userId: 'u2' }] }),
+      ]);
+      expect(
+        (await service.listByUsername('pierrot', {}, 'u2')).items[0],
+      ).toMatchObject({ isFollowing: true });
       await service.listFollowedBy('pierrot', {});
       expect(
         prisma.channel.findMany.mock.calls.map(

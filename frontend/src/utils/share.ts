@@ -1,6 +1,11 @@
 import router from '@/router'
 import type { RouteLocationRaw } from 'vue-router'
-import { mixRoute, type MixLocalisable } from '@/utils/routes'
+import {
+  channelRoute,
+  mixRoute,
+  type ChannelLocalisable,
+  type MixLocalisable,
+} from '@/utils/routes'
 
 /** Absolute, shareable URL for a route. */
 export function shareUrl(to: RouteLocationRaw) {
@@ -14,6 +19,10 @@ export function mixShareUrl(mix: MixLocalisable) {
 
 export function playlistShareUrl(playlistId: string) {
   return shareUrl({ name: 'playlist-detail', params: { id: playlistId } })
+}
+
+export function channelShareUrl(channel: ChannelLocalisable) {
+  return shareUrl(channelRoute(channel))
 }
 
 /** Copies a URL to the clipboard. Rejects if the browser denies the copy. */

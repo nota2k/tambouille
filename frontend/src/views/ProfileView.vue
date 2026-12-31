@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { feedUrl, mediaSrcset, mediaUrl } from '@/utils/media'
 import { formatDuration } from '@/utils/time'
 import { toggleUserFollow } from '@/utils/follows'
+import ChannelListItem from '@/components/ChannelListItem.vue'
 import MixListItem from '@/components/MixListItem.vue'
 import PlaylistCard from '@/components/PlaylistCard.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
@@ -15,12 +16,20 @@ import AvatarStack from '@/components/AvatarStack.vue'
 import FeedLink from '@/components/FeedLink.vue'
 import WatchedSourcesPanel from '@/components/WatchedSourcesPanel.vue'
 import { createPlaylist, fetchUserPlaylists } from '@/utils/playlists'
+import { fetchUserChannels } from '@/utils/channels'
 import { shareUrl } from '@/utils/share'
 import { useSeo } from '@/composables/useSeo'
-import type { AuthorSummary, Mix, MixListResponse, PlaylistSummary, UserProfile } from '@/types'
+import type {
+  AuthorSummary,
+  Channel,
+  Mix,
+  MixListResponse,
+  PlaylistSummary,
+  UserProfile,
+} from '@/types'
 
 /** Followers, following and playlists now live in the two-column section, not in tabs. */
-type Tab = 'mixes' | 'favorites'
+type Tab = 'mixes' | 'favorites' | 'channels'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,6 +38,7 @@ const authStore = useAuthStore()
 const profile = ref<UserProfile | null>(null)
 const mixes = ref<Mix[]>([])
 const favorites = ref<Mix[]>([])
+const channels = ref<Channel[]>([])
 const playlists = ref<PlaylistSummary[]>([])
 const followers = ref<AuthorSummary[]>([])
 const following = ref<AuthorSummary[]>([])
@@ -45,6 +55,8 @@ const pageMixes = ref(1)
 const pagesMixes = ref(1)
 const pageFavoris = ref(1)
 const pagesFavoris = ref(1)
+const pageChaines = ref(1)
+const pagesChaines = ref(1)
 
 /*
  * Les totaux viennent du serveur, jamais de `.length`.
@@ -55,6 +67,7 @@ const pagesFavoris = ref(1)
  * qu'absent : rien ne dit qu'il ne compte qu'une page.
  */
 const totalFavoris = ref(0)
+const totalChaines = ref(0)
 const totalPlaylists = ref(0)
 const loading = ref(true)
 const followBusy = ref(false)
@@ -88,6 +101,7 @@ async function loadProfile() {
   // ici, et donnerait une liste vide sans que rien ne l'explique.
   pageMixes.value = 1
   pageFavoris.value = 1
+  pageChaines.value = 1
   try {
     const username = route.params.username as string
     const [{ data: userData }, { data: followersData }, { data: followingData }, playlistsData] =
@@ -110,7 +124,11 @@ async function loadProfile() {
     playlists.value = playlistsData.items
     totalPlaylists.value = playlistsData.total
 
-    await Promise.all([chargerLesMixes(username), chargerLesFavoris(username)])
+    await Promise.all([
+      chargerLesMixes(username),
+      chargerLesFavoris(username),
+      chargerLesChaines(username),
+    ])
   } finally {
     loading.value = false
   }
@@ -144,6 +162,26 @@ async function chargerLesFavoris(username: string) {
   favorites.value = data.items
   pagesFavoris.value = data.totalPages
   totalFavoris.value = data.total
+}
+
+/** Les chaînes du compte. Leur absence ne prive pas du profil : l'onglet s'efface. */
+async function chargerLesChaines(username: string) {
+  try {
+    const data = await fetchUserChannels(username, { page: pageChaines.value, limit: PAR_PAGE })
+    channels.value = data.items
+    pagesChaines.value = data.totalPages
+    totalChaines.value = data.total
+  } catch {
+    channels.value = []
+    pagesChaines.value = 1
+    totalChaines.value = 0
+  }
+}
+
+function allerAuxChaines(cible: number) {
+  pageChaines.value = cible
+  poserLaPage(0)
+  void chargerLesChaines(String(route.params.username))
 }
 
 function allerAuxMixes(cible: number) {
@@ -411,6 +449,18 @@ onMounted(loadProfile)
           >
             Favoris ({{ totalFavoris }})
           </button>
+          <button
+            v-if="totalChaines || isOwnProfile"
+            class="pb-3 transition"
+            :class="
+              activeTab === 'channels'
+                ? 'border-b-[3px] border-tambouille-accent font-bold text-tambouille-text'
+                : 'hover:text-tambouille-text'
+            "
+            @click="activeTab = 'channels'"
+          >
+            Chaînes ({{ totalChaines }})
+          </button>
           <RouterLink
             :to="{ name: 'user-playlists', params: { username: profile.username } }"
             class="pb-3 hover:text-tambouille-text"
@@ -450,6 +500,22 @@ onMounted(loadProfile)
                 :total-pages="pagesFavoris"
                 :disabled="loading"
                 @update:page="allerAuxFavoris"
+              />
+            </template>
+
+            <template v-else>
+              <RouterLink v-if="isOwnProfile" :to="{ name: 'channel-new' }" class="tb-btn-outline">
+                + Nouvelle chaîne
+              </RouterLink>
+              <p v-if="channels.length === 0" class="py-10 text-center text-tambouille-muted">
+                Aucune chaîne pour l'instant. Une chaîne réunit les épisodes d'une émission.
+              </p>
+              <ChannelListItem v-for="item in channels" v-else :key="item.id" :channel="item" />
+              <PaginationBar
+                :page="pageChaines"
+                :total-pages="pagesChaines"
+                :disabled="loading"
+                @update:page="allerAuxChaines"
               />
             </template>
           </div>

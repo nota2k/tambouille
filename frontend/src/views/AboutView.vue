@@ -72,6 +72,24 @@ useSeo({
       vers le mix existant. C'est ce qui évite les doublons.
     </p>
 
+    <!-- ── Chaînes ──────────────────────────────────────────────────────── -->
+    <h2 class="mt-12 font-display text-2xl font-bold">Les chaînes</h2>
+    <p class="mt-3 leading-relaxed">
+      Une chaîne réunit les épisodes d'une même émission, dans un compte. Elle a sa page, sa
+      pochette et son flux RSS, et on peut la suivre sans suivre tout le compte.
+    </p>
+    <p class="mt-3 leading-relaxed">
+      On la remplit en y rangeant ses mix, ou en la reliant à l'endroit où l'émission paraît déjà.
+      Les nouveaux épisodes arrivent alors seuls, avec leur source citée et leur audio laissé chez
+      elle.
+    </p>
+    <p class="mt-3 leading-relaxed">
+      Une émission que tu fais est relayée ici et tu préfères que non ?
+      <a href="mailto:noreply@tambouille.pantagruweb.club" class="font-bold hover:underline"
+        >Écris-nous</a
+      >, avec l'adresse de la chaîne.
+    </p>
+
     <!-- ── Fournées ─────────────────────────────────────────────────────── -->
     <h2 class="mt-12 font-display text-2xl font-bold">Les fournées</h2>
     <p class="mt-3 leading-relaxed">
@@ -103,8 +121,8 @@ useSeo({
     </p>
     <p class="mt-3 leading-relaxed">
       Tout est aussi disponible en flux RSS, lisible par n'importe quelle application de podcast :
-      le site entier, un compte, une playlist, une fournée. L'icône de flux apparaît à côté du titre
-      de la page concernée.
+      le site entier, un compte, une chaîne, une playlist, une fournée. L'icône de flux apparaît à
+      côté du titre de la page concernée.
     </p>
 
     <!-- ── Comptes ──────────────────────────────────────────────────────── -->

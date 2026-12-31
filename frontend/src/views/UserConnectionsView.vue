@@ -2,13 +2,16 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiClient } from '@/api/client'
+import ChannelListItem from '@/components/ChannelListItem.vue'
 import UserListItem from '@/components/UserListItem.vue'
-import type { AuthorSummary } from '@/types'
+import { fetchFollowedChannels } from '@/utils/channels'
+import type { AuthorSummary, Channel } from '@/types'
 import { useSeo } from '@/composables/useSeo'
 
 const route = useRoute()
 
 const users = ref<AuthorSummary[]>([])
+const channels = ref<Channel[]>([])
 const total = ref(0)
 const loading = ref(true)
 
@@ -16,6 +19,15 @@ const loading = ref(true)
 const kind = computed(() => (route.name === 'user-following' ? 'following' : 'followers'))
 const title = computed(() => (kind.value === 'following' ? 'Abonnements' : 'Abonnés'))
 const username = computed(() => String(route.params.username))
+
+/** Suivre une chaîne n'est pas suivre son compte : elles ont leur propre liste. */
+async function loadChannels() {
+  try {
+    return (await fetchFollowedChannels(username.value, { limit: 50 })).items
+  } catch {
+    return []
+  }
+}
 
 async function load() {
   loading.value = true
@@ -26,6 +38,7 @@ async function load() {
     )
     users.value = data.items
     total.value = data.total
+    channels.value = kind.value === 'following' ? await loadChannels() : []
   } finally {
     loading.value = false
   }
@@ -65,5 +78,10 @@ watch(() => [route.params.username, route.name], load)
     <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <UserListItem v-for="user in users" :key="user.id" :user="user" />
     </div>
+
+    <section v-if="!loading && channels.length" class="pt-10">
+      <h2 class="mb-2 text-lg font-bold">Chaînes suivies</h2>
+      <ChannelListItem v-for="item in channels" :key="item.id" :channel="item" show-author />
+    </section>
   </div>
 </template>

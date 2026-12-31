@@ -46,6 +46,25 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/MixDetailView.vue'),
   },
   {
+    path: '/chaines/nouvelle',
+    name: 'channel-new',
+    component: () => import('@/views/EditChannelView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    // La même forme que l'adresse d'un mix, et pour la même raison : deux
+    // comptes ont le droit d'avoir une chaîne du même nom.
+    path: '/chaines/:username/:slug',
+    name: 'channel-detail',
+    component: () => import('@/views/ChannelView.vue'),
+  },
+  {
+    path: '/chaines/:username/:slug/edit',
+    name: 'channel-edit',
+    component: () => import('@/views/EditChannelView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/playlists/:id',
     name: 'playlist-detail',
     component: () => import('@/views/PlaylistDetailView.vue'),

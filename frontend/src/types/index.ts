@@ -59,6 +59,10 @@ export interface Mix {
   tags: string[]
   tracklist: TracklistEntry[]
   createdAt: string
+  /** Le jour où l'épisode est paru chez sa source, ou celui du dépôt. */
+  publishedAt: string
+  /** La chaîne où son titulaire l'a rangé. */
+  channel: ChannelRef | null
   updatedAt: string
   userId: string
   user: AuthorSummary
@@ -120,6 +124,43 @@ export interface Playlist extends PlaylistSummary {
 
 export interface PlaylistListResponse {
   items: PlaylistSummary[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
+/** De quoi désigner une chaîne dans un menu. */
+export interface ChannelRef {
+  id: string
+  title: string
+  slug: string
+}
+
+/** Une chaîne : une émission suivie, dans un compte. */
+export interface Channel extends ChannelRef {
+  description: string | null
+  createdAt: string
+  /** Sa pochette, ou celle de son mix le plus récemment paru. */
+  coverUrl: string | null
+  user: AuthorSummary
+  mixesCount: number
+  followersCount: number
+  isFollowing: boolean
+  source: ChannelSource | null
+}
+
+/** L'endroit d'où viennent les épisodes importés automatiquement. */
+export interface ChannelSource {
+  label: string
+  url: string
+  /** Les deux suivants ne sont rendus qu'au titulaire. */
+  fetchedAt?: string
+  lastError?: string | null
+}
+
+export interface ChannelListResponse {
+  items: Channel[]
   total: number
   page: number
   limit: number
@@ -192,6 +233,8 @@ export interface MixImport {
   sourcePageUrl?: string
   /** L'adresse ci-dessus est celle d'une liste, un flux par exemple : elle ne désigne pas ce mix. */
   sourcePageIsList?: boolean
+  /** La date de parution, quand la source la donne. */
+  publishedAt?: string
 }
 
 /** Un corps JSON ne se filtre pas comme une union TypeScript : les deux issues

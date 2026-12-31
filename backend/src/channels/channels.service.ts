@@ -154,14 +154,18 @@ export class ChannelsService {
     });
   }
 
-  async listByUsername(username: string, query: Page) {
+  async listByUsername(username: string, query: Page, currentUserId?: string) {
     const userId = await this.requireUser(username);
-    return this.paginate({ userId }, query);
+    return this.paginate({ userId }, query, currentUserId);
   }
 
-  async listFollowedBy(username: string, query: Page) {
+  async listFollowedBy(username: string, query: Page, currentUserId?: string) {
     const userId = await this.requireUser(username);
-    return this.paginate({ follows: { some: { userId } } }, query);
+    return this.paginate(
+      { follows: { some: { userId } } },
+      query,
+      currentUserId,
+    );
   }
 
   async update(
@@ -250,6 +254,7 @@ export class ChannelsService {
   private async paginate(
     where: { userId: string } | { follows: { some: { userId: string } } },
     query: Page,
+    currentUserId?: string,
   ) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
@@ -259,12 +264,23 @@ export class ChannelsService {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
-        select: CHANNEL_SELECT,
+        select: {
+          ...CHANNEL_SELECT,
+          source: { select: { label: true, url: true } },
+          // Sans compte, aucune ligne ne porte l'identifiant vide.
+          follows: {
+            where: { userId: currentUserId ?? '' },
+            select: { userId: true },
+          },
+        },
       }),
       this.prisma.channel.count({ where }),
     ]);
     return {
-      items: channels.map(toChannelResponse),
+      items: channels.map(({ follows, ...channel }) => ({
+        ...toChannelResponse(channel),
+        isFollowing: follows.length > 0,
+      })),
       total,
       page,
       limit,

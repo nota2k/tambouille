@@ -9,6 +9,7 @@ import { mediaUrl } from '@/utils/media'
 import TracklistEditor from '@/components/TracklistEditor.vue'
 import MixAudioPreview from '@/components/MixAudioPreview.vue'
 import TagsField from '@/components/TagsField.vue'
+import ChannelSelect from '@/components/ChannelSelect.vue'
 import type { Mix, MixImport, ResolveResponse, SourceItem } from '@/types'
 import { useSeo } from '@/composables/useSeo'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -27,6 +28,8 @@ const title = ref('')
 const artist = ref('')
 const description = ref('')
 const tags = ref('')
+/** La chaîne où ranger le mix, ou une chaîne vide. */
+const channelId = ref('')
 const audioFile = ref<File | null>(null)
 const audioPreviewUrl = ref<string | null>(null)
 const coverFile = ref<File | null>(null)
@@ -57,6 +60,8 @@ const importedSource = ref<{
 // La durée annoncée par la source. Elle appartient à l'enregistrement, pas à
 // l'endroit où ses octets sont posés : on l'envoie quel que soit l'hébergement.
 const importedDurationSec = ref<number | null>(null)
+// Même raison : l'épisode a paru ce jour-là, où que vive son audio.
+const importedPublishedAt = ref<string | null>(null)
 // false = host the audio on Tambouille, exactly as before. Reversible until
 // the form is submitted.
 const keepAudioAtSource = ref(false)
@@ -136,6 +141,7 @@ function applyImport(mix: MixImport) {
       : [{ timecode: '', artist: '', title: '' }]
   coverSourceUrl.value = mix.coverSourceUrl ?? null
   importedDurationSec.value = mix.durationSec ?? null
+  importedPublishedAt.value = mix.publishedAt ?? null
   importedSource.value = {
     type: mix.sourceType,
     ref: mix.sourceRef,
@@ -287,6 +293,8 @@ async function onSubmit() {
   if (importedDurationSec.value) {
     formData.append('durationSec', String(importedDurationSec.value))
   }
+  if (importedPublishedAt.value) formData.append('publishedAt', importedPublishedAt.value)
+  if (channelId.value) formData.append('channelId', channelId.value)
   if (coverFile.value) formData.append('cover', coverFile.value)
   if (coverSourceUrl.value) formData.append('coverSourceUrl', coverSourceUrl.value)
 
@@ -422,6 +430,8 @@ async function onSubmit() {
               Repris de {{ importedSource.label }}. Vide si tu es l'artiste.
             </p>
           </div>
+
+          <ChannelSelect v-model="channelId" class="pt-5" />
 
           <div class="pt-5">
             <label class="mb-1.5 block text-md text-tambouille-muted">Description</label>
