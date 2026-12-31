@@ -1,0 +1,35 @@
+# Glossaire
+
+Les mots du projet, et ceux à éviter en français. Vale refuse une forme de la colonne `avoid french`
+([ADR-0028, écriture](adr/ontrack-engineering/ADR-0028-writing.md)). Après une modification, à la
+racine :
+
+```bash
+npx --no-install ontrack-engineering-glossary docs/glossary.md
+```
+
+| english | french | avoid french | definition |
+| --- | --- | --- | --- |
+| mix | mix | | un enregistrement audio publié par un membre, avec sa page |
+| source | source | | le site où un mix est hébergé ou annoncé |
+| importer | importeur | | le code qui lit une source donnée |
+| batch | fournée | | une sélection éditoriale numérotée, écrite en fichier |
+| watch | veille | | les sources qu'un membre suit, et leur dernière sortie |
+| tracklist | tracklist | | la liste minutée des morceaux d'un mix |
+| member card | carte de membre | | le compte Keycloak du club, qui permet de se connecter |
+| doorbell | sonnette | | l'appel de n8n qui annonce un nouveau message sur le forum |
+| pull request | proposition de fusion | requête de fusion, requêtes de fusion, demande de fusion, demandes de fusion | un changement soumis à la relecture avant d'entrer dans `main` |
+| commit | commit | | un changement enregistré dans l'historique |
+| fork | fork | bifurcation, bifurcations | la copie d'un dépôt sous un autre compte |
+| webhook | webhook | crochet Web, crochets Web | un appel HTTP qui prévient d'un événement |
+| address an issue | résoudre un problème | adresser un problème | |
+| make sense | avoir du sens | faire du sens | |
+| put the emphasis on | mettre l'accent sur | mettre l'emphase sur, mettre l’emphase sur | |
+| focus on | se concentrer sur | mettre le focus sur | |
+| assume that | présumer que | assumer que | |
+| capitalize on | tirer parti de | capitaliser sur | |
+| be in charge of | être chargé de | être en charge de, est en charge de, sont en charge de | |
+| update | mettre à jour | mettre à date, mis à date | |
+| to date | jusqu'à présent | jusqu'à date, jusqu’à date | |
+| align with | aligner sur | aligner avec, aligné avec | |
+| legacy code | code hérité | code legacy | |

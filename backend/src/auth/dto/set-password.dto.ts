@@ -1,8 +1,8 @@
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { z } from 'zod';
+import { zodDto } from '../../common/zod-dto';
 
-export class SetPasswordDto {
-  @IsString()
-  @MinLength(8)
-  @MaxLength(72)
-  password!: string;
-}
+export class SetPasswordDto extends zodDto(
+  z.strictObject({
+    password: z.string().min(8).max(72),
+  }),
+) {}

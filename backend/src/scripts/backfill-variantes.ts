@@ -209,7 +209,7 @@ async function traiter(
   }
 }
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
     console.log(USAGE);

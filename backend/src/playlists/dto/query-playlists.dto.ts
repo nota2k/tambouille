@@ -1,17 +1,9 @@
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Min, Max } from 'class-validator';
+import { z } from 'zod';
+import { entierParDefaut, zodDto } from '../../common/zod-dto';
 
-export class QueryPlaylistsDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(50)
-  limit?: number = 20;
-}
+export class QueryPlaylistsDto extends zodDto(
+  z.strictObject({
+    page: entierParDefaut(1, 1),
+    limit: entierParDefaut(20, 1, 50),
+  }),
+) {}

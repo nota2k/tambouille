@@ -1,14 +1,11 @@
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { z } from 'zod';
+import { zodDto } from '../../common/zod-dto';
 
-export class ResetPasswordDto {
-  @IsString()
-  @MinLength(1)
-  token!: string;
-
-  // Identical to `SetPasswordDto` and to registration on purpose: a reset must
-  // not be a way to set a password the other two paths would have refused.
-  @IsString()
-  @MinLength(8)
-  @MaxLength(72)
-  password!: string;
-}
+export class ResetPasswordDto extends zodDto(
+  z.strictObject({
+    token: z.string().min(1),
+    // Identical to `SetPasswordDto` and to registration on purpose: a reset must
+    // not be a way to set a password the other two paths would have refused.
+    password: z.string().min(8).max(72),
+  }),
+) {}

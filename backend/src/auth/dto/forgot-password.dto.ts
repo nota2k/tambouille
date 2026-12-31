@@ -1,6 +1,8 @@
-import { IsEmail } from 'class-validator';
+import { z } from 'zod';
+import { courriel, zodDto } from '../../common/zod-dto';
 
-export class ForgotPasswordDto {
-  @IsEmail()
-  email!: string;
-}
+export class ForgotPasswordDto extends zodDto(
+  z.strictObject({
+    email: courriel,
+  }),
+) {}

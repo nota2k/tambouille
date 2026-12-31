@@ -35,27 +35,43 @@ concurrency:
 permissions:
   contents: read
 
+# npm 12 bloque les scripts d'installation des paquets (ADR-0020) ; Node 22 livre
+# npm 10, qui les exécute. Chaque tâche l'installe donc avant son `npm ci`. Même
+# version que dans deploy/plesk-deploy.sh, dont le test vérifie l'accord.
+#
+# `strict` : un script qui n'est ni permis ni refusé dans `allowScripts` fait
+# échouer l'installation. Levé quand `ref` désigne une version à redéployer : un
+# commit antérieur à `allowScripts` doit rester un retour arrière possible.
+env:
+  NPM_VERSION: 12.2.3
+  npm_config_strict_allow_scripts: ${{ !inputs.ref }}
+
 jobs:
   backend:
     name: backend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # La référence choisie au déclenchement manuel, comme la tâche `deploy` :
         # sans elle, un `ref` partirait en production sur la foi des tests d'un
         # autre arbre. Vide hors `workflow_dispatch`, donc sans effet ailleurs.
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
 
       # Node 22 : la seule version qui satisfasse à la fois le `engines` du
       # frontend et la production, qui tourne sur le node 22 de Plesk
       # (`/opt/plesk/node/22`). Vérifier sur une version que le serveur n'exécute pas
       # reviendrait à vérifier autre chose que ce qui est déployé.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
+
+      - name: Installer npm 12
+        run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
 
       # `npm ci` et non `npm install` : il échoue si le verrou et le manifeste
       # divergent, ce qui est précisément le signal recherché.
@@ -74,7 +90,8 @@ jobs:
       # intégralement dans un environnement entièrement vierge et sans base
       # joignable. (Le nombre de tests n'est pas cité ici : il change, et un
       # commentaire qui vieillit mal vaut moins que pas de commentaire.)
-      - run: npm test
+      # Échoue sous 90 % de lignes testées (ADR-0007). Le seuil vit avec les tests.
+      - run: npm run test:cov
         working-directory: backend
 
       - run: npm run build
@@ -86,11 +103,11 @@ jobs:
       - name: Tester le script de déploiement
         run: bash deploy/plesk-deploy.test.sh
 
-      # Non bloquant. Le dépôt compte 659 problèmes eslint côté backend, dont
-      # environ 294 ne sont pas auto-corrigeables : les rendre bloquants
+      # Non bloquant. Le backend compte plusieurs centaines d'erreurs eslint, dont
+      # la plupart ne sont pas auto-corrigeables : les rendre bloquantes
       # reviendrait à exiger une remise à plat de cette taille avant toute
       # fusion. Le rapport reste lisible dans les journaux, et son nettoyage
-      # est une entrée distincte de TODOS.md.
+      # est suivi dans l'issue nota2k/tambouille#75.
       - name: eslint (rapport, non bloquant)
         run: npm run lint:check
         working-directory: backend
@@ -99,16 +116,21 @@ jobs:
   frontend:
     name: frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer npm 12
+        run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
 
       - run: npm ci
         working-directory: frontend
@@ -116,7 +138,8 @@ jobs:
       - run: npm run format:check
         working-directory: frontend
 
-      - run: npm test
+      # Échoue sous 90 % de lignes testées (ADR-0007). Le seuil vit avec les tests.
+      - run: npm run test:cov
         working-directory: frontend
 
       # `build` enchaîne `vue-tsc --build` et `vite build` par `run-p`, donc le
@@ -132,6 +155,7 @@ jobs:
   e2e:
     name: e2e
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     # `mail-boot.e2e-spec.ts` épingle une garantie qu'aucun test unitaire ne
     # couvre : aucun défaut de configuration SMTP n'empêche l'API de démarrer.
@@ -157,15 +181,19 @@ jobs:
           --health-retries 5
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
+
+      - name: Installer npm 12
+        run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
 
       - run: npm ci
         working-directory: backend
@@ -212,13 +240,19 @@ jobs:
       cancel-in-progress: false
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+          # Ce job lit des secrets : aucun cache, même implicite (ADR-0030).
+          package-manager-cache: false
+
+      - name: Installer npm 12
+        run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
 
       - name: Construire le backend
         working-directory: backend

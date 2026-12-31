@@ -1,14 +1,9 @@
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { z } from 'zod';
+import { zodDto } from '../../common/zod-dto';
 
-export class UpdateProfileDto {
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(50)
-  displayName?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(280)
-  bio?: string;
-}
+export class UpdateProfileDto extends zodDto(
+  z.strictObject({
+    displayName: z.string().min(1).max(50).optional(),
+    bio: z.string().max(280).optional(),
+  }),
+) {}

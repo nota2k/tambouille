@@ -36,7 +36,9 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../generated/prisma/client';
 import { safeFetch } from '../common/safe-fetch';
+import { lylEpisodesResponse } from '../imports/lyl.importer';
 import { pageSourceDepuisRef } from '../imports/source-page-url';
+import { validateResponse } from '../imports/validate-response';
 
 export interface Options {
   apply: boolean;
@@ -73,7 +75,11 @@ async function lireApi(url: string): Promise<ReponseLyl> {
     timeoutMs: FETCH_TIMEOUT_MS,
     accept: 'application/json',
   });
-  return JSON.parse(body.toString('utf8')) as ReponseLyl;
+  return validateResponse(
+    lylEpisodesResponse,
+    JSON.parse(body.toString('utf8')),
+    'depuis LYL Radio',
+  );
 }
 
 /**
@@ -252,7 +258,7 @@ export async function pageDeLaLigne(
   return null;
 }
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
   let options: Options;
   try {
     options = parseArgs(process.argv.slice(2));

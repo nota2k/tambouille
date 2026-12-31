@@ -184,7 +184,7 @@ describe('MixesService', () => {
       await expect(
         service.create(
           USER_ID,
-          { title: 'A mix', sourceType: '', sourceRef: '' },
+          { title: 'A mix', sourceType: '' as never, sourceRef: '' },
           {},
         ),
       ).rejects.toThrow(
@@ -480,7 +480,10 @@ describe('MixesService', () => {
       });
 
       await expect(
-        service.update(MIX_ID, USER_ID, { sourceType: '', sourceRef: '' }),
+        service.update(MIX_ID, USER_ID, {
+          sourceType: '' as never,
+          sourceRef: '',
+        }),
       ).rejects.toThrow(
         'A mix must have either an audio file or a remote source',
       );
@@ -1619,5 +1622,123 @@ describe('MixesService.resolveAudio', () => {
         service.assertCanEdit('mix-1', USER_ID),
       ).resolves.toBeUndefined();
     });
+  });
+});
+
+describe('MixesService — favoris, écoutes récentes, adresses et tags', () => {
+  function harnais() {
+    const prisma = {
+      ...createPrismaMock(),
+      favorite: {
+        upsert: jest.fn(),
+        deleteMany: jest.fn(),
+      },
+      playHistory: {
+        findMany: jest.fn().mockResolvedValue([{ mix: mixRow() }]),
+        count: jest.fn().mockResolvedValue(21),
+      },
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ tag: 'dub' }, { tag: 'house' }]),
+    };
+    return {
+      prisma,
+      sujet: new MixesService(prisma as never, {} as never),
+    };
+  }
+
+  it('met un mix en favori sans créer de doublon', async () => {
+    const { sujet, prisma } = harnais();
+    prisma.mix.findUnique.mockResolvedValue(mixRow());
+    await sujet.addFavorite(USER_ID, MIX_ID);
+    expect(prisma.favorite.upsert).toHaveBeenCalledWith({
+      where: { userId_mixId: { userId: USER_ID, mixId: MIX_ID } },
+      create: { userId: USER_ID, mixId: MIX_ID },
+      update: {},
+    });
+  });
+
+  it('refuse de mettre en favori un mix inexistant', async () => {
+    const { sujet, prisma } = harnais();
+    prisma.mix.findUnique.mockResolvedValue(null);
+    await expect(sujet.addFavorite(USER_ID, MIX_ID)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(prisma.favorite.upsert).not.toHaveBeenCalled();
+  });
+
+  it('retire un favori, absent ou non', async () => {
+    const { sujet, prisma } = harnais();
+    await sujet.removeFavorite(USER_ID, MIX_ID);
+    expect(prisma.favorite.deleteMany).toHaveBeenCalledWith({
+      where: { userId: USER_ID, mixId: MIX_ID },
+    });
+  });
+
+  it('pagine les écoutes récentes, la dernière d’abord', async () => {
+    const { sujet, prisma } = harnais();
+    const page = await sujet.listRecentlyPlayed(USER_ID, { page: 2 });
+
+    expect(page).toMatchObject({ total: 21, page: 2, totalPages: 2 });
+    expect(page.items).toEqual([expect.objectContaining({ id: MIX_ID })]);
+    expect(prisma.playHistory.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: USER_ID },
+        orderBy: { playedAt: 'desc' },
+        skip: 20,
+        take: 20,
+      }),
+    );
+  });
+
+  it('retrouve un mix par son adresse, sans égard à la casse du compte', async () => {
+    const { sujet, prisma } = harnais();
+    prisma.mix.findFirst.mockResolvedValue(mixRow());
+    await expect(sujet.findBySlug('NOTA', 'a-mix')).resolves.toMatchObject({
+      id: MIX_ID,
+      isFavorited: false,
+    });
+    expect(prisma.mix.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          slug: 'a-mix',
+          user: { username: { equals: 'NOTA', mode: 'insensitive' } },
+        },
+      }),
+    );
+  });
+
+  it('retrouve un mix par son identifiant', async () => {
+    const { sujet, prisma } = harnais();
+    prisma.mix.findUnique.mockResolvedValue(
+      mixRow({ favorites: [{ id: 'f1' }] }),
+    );
+    await expect(sujet.findOne(MIX_ID, USER_ID)).resolves.toMatchObject({
+      isFavorited: true,
+    });
+  });
+
+  it('répond 404 à une adresse ou un identifiant inconnus', async () => {
+    const { sujet, prisma } = harnais();
+    prisma.mix.findFirst.mockResolvedValue(null);
+    prisma.mix.findUnique.mockResolvedValue(null);
+    await expect(sujet.findBySlug('nota', 'x')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(sujet.findOne('x')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('liste les tags, le pseudo passant en paramètre et non dans le SQL', async () => {
+    const { sujet, prisma } = harnais();
+    await expect(sujet.findAllTags()).resolves.toEqual(['dub', 'house']);
+
+    const pseudo = "nota'; DROP TABLE mixes; --";
+    await sujet.findAllTags(pseudo);
+    const [sql, ...valeurs] = prisma.$queryRaw.mock.calls[1] as [
+      string[],
+      ...string[],
+    ];
+    expect(sql.join('')).not.toContain('DROP');
+    expect(valeurs).toEqual([pseudo]);
   });
 });

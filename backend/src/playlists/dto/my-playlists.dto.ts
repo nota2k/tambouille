@@ -1,8 +1,9 @@
-import { IsOptional, IsUUID } from 'class-validator';
+import { z } from 'zod';
+import { zodDto } from '../../common/zod-dto';
 
-export class MyPlaylistsDto {
-  /** When set, each returned playlist carries `containsMix` for this mix. */
-  @IsOptional()
-  @IsUUID()
-  mixId?: string;
-}
+export class MyPlaylistsDto extends zodDto(
+  z.strictObject({
+    /** When set, each returned playlist carries `containsMix` for this mix. */
+    mixId: z.uuid().optional(),
+  }),
+) {}
