@@ -297,6 +297,24 @@ describe('parseArchiveItem', () => {
     ).toEqual([]);
   });
 
+  it('reconnaît un `.m4a`, qu’Archive.org nomme « MPEG-4 Audio »', () => {
+    const items = parseArchiveItem('wfmu-archives-radio-podcast-2005-11-02', {
+      files: [
+        {
+          name: 'kf051102r.m4a',
+          format: 'MPEG-4 Audio',
+          length: '11702.95',
+          title: 'Ken Freedman on WFMU.org',
+        },
+        { name: 'kf051102r.png', format: 'PNG', original: 'kf051102r.m4a' },
+        { name: 'clip.mp4', format: 'MPEG4' },
+      ],
+    });
+    expect(items).toMatchObject([
+      { title: 'Ken Freedman on WFMU.org', durationSec: 11703 },
+    ]);
+  });
+
   it('returns an empty list for the empty object Archive.org sends for an unknown item', () => {
     expect(parseArchiveItem('my-item', {})).toEqual([]);
   });
