@@ -47,7 +47,7 @@
     }
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/client-s3": "^3.1198.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.1",
@@ -85,7 +85,7 @@
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.3.0",
     "@types/multer-s3": "^3.0.3",
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.5",
     "@types/nodemailer": "^8.0.2",
     "@types/passport-jwt": "^4.0.2",
     "@types/passport-local": "^1.0.38",
@@ -105,7 +105,7 @@
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.7.3",
-    "typescript-eslint": "^8.20.0"
+    "typescript-eslint": "^8.79.0"
   },
   "jest": {
     "moduleFileExtensions": [
