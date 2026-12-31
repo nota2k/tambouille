@@ -102,7 +102,7 @@ stage that failed and a link to its log.
   créer demande les droits d'administration de nota2k. Une CI rouge n'empêche donc pas de
   fusionner, mais elle empêche de déployer.
 - **`forge.audit: zizmor`** suit la recommandation. Le workflow `conventions` le lance sur chaque
-  proposition de fusion, par `ontrack check`. **Écart :** il passe par `scripts/outil.sh` et non par
+  proposition de fusion, par `ontrack check`. **Écart :** il est installé par mise et non par
   `zizmorcore/zizmor-action`, pour que la version ne soit écrite qu'à un endroit
   ([ADR-0025](ADR-0025-tools.md)).
 - **`forge.integration: none`**, et non `up-to-date`, qui exige `blocking`. La CI teste `main` après

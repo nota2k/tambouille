@@ -25,7 +25,7 @@ décisions prises sont recopiées dans `AGENTS.md`, que lisent les agents.
   | 0015 | gitleaks refuse un commit qui contient un secret | nouveau |
   | 0016 | OpenSpec, schéma `spec-driven` | constat |
   | 0018 | Dependabot propose les mises à jour, une personne les fusionne | nouveau |
-  | 0025 | la version de gitleaks est épinglée par un script | nouveau |
+  | 0025 | les outils hors npm sont épinglés par mise | nouveau |
 
 - **Revue du 2026-12-31** : Tristan statue ensuite sur les ADR en attente, une à une. Le tableau
   ci-dessus donne le point de départ, et `AGENTS.md` l'état à jour.
@@ -56,7 +56,7 @@ gardé après la récupération du code. La spec `continuous-integration` ne cha
 
 - **Fichiers ajoutés** : `package.json`, `package-lock.json`, `AGENTS.md`,
   `docs/adr/ontrack-engineering/`, `.gitleaks.toml`, `.githooks/pre-commit`,
-  `scripts/outil.sh`, `.github/dependabot.yml`, `.github/workflows/conventions.yml`.
+  `mise.toml`, `mise.lock`, `.github/dependabot.yml`, `.github/workflows/conventions.yml`.
 - **Code applicatif, base de données, production** : aucun changement de code. Mais fusionner
   une mise à jour Dependabot déploie, comme toute fusion sur `main`.
 - **Pour nota2k** : des propositions Dependabot à trier chaque semaine, et une commande à

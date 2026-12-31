@@ -90,7 +90,7 @@ tambouille/
 ├── deploy/             # script exécuté sur le serveur
 ├── openspec/           # specs et changements en cours (voir OpenSpec)
 ├── docs/adr/           # décisions et conventions (voir Conventions)
-├── scripts/            # outils du dépôt
+├── mise.toml           # outils hors npm : gitleaks, zizmor
 └── docker-compose.yml  # PostgreSQL
 ```
 
@@ -172,9 +172,13 @@ n'imposent rien.
 Une fois par clone, à la racine, pour refuser tout commit qui contient un secret :
 
 ```bash
+mise trust && mise install --locked
 npm install
 npm run hooks
 ```
+
+[mise](https://mise.jdx.dev/installing-mise.html) fournit gitleaks et zizmor, aux versions
+fixées dans `mise.toml`. Sans lui, le hook refuse les commits.
 
 `npm run conventions` lance le contrôle qui tourne aussi sur chaque proposition de
 fusion. Il informe, sans retenir le déploiement. Si gitleaks prend une valeur

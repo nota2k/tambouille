@@ -1,0 +1,20 @@
+# Outils hors npm (ADR-0025) : seul endroit qui porte leurs versions. `mise.lock` porte
+# leurs sommes de contrôle. Le hook, la CI et `npm run conventions` les prennent ici.
+#
+# Monter de version : changer la ligne, lancer `mise lock`, et proposer les deux fichiers
+# ensemble. Rien ne le fait à notre place : Dependabot ne lit pas ce fichier.
+
+# Version de mise, reprise par `version:` dans .github/workflows/conventions.yml.
+min_version = "2026.11.8"
+
+[settings]
+lockfile = true
+# Refuse un outil absent de mise.lock, y compris quand mise l'installe de lui-même.
+locked = true
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
+
+[tools]
+# ADR-0015 : le hook de commit et `ontrack check`.
+gitleaks = "8.30.1"
+# ADR-0011 : la relecture des workflows par `ontrack check`.
+zizmor = "1.32.0"

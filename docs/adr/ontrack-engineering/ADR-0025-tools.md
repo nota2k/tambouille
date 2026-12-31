@@ -14,7 +14,7 @@ supersedes: []
 check: npx --no-install ontrack-engineering-check ADR-0025
 traits:
   tools:
-    manager: script
+    manager: mise
 ---
 
 # Tools outside the package manager
@@ -96,31 +96,32 @@ Two limits to know before choosing:
 - With aqua, a checksum missing from `aqua-checksums.json` is added on
   first download. Review the file's diff as you would a lockfile's.
 
-`scripts/outil.sh` porte la version et une somme de contrôle par plateforme (macOS et Linux) de
-deux outils : gitleaks ([ADR-0015](ADR-0015-secrets.md)) et zizmor
-([ADR-0011](ADR-0011-forge-and-ci.md)). Le hook et la CI passent par lui.
+`mise.toml` porte la version de deux outils, gitleaks ([ADR-0015](ADR-0015-secrets.md)) et zizmor
+([ADR-0011](ADR-0011-forge-and-ci.md)), et `mise.lock` leurs sommes de contrôle pour macOS et
+Linux. Le hook, `npm run conventions` et la CI les prennent là. Avec `locked = true`, mise refuse
+un outil absent de `mise.lock`.
 
-**Écart :** pour plusieurs outils, le catalogue recommande `mise` ou `aqua`. Avec deux, le script
-reste lisible, et personne n'a de gestionnaire à installer pour faire un commit. Un troisième
-outil justifierait de revoir ce choix.
+**La version de mise** est écrite à deux endroits, à changer ensemble : `min_version` dans
+`mise.toml` et `version:` dans `.github/workflows/conventions.yml`.
 
-**Qui met à jour :** une personne, à la main. Elle change la version et les quatre sommes dans la
-même proposition de fusion. Dependabot ne lit pas ce fichier.
+**Qui met à jour :** une personne, à la main. Elle change la version dans `mise.toml`, lance
+`mise lock`, et propose les deux fichiers ensemble. Dependabot ne lit pas ces fichiers.
 
 ## Consequences
 
 ### Positive
 
 - Le poste de travail et la CI exécutent les mêmes versions.
+- Ajouter un outil tient en une ligne et un `mise lock`.
 
 ### Negative
 
+- Chaque personne installe mise. Sans lui, le hook refuse ses commits une fois activé.
 - Rien ne prévient qu'une version plus récente existe.
-- Une autre plateforme, Windows par exemple, demande d'ajouter sa somme.
 
 ### Neutral
 
-- Le binaire est gardé dans `~/.cache/tambouille/`.
+- Node reste fourni par `setup-node` en CI et par chacun sur son poste.
 
 ## Alternatives Considered
 

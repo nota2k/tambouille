@@ -113,7 +113,7 @@ dependencies:
 
 ```yaml
 tools:
-  manager: script
+  manager: mise
 ```
 
 ### Not yet decided

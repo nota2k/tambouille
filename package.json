@@ -3,7 +3,7 @@
   "private": true,
   "description": "Outils du dépôt (conventions, OpenSpec). L'application vit dans backend/ et frontend/.",
   "scripts": {
-    "conventions": "dirs=\"$(scripts/outil.sh --dirs)\" && PATH=\"$dirs:$PATH\" sh -c 'ontrack plan && ontrack check'",
+    "conventions": "mise exec -- sh -c 'ontrack plan && ontrack check'",
     "hooks": "git config core.hooksPath .githooks"
   },
   "devDependencies": {

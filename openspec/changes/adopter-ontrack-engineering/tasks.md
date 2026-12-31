@@ -12,14 +12,14 @@
 ## 3. Décisions
 
 - [x] 3.1 Statuer sur les constats 0004, 0006, 0012, 0013 et 0016, avec leur preuve ; tirer `commits.scopes` de l'historique
-- [x] 3.2 Statuer sur 0015 (`gitleaks`), 0018 (`dependabot`, `automerge: none`) et 0025 (`script`), en écrivant dans 0025 qui met à jour la version de gitleaks
+- [x] 3.2 Statuer sur 0015 (`gitleaks`), 0018 (`dependabot`, `automerge: none`) et 0025 (`mise`), en écrivant dans 0025 qui met à jour la version de gitleaks
 - [x] 3.3 Relancer `ontrack apply` et vérifier que `ontrack plan` rend `0`
 
 ## 4. Secrets
 
-- [x] 4.1 Écrire `scripts/outil.sh` : version et sommes de contrôle fixées pour macOS et Linux, échec si la somme diffère
+- [x] 4.1 Écrire `mise.toml` et `mise.lock` : version et sommes de contrôle fixées pour macOS et Linux, échec si la somme diffère
 - [x] 4.2 Écrire `.gitleaks.toml` : excepter les jetons factices `tambouille-<hex>` des fichiers `*.spec.ts` et des plans, et la fixture `brain-episode.html` et l'exemple d'un ancien README
-- [x] 4.3 Écrire `.githooks/pre-commit`, qui appelle ce script et masque les valeurs
+- [x] 4.3 Écrire `.githooks/pre-commit`, qui lance le gitleaks de mise et masque les valeurs
 - [x] 4.4 Vérifier qu'un faux secret est refusé, et que l'historique complet ne signale plus rien
 
 ## 5. Dépendances
@@ -28,14 +28,14 @@
 
 ## 6. Contrôle
 
-- [x] 6.1 Écrire `.github/workflows/conventions.yml` : `pull_request` vers `main`, `contents: read`, historique complet, `npm ci`, gitleaks par le script, `ontrack plan`, `ontrack check`
+- [x] 6.1 Écrire `.github/workflows/conventions.yml` : `pull_request` vers `main`, `contents: read`, historique complet, `npm ci`, gitleaks par mise, `ontrack plan`, `ontrack check`
 - [x] 6.2 Constater un vert sur la proposition, puis un rouge sur une rupture volontaire
 - [x] 6.3 Documenter dans le README : où sont les décisions, et la commande d'activation du hook
 
 ## 7. Workflows (ADR-0011, ajoutée pendant la revue)
 
 - [x] 7.1 Fixer les actions par SHA et ne plus garder le jeton après `checkout`
-- [x] 7.2 Épingler zizmor dans `scripts/outil.sh` et le lancer par `ontrack check`
+- [x] 7.2 Épingler zizmor dans `mise.toml` et le lancer par `ontrack check`
 
 ## 8. Après la fusion
 
