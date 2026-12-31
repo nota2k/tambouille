@@ -64,7 +64,7 @@ async function load() {
     await loadMixes(found.id)
     playlist.value = found
     // Arrivé par l'ancienne adresse : on pose la nouvelle, celle qu'on partage.
-    if (id && found.slug) void router.replace(playlistRoute(found))
+    if (id) void router.replace(playlistRoute(found))
   } catch {
     playlist.value = null
     notFound.value = true

@@ -106,8 +106,7 @@ export interface UserProfile {
 export interface PlaylistRef {
   id: string
   title: string
-  /** Absent d'une playlist d'avant les adresses lisibles : elle se lit alors par identifiant. */
-  slug: string | null
+  slug: string
 }
 
 /** `manual` : l'ordre choisi par le titulaire. `date` : du plus récemment paru au plus ancien. */

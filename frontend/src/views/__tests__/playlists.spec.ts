@@ -83,12 +83,6 @@ describe('PlaylistDetailView', () => {
     expect(api.to(MIXES)).toHaveLength(1)
   })
 
-  it('reste à l’adresse par identifiant tant qu’il n’y en a pas d’autre', async () => {
-    api.on('GET /playlists/p1', nuits({ slug: null })).on(MIXES, mixPage([]))
-    const { route } = await render(PlaylistDetailView, { at: '/playlists/p1', asPage: true })
-    expect(route().fullPath).toBe('/playlists/p1')
-  })
-
   it('charge une autre playlist quand l’adresse change', async () => {
     const { wrapper, router } = await open()
     api

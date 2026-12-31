@@ -27,7 +27,6 @@ describe('Playlists, sur une vraie base (e2e)', () => {
   let prisma: Prisma;
   let playlists: Playlists;
   let mixes: Mixes;
-  let ecartsApresFusion: { quoi: string; id: string }[];
 
   const migrer = (nom: string) =>
     db.query(readFileSync(join(MIGRATIONS, nom, 'migration.sql'), 'utf8'));
@@ -89,7 +88,13 @@ describe('Playlists, sur une vraie base (e2e)', () => {
        VALUES ('i1', 0, 'pl', 'm6'), ('i2', 1, 'pl', 'm4');`,
     );
 
-    for (const nom of noms.filter((n) => n >= FUSION)) await migrer(nom);
+    await migrer(FUSION);
+    // Le travail d'un script, retiré depuis : les slugs se calculent hors du SQL.
+    await db.query(
+      `UPDATE playlists SET slug = 'nuits-blanches-2' WHERE id = 'pl'`,
+    );
+    // Dont la suppression de l'ancien modèle : la suite la prouve sans perte.
+    for (const nom of noms.filter((n) => n > FUSION)) await migrer(nom);
 
     // Après `DATABASE_URL` : `upload.utils` lit aussi les siennes à l'import.
     /* eslint-disable @typescript-eslint/no-require-imports */
@@ -99,17 +104,10 @@ describe('Playlists, sur une vraie base (e2e)', () => {
       require('../src/playlists/playlists.service') as typeof import('../src/playlists/playlists.service');
     const { MixesService } =
       require('../src/mixes/mixes.service') as typeof import('../src/mixes/mixes.service');
-    const { backfill } =
-      require('../src/scripts/backfill-playlist-slugs') as typeof import('../src/scripts/backfill-playlist-slugs');
-    const { comparer } =
-      require('../src/scripts/compare-channels') as typeof import('../src/scripts/compare-channels');
     /* eslint-enable @typescript-eslint/no-require-imports */
     prisma = new PrismaService();
     playlists = new PlaylistsService(prisma);
     mixes = new MixesService(prisma, {} as never);
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    await backfill(prisma, true);
-    ecartsApresFusion = await comparer(prisma);
   }, 60_000);
 
   afterAll(async () => {
@@ -121,7 +119,6 @@ describe('Playlists, sur une vraie base (e2e)', () => {
   });
 
   it('copie les chaînes sans rien perdre', async () => {
-    expect(ecartsApresFusion).toEqual([]);
     const chaine = await playlists.findBySlug(
       'pierrot',
       'nuits-blanches',
@@ -135,6 +132,9 @@ describe('Playlists, sur une vraie base (e2e)', () => {
       isFollowing: true,
       source: { label: 'Radio' },
     });
+    expect(
+      await prisma.playlistSourceItem.findMany({ select: { ref: true } }),
+    ).toEqual([{ ref: 'e1' }]);
     // m1 est paru le dernier, et déposé le premier.
     expect(await ordre('ch')).toEqual(['m1', 'm2', 'm3']);
   });
