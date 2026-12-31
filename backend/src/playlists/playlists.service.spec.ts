@@ -273,4 +273,43 @@ describe('PlaylistsService', () => {
       );
     });
   });
+
+  describe('create et update', () => {
+    const LIGNE = {
+      id: PLAYLIST_ID,
+      title: 'Nuit',
+      _count: { items: 0 },
+      items: [],
+    };
+
+    it('crée au nom du compte, et rend un résumé', async () => {
+      prisma.playlist.create.mockResolvedValue(LIGNE);
+      await expect(service.create(OWNER, { title: 'Nuit' })).resolves.toEqual({
+        id: PLAYLIST_ID,
+        title: 'Nuit',
+        mixesCount: 0,
+        coverUrls: [],
+      });
+      expect(prisma.playlist.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { title: 'Nuit', description: undefined, userId: OWNER },
+        }),
+      );
+    });
+
+    it('n’écrit que les champs envoyés, y compris une description vidée', async () => {
+      prisma.playlist.findUnique.mockResolvedValue({ userId: OWNER });
+      prisma.playlist.update.mockResolvedValue(LIGNE);
+
+      await service.update(PLAYLIST_ID, OWNER, { description: '' });
+      expect(prisma.playlist.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({ data: { description: '' } }),
+      );
+
+      await service.update(PLAYLIST_ID, OWNER, { title: 'Jour' });
+      expect(prisma.playlist.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({ data: { title: 'Jour' } }),
+      );
+    });
+  });
 });

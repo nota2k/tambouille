@@ -262,7 +262,7 @@ export function formatOctets(octets: number): string {
   return mo >= 1 ? `${mo.toFixed(1)} Mo` : `${Math.round(octets / 1024)} ko`;
 }
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
   let options: Options;
   try {
     options = parseArgs(process.argv.slice(2));

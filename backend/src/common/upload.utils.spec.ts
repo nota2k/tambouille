@@ -31,6 +31,9 @@ jest.mock('@aws-sdk/client-s3', () => ({
   HeadObjectCommand: jest
     .fn()
     .mockImplementation((input: unknown) => ({ input })),
+  GetObjectCommand: jest
+    .fn()
+    .mockImplementation((input: unknown) => ({ input })),
   ListObjectsV2Command: jest
     .fn()
     .mockImplementation((input: unknown) => ({ input })),
@@ -65,6 +68,11 @@ const {
   r2StorageByField,
   listerClesR2,
   poserCacheControlR2,
+  ecrireLesVariantes,
+  enTetesDeR2,
+  fileFilterByField,
+  fileFilterFor,
+  getBufferFromR2,
 } = require('./upload.utils') as typeof import('./upload.utils');
 
 describe('deleteFromR2', () => {
@@ -385,5 +393,93 @@ describe('listerClesR2', () => {
       ContinuationToken: undefined,
     });
     expect(appels[1]?.[0].input).toMatchObject({ ContinuationToken: 'page-2' });
+  });
+});
+
+describe('la lecture d’un objet', () => {
+  beforeEach(() => send.mockReset());
+
+  it('rend son contenu', async () => {
+    send.mockResolvedValue({
+      Body: {
+        transformToByteArray: () => Promise.resolve(new Uint8Array([1, 2])),
+      },
+    });
+    await expect(getBufferFromR2('covers/a.webp')).resolves.toEqual(
+      Buffer.from([1, 2]),
+    );
+  });
+
+  it('nomme la clé quand l’objet est vide ou absent', async () => {
+    send.mockResolvedValue({});
+    await expect(getBufferFromR2('covers/a.webp')).rejects.toThrow(
+      'covers/a.webp',
+    );
+  });
+
+  it('rend les deux en-têtes que la reprise compare', async () => {
+    send.mockResolvedValue({
+      CacheControl: 'no-cache',
+      ContentType: 'image/webp',
+    });
+    await expect(enTetesDeR2('covers/a.webp')).resolves.toEqual({
+      cacheControl: 'no-cache',
+      contentType: 'image/webp',
+    });
+  });
+});
+
+describe('ecrireLesVariantes', () => {
+  // Une variante manquante alourdit une page ; une exception ferait échouer un
+  // envoi dont l'audio est déjà sur R2.
+  it('avale l’échec d’une variante et écrit les autres', async () => {
+    const image = await sharp({
+      create: { width: 1000, height: 1000, channels: 3, background: '#fff' },
+    })
+      .jpeg()
+      .toBuffer();
+    send.mockReset();
+    send.mockRejectedValueOnce(new Error('R2 en panne')).mockResolvedValue({});
+
+    await expect(ecrireLesVariantes('covers/a.webp', image)).resolves.toEqual([
+      'covers/a-800.webp',
+    ]);
+  });
+});
+
+describe('les filtres de fichiers', () => {
+  type Filtre = ReturnType<typeof fileFilterFor>;
+  function passer(filtre: Filtre, mimetype: string, fieldname = 'cover') {
+    const callback = jest.fn();
+    filtre({} as never, { mimetype, fieldname } as never, callback);
+    return callback;
+  }
+
+  it('fileFilterFor n’accepte que les types annoncés', () => {
+    const filtre = fileFilterFor(['image/png']);
+    expect(passer(filtre, 'image/png')).toHaveBeenCalledWith(null, true);
+    expect(passer(filtre, 'text/html')).toHaveBeenCalledWith(
+      expect.any(BadRequestException),
+      false,
+    );
+  });
+
+  it('fileFilterByField juge chaque champ selon sa propre liste', () => {
+    const filtre = fileFilterByField({
+      audio: ['audio/mpeg'],
+      cover: ['image/png'],
+    });
+    expect(passer(filtre, 'image/png', 'cover')).toHaveBeenCalledWith(
+      null,
+      true,
+    );
+    expect(passer(filtre, 'image/png', 'audio')).toHaveBeenCalledWith(
+      expect.any(BadRequestException),
+      false,
+    );
+    expect(passer(filtre, 'image/png', 'inconnu')).toHaveBeenCalledWith(
+      expect.any(BadRequestException),
+      false,
+    );
   });
 });
