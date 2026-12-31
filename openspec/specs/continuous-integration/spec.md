@@ -33,12 +33,12 @@ distinction MUST être explicite plutôt que résulter d'un effet de bord.
 
 L'ensemble bloquant MUST comprendre : la suite de tests unitaires du backend, la
 construction du backend, le contrôle de typage du frontend, la construction du
-frontend, et le contrôle de formatage des deux paquets. Un échec de l'une
-quelconque MUST faire échouer la vérification dans son ensemble.
+frontend, le contrôle de formatage et l'analyse statique par `eslint` des deux
+paquets. Un échec de l'une quelconque MUST faire échouer la vérification dans son
+ensemble.
 
-L'ensemble rapportant MUST comprendre l'analyse statique par `eslint` sur les
-deux paquets. Son résultat MUST rester consultable, et il MUST NOT faire
-échouer la vérification.
+L'ensemble rapportant est vide. Une vérification qui y entre MUST rester
+consultable, et MUST NOT faire échouer la vérification.
 
 #### Scenario: Un test unitaire échoue
 
@@ -57,9 +57,8 @@ deux paquets. Son résultat MUST rester consultable, et il MUST NOT faire
 
 #### Scenario: L'analyse statique signale des problèmes
 
-- **WHEN** `eslint` signale des erreurs
-- **THEN** son rapport est consultable
-- **AND** la vérification n'échoue pas pour autant
+- **WHEN** `eslint` signale une erreur dans l'un des deux paquets
+- **THEN** la vérification échoue
 
 ### Requirement: Les vérifications bloquantes ne dépendent de rien d'extérieur
 
