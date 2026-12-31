@@ -77,6 +77,7 @@ export interface CloudcastImport {
   coverSourceUrl?: string;
   tracklist: TracklistEntry[];
   artist?: CloudcastArtist;
+  createdAt?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -217,6 +218,10 @@ export function toCloudcastImport(raw: unknown): CloudcastImport {
     coverSourceUrl: pickPictureUrl(cloudcast.pictures),
     tracklist: parseSections(cloudcast.sections),
     artist,
+    createdAt:
+      typeof cloudcast.created_time === 'string'
+        ? cloudcast.created_time
+        : undefined,
   };
 }
 

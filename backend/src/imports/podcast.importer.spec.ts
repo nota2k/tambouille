@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 // Fixture frozen from https://ouiedire.net/feed — the radio named in the design
 // doc. The path given in the plan (/feed/podcast) answers 404; this one serves
 // `application/rss+xml`. Worth knowing what it does NOT carry: no `itunes:`
@@ -21,7 +23,7 @@ describe('parseItunesDuration', () => {
     ['', undefined],
     [undefined, undefined],
     ['not a duration', undefined],
-  ])('reads %p as %p', (raw, expected) => {
+  ])('reads %s as %s', (raw, expected) => {
     expect(parseItunesDuration(raw)).toBe(expected);
   });
 });
@@ -33,8 +35,8 @@ describe('parseFeed', () => {
       "Ouïedire, j'en ai déjà entendu parler quelque part",
     );
     expect(parsed.items).toHaveLength(25);
-    expect(parsed.items[0]!.audioUrl).toMatch(/^https:\/\//);
-    expect(parsed.items[0]!.guid).toBe(
+    expect(parsed.items[0].audioUrl).toMatch(/^https:\/\//);
+    expect(parsed.items[0].guid).toBe(
       'https://ouiedire.net/emission/ailleurs-331',
     );
   });
@@ -52,7 +54,7 @@ describe('parseFeed', () => {
   });
 
   it('leaves durations undefined when the feed declares none', () => {
-    expect(parseFeed(feed).items[0]!.durationSec).toBeUndefined();
+    expect(parseFeed(feed).items[0].durationSec).toBeUndefined();
   });
 
   it('keeps descriptions as plain text', () => {
@@ -78,7 +80,7 @@ describe('parseFeed', () => {
       <item><title>Has audio</title><enclosure url="https://x.test/a.mp3" type="audio/mpeg"/></item>
     </channel></rss>`);
     expect(parsed.items).toHaveLength(1);
-    expect(parsed.items[0]!.title).toBe('Has audio');
+    expect(parsed.items[0].title).toBe('Has audio');
   });
 
   it('drops enclosures that are not audio', () => {
@@ -102,7 +104,7 @@ describe('parseFeed', () => {
       parseFeed(`<?xml version="1.0"?><rss><channel><title>T</title>
       <item><title>A</title><enclosure url="https://x.test/a.mp3" type="audio/mpeg"/></item>
     </channel></rss>`);
-    expect(parsed.items[0]!.guid).toBe('https://x.test/a.mp3');
+    expect(parsed.items[0].guid).toBe('https://x.test/a.mp3');
   });
 
   it('reads a guid given as an element with attributes', () => {
@@ -111,7 +113,7 @@ describe('parseFeed', () => {
       <item><title>A</title><guid isPermaLink="false">tag:x.test,2026:1</guid>
       <enclosure url="https://x.test/a.mp3" type="audio/mpeg"/></item>
     </channel></rss>`);
-    expect(parsed.items[0]!.guid).toBe('tag:x.test,2026:1');
+    expect(parsed.items[0].guid).toBe('tag:x.test,2026:1');
   });
 
   it('handles a channel holding exactly one item', () => {
@@ -128,7 +130,7 @@ describe('parseFeed', () => {
       parseFeed(`<?xml version="1.0"?><rss><channel><title>T</title>
       <item><title>2026</title><enclosure url="https://x.test/a.mp3" type="audio/mpeg"/></item>
     </channel></rss>`);
-    expect(parsed.items[0]!.title).toBe('2026');
+    expect(parsed.items[0].title).toBe('2026');
   });
 
   it('throws on something that is not a feed', () => {
@@ -140,7 +142,7 @@ describe('parseFeed', () => {
   });
 
   it('donne à chaque item l’adresse de la page de l’épisode', () => {
-    expect(parseFeed(feed).items[0]!.pageUrl).toBe(
+    expect(parseFeed(feed).items[0].pageUrl).toBe(
       'https://ouiedire.net/emission/ailleurs-331',
     );
   });

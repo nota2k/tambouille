@@ -12,11 +12,13 @@ context: |
   titres de sections (Purpose, Requirements, Requirement, Scenario, Why, What
   Changes…), MUST, WHEN, THEN.
 
-  Tests : Jest côté backend, Vitest côté frontend. La CI bloque sur prettier, les
+  Tests : Vitest, backend et frontend. La CI bloque sur prettier, les
   tests, les builds et l'e2e ; eslint n'est qu'un rapport.
 
-  Déploiement : toute fusion sur `main` part en production (Plesk, par SSH), et
-  les migrations Prisma y passent avant le code. L'ancien code tourne donc un
+  Déploiement : la production (Plesk, par SSH) sert une version, publiée en
+  fusionnant la proposition de release-please. Une fusion ordinaire attend sur
+  `main` ; une fournée part aussitôt, sur la version en ligne. Les migrations
+  Prisma passent avant le code, toutes celles de la version d'un coup. L'ancien code tourne donc un
   instant sur le nouveau schéma.
 
   Les documents de `docs/superpowers/` sont des plans antérieurs ou parallèles à

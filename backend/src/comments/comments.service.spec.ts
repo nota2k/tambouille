@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ForbiddenException,
@@ -5,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { CommentsService } from './comments.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { callArg } from '../../test/mock-calls';
 
 /**
  * Prisma is mocked: these cover the service's own rules — reply depth, the
@@ -13,14 +15,14 @@ import { PrismaService } from '../prisma/prisma.service';
 function createPrismaMock() {
   return {
     comment: {
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
-      create: jest.fn(),
-      delete: jest.fn(),
-      count: jest.fn(),
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      delete: vi.fn(),
+      count: vi.fn(),
     },
     mix: {
-      findUnique: jest.fn(),
+      findUnique: vi.fn(),
     },
   };
 }
@@ -72,14 +74,16 @@ describe('CommentsService', () => {
       });
       expect(prisma.comment.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ timecodeSec: 0 }),
+          data: expect.objectContaining({ timecodeSec: 0 }) as unknown,
         }),
       );
     });
 
     it('returns a replies array on a new top-level comment', async () => {
       await service.create(MIX_ID, AUTHOR, { body: 'nice', timecodeSec: 90 });
-      const call = prisma.comment.create.mock.calls[0][0];
+      const call = callArg(prisma.comment.create) as {
+        include: { replies: unknown };
+      };
       expect(call.include.replies).toBe(true);
     });
 
@@ -132,7 +136,9 @@ describe('CommentsService', () => {
         timecodeSec: 42,
       });
 
-      const { data } = prisma.comment.create.mock.calls[0][0];
+      const { data } = callArg(prisma.comment.create) as {
+        data: { timecodeSec?: number };
+      };
       expect(data).toEqual({
         body: 'agreed',
         mixId: MIX_ID,
@@ -185,7 +191,11 @@ describe('CommentsService', () => {
 
       await service.list(MIX_ID, {});
 
-      const call = prisma.comment.findMany.mock.calls[0][0];
+      const call = callArg(prisma.comment.findMany) as {
+        where: unknown;
+        orderBy: unknown;
+        include: { replies: { orderBy: unknown } };
+      };
       expect(call.where).toEqual({ mixId: MIX_ID, parentId: null });
       expect(call.orderBy).toEqual({ timecodeSec: 'asc' });
       expect(call.include.replies.orderBy).toEqual({ createdAt: 'asc' });

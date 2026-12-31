@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { apiClient } from '@/api/client'
 import { formatDuration, formatTime } from '@/utils/time'
 import { buildTracklist, type TrackRow } from '@/utils/tracklist'
@@ -9,6 +9,7 @@ import { mediaUrl } from '@/utils/media'
 import TracklistEditor from '@/components/TracklistEditor.vue'
 import MixAudioPreview from '@/components/MixAudioPreview.vue'
 import TagsField from '@/components/TagsField.vue'
+import PlaylistSelect from '@/components/PlaylistSelect.vue'
 import type { Mix, MixImport, ResolveResponse, SourceItem } from '@/types'
 import { useSeo } from '@/composables/useSeo'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -21,12 +22,15 @@ useSeo({
   noindex: true,
 })
 
+const route = useRoute()
 const router = useRouter()
 
 const title = ref('')
 const artist = ref('')
 const description = ref('')
 const tags = ref('')
+/** La playlist où ranger le mix ; vide, aucune. Sa page mène ici en la donnant déjà. */
+const playlistId = ref(typeof route.query.playlist === 'string' ? route.query.playlist : '')
 const audioFile = ref<File | null>(null)
 const audioPreviewUrl = ref<string | null>(null)
 const coverFile = ref<File | null>(null)
@@ -57,6 +61,8 @@ const importedSource = ref<{
 // La durée annoncée par la source. Elle appartient à l'enregistrement, pas à
 // l'endroit où ses octets sont posés : on l'envoie quel que soit l'hébergement.
 const importedDurationSec = ref<number | null>(null)
+// Même raison : l'épisode a paru ce jour-là, où que vive son audio.
+const importedPublishedAt = ref<string | null>(null)
 // false = host the audio on Tambouille, exactly as before. Reversible until
 // the form is submitted.
 const keepAudioAtSource = ref(false)
@@ -136,6 +142,7 @@ function applyImport(mix: MixImport) {
       : [{ timecode: '', artist: '', title: '' }]
   coverSourceUrl.value = mix.coverSourceUrl ?? null
   importedDurationSec.value = mix.durationSec ?? null
+  importedPublishedAt.value = mix.publishedAt ?? null
   importedSource.value = {
     type: mix.sourceType,
     ref: mix.sourceRef,
@@ -146,7 +153,12 @@ function applyImport(mix: MixImport) {
   // that silently overwrites the form.
   sourceItems.value = []
 
-  void verifierLeDoublon({ ref: mix.sourceRef, pageUrl: mix.sourcePageUrl })
+  void verifierLeDoublon({
+    ref: mix.sourceRef,
+    // L'adresse d'un flux est la même pour tous ses épisodes : elle ferait
+    // passer le deuxième pour un doublon du premier.
+    pageUrl: mix.sourcePageIsList ? undefined : mix.sourcePageUrl,
+  })
 }
 
 async function resolveSource() {
@@ -282,6 +294,8 @@ async function onSubmit() {
   if (importedDurationSec.value) {
     formData.append('durationSec', String(importedDurationSec.value))
   }
+  if (importedPublishedAt.value) formData.append('publishedAt', importedPublishedAt.value)
+  if (playlistId.value) formData.append('playlistId', playlistId.value)
   if (coverFile.value) formData.append('cover', coverFile.value)
   if (coverSourceUrl.value) formData.append('coverSourceUrl', coverSourceUrl.value)
 
@@ -417,6 +431,8 @@ async function onSubmit() {
               Repris de {{ importedSource.label }}. Vide si tu es l'artiste.
             </p>
           </div>
+
+          <PlaylistSelect v-model="playlistId" class="pt-5" />
 
           <div class="pt-5">
             <label class="mb-1.5 block text-md text-tambouille-muted">Description</label>

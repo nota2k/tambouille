@@ -35,13 +35,28 @@ passent.
 
 **Parcourir** — recherche plein texte sur les titres, descriptions et artistes,
 et sur les comptes. Filtres par tags cumulables, tri par date ou par écoutes.
-Le mix à la une de l'accueil est le plus écouté du dernier mois.
 
-**Rassembler** — favoris, playlists ordonnées, abonnement à un compte.
+**Proposer** — l'accueil sert un menu du jour : six mix tirés au sort dans tout le
+catalogue, les mêmes pour tout le monde jusqu'à minuit. Le premier est à la une. Les
+places se partagent entre contributeurs, quel que soit leur nombre de mix. Les
+nouveautés s'annoncent à côté, une ligne par dépôt.
+
+**Rassembler** — favoris, playlists, abonnement à un compte.
+
+**Tenir une playlist** — une playlist réunit des mix, les siens ou ceux des autres.
+Elle a sa page, sa pochette, son flux RSS et ses abonnés. On la range à la main, ou
+par date de parution : elle devient alors la page d'une émission. On peut aussi la
+relier à l'endroit où l'émission paraît déjà. Les nouveaux épisodes arrivent alors
+seuls, avec leur source citée et leur audio laissé chez elle. La source peut être un
+membre du forum : ses nouveaux sujets avec un lecteur Mixcloud ou SoundCloud
+deviennent alors des mix. Le fonctionnement est
+décrit dans [`backend/README.md`](backend/README.md).
 
 **Suivre** — chaque compte enregistre jusqu'à dix sources : page d'artiste ou
-de label Bandcamp, compte Mixcloud, collection Archive.org, flux de podcast, ou
-n'importe quelle page qui déclare un flux dans son HTML. Son profil affiche
+de label Bandcamp, compte Mixcloud, collection Archive.org, membre du forum, flux
+de podcast, ou n'importe quelle page qui déclare un flux dans son HTML. Un
+membre du forum se suit par les sujets qu'il ouvre avec un lecteur Mixcloud,
+SoundCloud ou Bandcamp, pas par ses réponses. Son profil affiche
 alors, sous sa présentation, **la dernière sortie parue chez chacune d'elles**,
 avec sa date, les plus récentes en tête. Le code vit dans `backend/src/veille/` : les importeurs existants
 servent de lecteurs de flux, un lecteur Bandcamp couvre le site qui n'en expose
@@ -66,11 +81,11 @@ tambouille/
 │       ├── auth/         # inscription, connexion, JWT, Google, Keycloak
 │       ├── users/        # profils, abonnements
 │       ├── mixes/        # dépôt, liste, détail, favoris, suppression
-│       ├── playlists/    # playlists et leur ordre
+│       ├── playlists/    # playlists, leur ordre, abonnements et sources reliées
 │       ├── comments/     # commentaires, avec leur minutage
 │       ├── imports/      # un importeur par source (voir Fonctionnalités)
 │       ├── veille/       # sources suivies et leur dernier instantané
-│       ├── feeds/        # les quatre flux RSS
+│       ├── feeds/        # les cinq flux RSS
 │       ├── seo/          # plan de site et aperçus de partage
 │       ├── mail/         # envois transactionnels
 │       ├── mixcloud/     # accès à l'API Mixcloud
@@ -138,13 +153,14 @@ L'API tourne sur `http://localhost:3000`, préfixée en `/api`.
 
 Variables d'environnement (`backend/.env`) : `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `FRONTEND_URL`.
 
-⚠️ Pense à changer `JWT_SECRET` avant tout déploiement.
+L'API refuse de démarrer si `DATABASE_URL` ou `JWT_SECRET` manque, ou si `JWT_SECRET` garde la valeur de `backend/.env.example`. La commande pour en générer un est dans ce fichier.
 
 Le déploiement en production est décrit dans [`backend/README.md`](backend/README.md) :
-il part de lui-même à chaque fusion sur `main`, derrière les trois vérifications,
-et n'aboutit que si le script lancé sur le serveur Plesk a réussi. Le
-déclenchement manuel reste disponible depuis *Actions › CI › Run workflow* : son
-entrée `ref` est le retour arrière. Les migrations partent avec le déploiement,
+fusionner sur `main` ne suffit pas. La production sert une version, que l'on
+publie en fusionnant la proposition tenue par release-please. Une fournée
+poussée sur `main`, elle, part aussitôt. Le déclenchement manuel reste
+disponible depuis *Actions › CI › Run workflow* : son entrée `ref` est le retour
+arrière. Les migrations partent avec le déploiement,
 avant le code : si elles échouent, l'ancien code reste en ligne.
 
 ### 3. Frontend
@@ -217,8 +233,11 @@ Quatre flux RSS podcast, publics, servis par l'API :
 |---|---|
 | `/api/rss` | les mix les plus récents du site |
 | `/api/users/:username/rss` | les mix d'un curateur |
-| `/api/playlists/:id/rss` | une playlist, dans son ordre |
+| `/api/playlists/:id/rss` | une playlist, dans son ordre : ses derniers épisodes parus, ou ses derniers ajouts |
 | `/api/fournees/:numero/rss` | une fournée, dans l'ordre du fichier |
+
+`/api/channels/:id/rss` rend le même document qu'une playlist. C'est l'adresse des
+anciennes chaînes, devenues des playlists, et leurs abonnés la lisent toujours.
 
 Chacun est plafonné à 50 items — un client de podcast tronque de lui-même au
 delà, et le site en compte des milliers.
@@ -242,7 +261,8 @@ Deux variables les concernent, décrites dans [`backend/.env.example`](backend/.
 Le `<head>` est écrit à la navigation par `useSeo` (`frontend/src/composables/useSeo.ts`) :
 titre, description, canonique, Open Graph, carte Twitter, et des données
 structurées schema.org par type de page — `MusicRecording` sur un mix,
-`ProfilePage` sur un profil, `MusicPlaylist` sur une playlist, `WebSite` avec sa
+`ProfilePage` sur un profil, `MusicPlaylist` sur une playlist rangée à la main,
+`PodcastSeries` sur une playlist par date, `WebSite` avec sa
 recherche sur l'accueil. Les écrans de compte (connexion, réglages, upload,
 collection, édition) portent `noindex`. Le calcul est isolé dans
 `frontend/src/utils/seo.ts`, testé sans DOM comme le reste.
@@ -252,7 +272,7 @@ le front n'est qu'un paquet de fichiers statiques :
 
 | URL | ce qu'elle contient |
 |---|---|
-| `/api/sitemap.xml` | l'accueil, `/a-propos`, tous les mix, les profils publics, les playlists |
+| `/api/sitemap.xml` | l'accueil, `/a-propos`, tous les mix, les profils publics, les playlists qui ont un mix |
 
 `frontend/public/robots.txt` le déclare et vit, lui, sur le domaine du site :
 c'est cette déclaration qui autorise un plan hébergé ailleurs. Il faut donc y
@@ -277,7 +297,9 @@ pochette.
 | `/api/preview/mixes/:username/:slug` | un mix : titre, artiste, compte, pochette, `og:audio` quand un fichier est jouable |
 | `/api/preview/mixes/:id` | la même chose par l'ancienne adresse, que des liens déjà partagés portent |
 | `/api/preview/users/:username` | un membre : nom, bio, avatar |
-| `/api/preview/playlists/:id` | une playlist : titre, auteur, première pochette |
+| `/api/preview/playlists/:username/:slug` | une playlist : titre, auteur, description, pochette |
+| `/api/preview/playlists/:id` | la même chose par l'ancienne adresse |
+| `/api/preview/channels/:username/:slug` | la même chose par l'adresse d'une ancienne chaîne |
 
 Ces documents portent `noindex` et renvoient tout de suite vers la page réelle,
 que leur `og:url` désigne : l'aperçu reste attribué au domaine du site.

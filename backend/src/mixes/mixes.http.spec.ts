@@ -1,4 +1,14 @@
-jest.mock('../common/upload.utils', () => ({
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+vi.mock('../common/upload.utils', () => ({
   AUDIO_MIME_TYPES: [],
   IMAGE_MIME_TYPES: [],
   COVER_MAX_BYTES: 0,
@@ -6,13 +16,16 @@ jest.mock('../common/upload.utils', () => ({
   r2StorageByField: () => undefined,
   fileFilterFor: () => undefined,
   fileFilterByField: () => undefined,
-  deleteFromR2: jest.fn(),
+  deleteFromR2: vi.fn(),
 }));
 
+import { MenuController } from './menu.controller';
+import { MenuService } from './menu.service';
 import { MixesController } from './mixes.controller';
 import { MixesService } from './mixes.service';
 import { CoverImportService } from './cover-import.service';
 import { MixSourceService } from './mix-source.service';
+import { PlaylistSyncService } from '../playlists/playlist-sync.service';
 import { IncongruesSyncService } from '../incongrues/incongrues.sync.service';
 import {
   monterControleurs,
@@ -26,36 +39,45 @@ const DEFAUTS = { page: 1, limit: 20 };
 describe('MixesController, par ses routes', () => {
   let client: Client;
   const mixes = {
-    findAll: jest.fn(),
-    listFavorites: jest.fn(),
-    listRecentlyPlayed: jest.fn(),
-    listFollowingFeed: jest.fn(),
-    findAllTags: jest.fn(),
-    findBySource: jest.fn(),
-    findBySlug: jest.fn(),
-    findOne: jest.fn(),
-    resolveAudio: jest.fn(),
-    listSuggestions: jest.fn(),
-    listByArtist: jest.fn(),
-    registerPlay: jest.fn(),
-    addFavorite: jest.fn(),
-    removeFavorite: jest.fn(),
-    remove: jest.fn(),
+    findAll: vi.fn(),
+    listFavorites: vi.fn(),
+    listRecentlyPlayed: vi.fn(),
+    listFollowingFeed: vi.fn(),
+    findAllTags: vi.fn(),
+    findBySource: vi.fn(),
+    findBySlug: vi.fn(),
+    findOne: vi.fn(),
+    resolveAudio: vi.fn(),
+    listSuggestions: vi.fn(),
+    listByArtist: vi.fn(),
+    registerPlay: vi.fn(),
+    addFavorite: vi.fn(),
+    removeFavorite: vi.fn(),
+    remove: vi.fn(),
   };
-  const source = { refetch: jest.fn() };
-  const incongrues = { syncAllRattrapageHoraire: jest.fn() };
+  const menu = {
+    findToday: vi.fn(),
+    findRandom: vi.fn(),
+    listArrivals: vi.fn(),
+  };
+  const source = { refetch: vi.fn() };
+  const playlistSync = { refreshDue: vi.fn() };
+  const incongrues = { syncAllRattrapageHoraire: vi.fn() };
 
   const r2PublicUrl = process.env.R2_PUBLIC_URL;
 
   beforeAll(async () => {
     process.env.R2_PUBLIC_URL = 'https://r2.example.test';
     client = await monterControleurs(
-      [MixesController],
+      // L'ordre du module : la table des routes en dépend.
+      [MenuController, MixesController],
       [
+        { provide: MenuService, useValue: menu },
         { provide: MixesService, useValue: mixes },
         { provide: CoverImportService, useValue: {} },
         { provide: MixSourceService, useValue: source },
         { provide: IncongruesSyncService, useValue: incongrues },
+        { provide: PlaylistSyncService, useValue: playlistSync },
       ],
     );
   });
@@ -65,7 +87,11 @@ describe('MixesController, par ses routes', () => {
     else process.env.R2_PUBLIC_URL = r2PublicUrl;
   });
   beforeEach(() => {
-    for (const double of [...Object.values(mixes), source.refetch]) {
+    for (const double of [
+      ...Object.values(mixes),
+      ...Object.values(menu),
+      source.refetch,
+    ]) {
       double.mockReset().mockResolvedValue({ ok: true });
     }
     incongrues.syncAllRattrapageHoraire.mockReset().mockResolvedValue(0);
@@ -78,6 +104,24 @@ describe('MixesController, par ses routes', () => {
       { ...DEFAUTS, sort: 'plays', sinceDays: 30 },
       undefined,
     );
+  });
+
+  it('sert les listes de l’accueil, que `:id` ne prend pas', async () => {
+    await client.anonyme('get', '/mixes/menu').expect(200);
+    await client.connecte('get', '/mixes/menu').expect(200);
+    expect(menu.findToday.mock.calls).toEqual([[undefined], [USER_ID]]);
+    await client.connecte('get', '/mixes/random').expect(200);
+    expect(menu.findRandom).toHaveBeenCalledWith(USER_ID);
+    expect(mixes.findOne).not.toHaveBeenCalled();
+  });
+
+  it('relève les sources en retard à chaque visite de l’accueil', async () => {
+    incongrues.syncAllRattrapageHoraire.mockRejectedValue(new Error('forum'));
+    playlistSync.refreshDue.mockClear();
+    await client.anonyme('get', '/mixes/arrivals').expect(200);
+    expect(menu.listArrivals).toHaveBeenCalled();
+    expect(incongrues.syncAllRattrapageHoraire).toHaveBeenCalledTimes(1);
+    expect(playlistSync.refreshDue).toHaveBeenCalledTimes(1);
   });
 
   it.each(['sort=hasard', 'sinceDays=366', 'limit=51'])(

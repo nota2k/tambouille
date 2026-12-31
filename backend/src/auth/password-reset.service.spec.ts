@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { ConfigService } from '@nestjs/config';
@@ -9,6 +10,7 @@ import {
 } from './password-reset.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { callArg } from '../../test/mock-calls';
 
 /**
  * Prisma and SMTP are both mocked: these tests cover the flow's own rules —
@@ -18,16 +20,16 @@ import { MailService } from '../mail/mail.service';
 function createPrismaMock() {
   const prisma = {
     user: {
-      findFirst: jest.fn(),
-      update: jest.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
     },
     passwordResetToken: {
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      create: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
     },
-    $transaction: jest.fn(),
+    $transaction: vi.fn(),
   };
   // Interactive transaction. The callback receives this same mock, so the
   // assertions below read the writes made inside it; a rejected callback
@@ -40,7 +42,7 @@ function createPrismaMock() {
 
 function createMailerMock() {
   // send() never rejects: it reports failure as `false`.
-  return { send: jest.fn().mockResolvedValue(true) };
+  return { send: vi.fn().mockResolvedValue(true) };
 }
 
 const USER = {
@@ -69,7 +71,7 @@ describe('PasswordResetService', () => {
       prisma as unknown as PrismaService,
       mailer as unknown as MailService,
       {
-        get: jest.fn((key: string) =>
+        get: vi.fn((key: string) =>
           key === 'FRONTEND_URL' ? FRONTEND_URL : undefined,
         ),
       } as unknown as ConfigService,
@@ -78,10 +80,10 @@ describe('PasswordResetService', () => {
 
   /** The clear token, recovered from the link in the message that was sent. */
   function emailedToken(): string {
-    const mail = mailer.send.mock.calls[0][0] as { text: string };
+    const mail = callArg(mailer.send) as { text: string };
     const match = /token=([A-Za-z0-9_%-]+)/.exec(mail.text);
     expect(match).not.toBeNull();
-    return decodeURIComponent(match![1]!);
+    return decodeURIComponent(match![1]);
   }
 
   describe('forgot', () => {
@@ -89,7 +91,7 @@ describe('PasswordResetService', () => {
     // nothing. The one test that has to observe the floor really elapsing
     // lives outside this block, on real timers.
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       prisma.passwordResetToken.create.mockImplementation(
         ({ data }: { data: unknown }) =>
           Promise.resolve({ id: 't1', ...(data as object) }),
@@ -97,13 +99,13 @@ describe('PasswordResetService', () => {
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     /** Runs `forgot` to completion, stepping the clock past the floor. */
     async function forgotNow(email: string, callerIp?: string): Promise<void> {
       const call = service.forgot(email, callerIp);
-      await jest.advanceTimersByTimeAsync(RESPONSE_FLOOR_MS);
+      await vi.advanceTimersByTimeAsync(RESPONSE_FLOOR_MS);
       return call;
     }
 
@@ -147,7 +149,7 @@ describe('PasswordResetService', () => {
       await forgotNow('nelly@example.com', '203.0.113.1');
       await service.flushDeliveries();
 
-      const { data } = prisma.passwordResetToken.create.mock.calls[0][0] as {
+      const { data } = callArg(prisma.passwordResetToken.create) as {
         data: Record<string, unknown>;
       };
       const clear = emailedToken();
@@ -173,7 +175,7 @@ describe('PasswordResetService', () => {
       expect(prisma.user.findFirst).toHaveBeenCalledWith({
         where: { email: { equals: 'NELLY@Example.com', mode: 'insensitive' } },
       });
-      const mail = mailer.send.mock.calls[0][0] as {
+      const mail = callArg(mailer.send) as {
         to: string;
         text: string;
         html: string;
@@ -189,7 +191,7 @@ describe('PasswordResetService', () => {
       // nothing.
       expect(mail.text).toMatch(/ignore ce message/i);
 
-      const { data } = prisma.passwordResetToken.create.mock.calls[0][0] as {
+      const { data } = callArg(prisma.passwordResetToken.create) as {
         data: { expiresAt: Date };
       };
       const ttlMs = data.expiresAt.getTime() - before;
@@ -205,7 +207,7 @@ describe('PasswordResetService', () => {
     it('mints a fresh token on a retry after a failed send', async () => {
       prisma.user.findFirst.mockResolvedValue(USER);
       mailer.send.mockResolvedValueOnce(false);
-      const silenced = jest
+      const silenced = vi
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => {});
 
@@ -235,10 +237,10 @@ describe('PasswordResetService', () => {
       expect(mailer.send).toHaveBeenCalledTimes(2);
 
       // And it is a genuinely new token, not the same one resent.
-      const first = prisma.passwordResetToken.create.mock.calls[0][0] as {
+      const first = callArg(prisma.passwordResetToken.create) as {
         data: { tokenHash: string };
       };
-      const second = prisma.passwordResetToken.create.mock.calls[1][0] as {
+      const second = callArg(prisma.passwordResetToken.create, 1) as {
         data: { tokenHash: string };
       };
       expect(second.data.tokenHash).not.toBe(first.data.tokenHash);
@@ -291,9 +293,9 @@ describe('PasswordResetService', () => {
       '',
       undefined,
     ])(
-      'skips the per-caller budget rather than sharing one bucket when the address is %p',
+      'skips the per-caller budget rather than sharing one bucket when the address is %s',
       async (unusable) => {
-        const silenced = jest
+        const silenced = vi
           .spyOn(Logger.prototype, 'warn')
           .mockImplementation(() => {});
         prisma.user.findFirst.mockResolvedValue(USER);
@@ -335,7 +337,7 @@ describe('PasswordResetService', () => {
     // be: a 500 that can only happen for a registered address answers the
     // question just as plainly as a 404 would.
     it('still resolves when SMTP is broken or unconfigured, and says so in the log', async () => {
-      const logged = jest
+      const logged = vi
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => {});
       prisma.user.findFirst.mockResolvedValue(USER);
@@ -490,7 +492,7 @@ describe('PasswordResetService', () => {
 
       await service.reset(TOKEN, 'motdepasse123');
 
-      const update = prisma.user.update.mock.calls[0][0] as {
+      const update = callArg(prisma.user.update) as {
         where: unknown;
         data: { password: string };
       };
@@ -503,7 +505,7 @@ describe('PasswordResetService', () => {
       // cannot both spend it.
       expect(prisma.passwordResetToken.updateMany).toHaveBeenNthCalledWith(1, {
         where: { id: 't1', usedAt: null },
-        data: { usedAt: expect.any(Date) },
+        data: { usedAt: expect.any(Date) as unknown },
       });
       // And it all happens in one transaction, so a refused consume rolls the
       // password back with it.
@@ -524,7 +526,7 @@ describe('PasswordResetService', () => {
 
       expect(prisma.passwordResetToken.updateMany).toHaveBeenNthCalledWith(2, {
         where: { userId: USER.id, usedAt: null },
-        data: { usedAt: expect.any(Date) },
+        data: { usedAt: expect.any(Date) as unknown },
       });
       expect(prisma.passwordResetToken.updateMany).toHaveBeenCalledTimes(2);
     });
@@ -570,7 +572,7 @@ describe('callerIdentity', () => {
     '0.0.0.0',
     '::',
   ])(
-    'refuses %p as an identity, so the limit is skipped rather than shared',
+    'refuses %s as an identity, so the limit is skipped rather than shared',
     (input) => {
       expect(callerIdentity(input)).toBeNull();
     },
@@ -609,16 +611,16 @@ describe('SlidingWindow', () => {
   });
 
   it('restores the budget once the window has passed', () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const window = new SlidingWindow(1, 60_000, 100);
       expect(window.tryConsume('a')).toBe(true);
       expect(window.tryConsume('a')).toBe(false);
 
-      jest.advanceTimersByTime(60_001);
+      vi.advanceTimersByTime(60_001);
       expect(window.tryConsume('a')).toBe(true);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 
@@ -638,7 +640,7 @@ describe('SlidingWindow', () => {
   });
 
   it('reclaims keys whose windows have expired', () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const window = new SlidingWindow(3, 60_000, 10_000);
       for (let i = 0; i < 100; i += 1) {
@@ -647,7 +649,7 @@ describe('SlidingWindow', () => {
       expect(window.size).toBe(100);
 
       // Past the window, then enough calls to trigger the amortised sweep.
-      jest.advanceTimersByTime(60_001);
+      vi.advanceTimersByTime(60_001);
       for (let i = 0; i < 500; i += 1) {
         window.tryConsume('fresh');
       }
@@ -655,7 +657,7 @@ describe('SlidingWindow', () => {
       // The hundred spent windows are gone; only the live key remains.
       expect(window.size).toBe(1);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 

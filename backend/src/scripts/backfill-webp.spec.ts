@@ -1,22 +1,26 @@
+import { describe, expect, it, vi } from 'vitest';
+
 /**
  * Le script tire `upload.utils`, qui exige les quatre variables R2 et construit
  * un client S3 dès son import. Neutralisés ici comme dans `upload.utils.spec`.
  */
-process.env.R2_ACCOUNT_ID = 'test-account';
-process.env.R2_ACCESS_KEY_ID = 'test-key';
-process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
-process.env.R2_BUCKET_NAME = 'test-bucket';
+vi.hoisted(() => {
+  process.env.R2_ACCOUNT_ID = 'test-account';
+  process.env.R2_ACCESS_KEY_ID = 'test-key';
+  process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
+  process.env.R2_BUCKET_NAME = 'test-bucket';
+});
 
-jest.mock('@aws-sdk/client-s3', () => ({
-  S3Client: jest.fn().mockImplementation(() => ({ send: jest.fn() })),
-  PutObjectCommand: jest.fn(),
-  GetObjectCommand: jest.fn(),
-  DeleteObjectsCommand: jest.fn(),
+vi.mock('@aws-sdk/client-s3', () => ({
+  S3Client: vi.fn().mockImplementation(function () {
+    return { send: vi.fn() };
+  }),
+  PutObjectCommand: vi.fn(),
+  GetObjectCommand: vi.fn(),
+  DeleteObjectsCommand: vi.fn(),
 }));
 
-const { parseArgs, isLocal, isRemote, formatOctets } =
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  require('./backfill-webp') as typeof import('./backfill-webp');
+import { parseArgs, isLocal, isRemote, formatOctets } from './backfill-webp';
 
 describe('parseArgs', () => {
   it('n’écrit rien tant que --apply n’est pas donné', () => {

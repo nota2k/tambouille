@@ -1,4 +1,9 @@
-import { extractEmbed, isDiscussionUrl } from './musiques-incongrues.importer';
+import { describe, expect, it, vi, type Mock } from 'vitest';
+import {
+  extractEmbed,
+  forumMember,
+  isDiscussionUrl,
+} from './musiques-incongrues.importer';
 import { KEY_PATTERN } from '../mixcloud/mixcloud.service';
 
 // Les `src` sont recopiés tels que le forum les rend : `&` échappé en `&amp;`,
@@ -99,6 +104,24 @@ describe('isDiscussionUrl', () => {
   });
 });
 
+const FORUM = 'https://www.musiques-incongrues.net';
+
+describe('forumMember', () => {
+  it.each([
+    [`${FORUM}/atom/u/mbertier/posts`, 'mbertier'],
+    [`${FORUM}/rss/u/mbertier/posts`, 'mbertier'],
+    [`${FORUM}/u/mbertier`, 'mbertier'],
+    [`${FORUM}/u/mbertier/discussions`, 'mbertier'],
+    ['https://musiques-incongrues.net/u/a%20b', 'a b'],
+    [`${FORUM}/u/%E0`, null],
+    [`${FORUM}/atom/discussions`, null],
+    [`${FORUM}/d/15617-japanese-synth-pop`, null],
+    ['https://ailleurs.test/u/mbertier', null],
+  ])('%s → %p', (url, expected) => {
+    expect(forumMember(new URL(url))).toBe(expected);
+  });
+});
+
 import { BadRequestException } from '@nestjs/common';
 import { MusiquesIncongruesImporter } from './musiques-incongrues.importer';
 import type { FlarumDiscussion } from './flarum.client';
@@ -134,21 +157,21 @@ function discussion(over: Partial<FlarumDiscussion> = {}): FlarumDiscussion {
 function importeur(
   over: {
     discussion?: FlarumDiscussion;
-    mixcloud?: jest.Mock;
-    soundcloud?: jest.Mock;
+    mixcloud?: Mock;
+    soundcloud?: Mock;
   } = {},
 ) {
   const flarum = {
-    getDiscussion: jest.fn().mockResolvedValue(over.discussion ?? discussion()),
-    listByAuthor: jest.fn(),
+    getDiscussion: vi.fn().mockResolvedValue(over.discussion ?? discussion()),
+    listByAuthor: vi.fn(),
   };
   const mixcloud = {
-    importItem: over.mixcloud ?? jest.fn().mockResolvedValue(DEPUIS_MIXCLOUD),
+    importItem: over.mixcloud ?? vi.fn().mockResolvedValue(DEPUIS_MIXCLOUD),
   };
   const soundcloud = {
     importItem:
       over.soundcloud ??
-      jest
+      vi
         .fn()
         .mockResolvedValue({ ...DEPUIS_MIXCLOUD, sourceType: 'soundcloud' }),
   };
@@ -208,7 +231,7 @@ describe('MusiquesIncongruesImporter', () => {
     const dix = Array.from({ length: 10 }, (_, i) => `tag${i}`);
     const { sujet } = importeur({
       discussion: discussion({ termNames: ['Radio'] }),
-      mixcloud: jest.fn().mockResolvedValue({ ...DEPUIS_MIXCLOUD, tags: dix }),
+      mixcloud: vi.fn().mockResolvedValue({ ...DEPUIS_MIXCLOUD, tags: dix }),
     });
     const mix = await sujet.importItem('15617');
 
@@ -272,5 +295,72 @@ describe('MusiquesIncongruesImporter', () => {
     expect(
       sujet.matches(new URL('https://www.musiques-incongrues.net/t/musique')),
     ).toBe(false);
+  });
+
+  describe('un membre du forum', () => {
+    const MEMBRE = new URL(`${FORUM}/atom/u/mbertier/posts`);
+
+    it('liste ses sujets qui portent un mix, avec leur date et leur page', async () => {
+      const { sujet, flarum } = importeur();
+      flarum.listByAuthor.mockResolvedValue([
+        discussion(),
+        discussion({ id: '2', contentHtml: BANDCAMP }),
+        discussion({ id: '3', contentHtml: '<p>Juste du texte</p>' }),
+      ]);
+
+      expect(sujet.matches(MEMBRE)).toBe(true);
+      await expect(sujet.resolve(MEMBRE)).resolves.toEqual([
+        {
+          ref: 'musiques-incongrues:15617 mbertier',
+          title: discussion().title,
+          publishedAt: discussion().createdAt,
+          pageUrl: discussion().pageUrl,
+          collectionLabel: 'mbertier',
+        },
+      ]);
+      expect(flarum.listByAuthor).toHaveBeenCalledWith(
+        'mbertier',
+        '-createdAt',
+      );
+    });
+
+    it('dit pourquoi un membre sans mix ne se relie pas', async () => {
+      const { sujet, flarum } = importeur();
+      flarum.listByAuthor.mockResolvedValue([
+        discussion({ contentHtml: BANDCAMP }),
+      ]);
+
+      await expect(sujet.resolve(MEMBRE)).rejects.toThrow(/aucun sujet récent/);
+    });
+
+    it('importe un sujet que la relecture lui donne', async () => {
+      const { sujet, flarum } = importeur({
+        discussion: discussion({ authorUsername: 'MBertier' }),
+      });
+
+      const mix = await sujet.importItem('15617 mbertier');
+
+      expect(flarum.getDiscussion).toHaveBeenCalledWith('15617');
+      expect(mix.sourcePageUrl).toBe(discussion().pageUrl);
+    });
+
+    it.each(['quelquun-dautre', undefined])(
+      'refuse un sujet dont l’auteur relu est %p',
+      async (authorUsername) => {
+        const { sujet, mixcloud } = importeur({
+          discussion: discussion({ authorUsername }),
+        });
+
+        await expect(sujet.importItem('15617 mbertier')).rejects.toThrow(
+          /pas été ouvert par mbertier/,
+        );
+        expect(mixcloud.importItem).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuse une référence vide', async () => {
+      const { sujet } = importeur();
+      await expect(sujet.importItem('')).rejects.toThrow(BadRequestException);
+    });
   });
 });

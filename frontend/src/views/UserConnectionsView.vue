@@ -2,13 +2,16 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiClient } from '@/api/client'
+import PlaylistCard from '@/components/PlaylistCard.vue'
 import UserListItem from '@/components/UserListItem.vue'
-import type { AuthorSummary } from '@/types'
+import { fetchFollowedPlaylists } from '@/utils/playlists'
+import type { AuthorSummary, PlaylistSummary } from '@/types'
 import { useSeo } from '@/composables/useSeo'
 
 const route = useRoute()
 
 const users = ref<AuthorSummary[]>([])
+const playlists = ref<PlaylistSummary[]>([])
 const total = ref(0)
 const loading = ref(true)
 
@@ -16,6 +19,15 @@ const loading = ref(true)
 const kind = computed(() => (route.name === 'user-following' ? 'following' : 'followers'))
 const title = computed(() => (kind.value === 'following' ? 'Abonnements' : 'Abonnés'))
 const username = computed(() => String(route.params.username))
+
+/** Suivre une playlist n'est pas suivre son compte : elles ont leur propre liste. */
+async function loadPlaylists() {
+  try {
+    return (await fetchFollowedPlaylists(username.value, { limit: 50 })).items
+  } catch {
+    return []
+  }
+}
 
 async function load() {
   loading.value = true
@@ -26,6 +38,7 @@ async function load() {
     )
     users.value = data.items
     total.value = data.total
+    playlists.value = kind.value === 'following' ? await loadPlaylists() : []
   } finally {
     loading.value = false
   }
@@ -65,5 +78,12 @@ watch(() => [route.params.username, route.name], load)
     <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <UserListItem v-for="user in users" :key="user.id" :user="user" />
     </div>
+
+    <section v-if="!loading && playlists.length" class="pt-10">
+      <h2 class="mb-4 text-lg font-bold">Playlists suivies</h2>
+      <div class="flex flex-wrap gap-4">
+        <PlaylistCard v-for="item in playlists" :key="item.id" :playlist="item" show-author />
+      </div>
+    </section>
   </div>
 </template>

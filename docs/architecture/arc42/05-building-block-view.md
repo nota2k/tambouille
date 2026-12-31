@@ -41,6 +41,6 @@ Le [README](../../../README.md#structure) décrit chaque module. Dans un module 
 Deux dossiers servent à tous : `prisma/` donne l'accès à la base, `common/` regroupe les fichiers
 R2, les images, les slugs et la lecture protégée d'adresses extérieures.
 
-**Une boucle existe** entre `mixes` et `incongrues`. Lire la liste des mixs déclenche la
-synchronisation du forum, et cette synchronisation crée des mixs. Les deux modules utilisent
-`forwardRef`.
+**Deux boucles existent**, entre `mixes` et `incongrues`, et entre `mixes` et `playlists`. Lire la
+liste des mixs déclenche la synchronisation du forum et la relecture des sources reliées. L'une et
+l'autre créent des mixs. Ces modules utilisent `forwardRef`.

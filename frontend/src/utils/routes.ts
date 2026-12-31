@@ -1,5 +1,5 @@
 import type { RouteLocationNamedRaw } from 'vue-router'
-import type { Mix } from '@/types'
+import type { AuthorSummary, Mix, PlaylistRef } from '@/types'
 
 /**
  * Où vit un mix, en un seul endroit.
@@ -30,4 +30,17 @@ export function mixRoute(mix: MixLocalisable): RouteLocationNamedRaw {
 /** L'adresse de son formulaire d'édition. */
 export function mixEditRoute(mix: MixLocalisable): RouteLocationNamedRaw {
   return { name: 'mix-edit', params: { username: mix.user.username, slug: mix.slug } }
+}
+
+/** Une playlist se désigne comme un mix : son slug n'est unique que par compte. */
+export type PlaylistLocalisable = PlaylistRef & { user: Pick<AuthorSummary, 'username'> }
+
+/** L'adresse publique d'une playlist. */
+export function playlistRoute({ slug, user }: PlaylistLocalisable): RouteLocationNamedRaw {
+  return { name: 'playlist-detail', params: { username: user.username, slug } }
+}
+
+/** L'adresse de son formulaire d'édition. */
+export function playlistEditRoute({ slug, user }: PlaylistLocalisable): RouteLocationNamedRaw {
+  return { name: 'playlist-edit', params: { username: user.username, slug } }
 }

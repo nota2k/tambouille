@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayerStore } from '@/stores/player'
 import { feedUrl, mediaSrcset, mediaUrl } from '@/utils/media'
-import { mixRoute } from '@/utils/routes'
+import { mixRoute, playlistRoute } from '@/utils/routes'
 import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
+import ArrivalsList from '@/components/ArrivalsList.vue'
 import MixListItem from '@/components/MixListItem.vue'
 import MixListItemSkeleton from '@/components/MixListItemSkeleton.vue'
 import MixGrid from '@/components/MixGrid.vue'
@@ -22,17 +23,20 @@ import FeedLink from '@/components/FeedLink.vue'
 import CoverImage from '@/components/CoverImage.vue'
 import { useFournee } from '@/composables/useFournee'
 import { mixCredit } from '@/composables/useMixCredit'
+import { useRandomMix } from '@/composables/useRandomMix'
 import { useSeo } from '@/composables/useSeo'
 import { shareUrl } from '@/utils/share'
 import { DEFAULT_DESCRIPTION, SITE_NAME } from '@/utils/seo'
-import type { Mix, MixListResponse, AuthorSummary } from '@/types'
+import type { Arrival, FollowedMix, Mix, MixListResponse, AuthorSummary } from '@/types'
 
 const authStore = useAuthStore()
 const playerStore = usePlayerStore()
 const route = useRoute()
+const router = useRouter()
 
 const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const sortBy = ref<'recent' | 'plays'>('recent')
+/** `menu` est l'accueil lui-même ; les deux autres ouvrent une liste paginée. */
+const sortBy = ref<'menu' | 'recent' | 'plays'>('menu')
 /**
  * Vrai dès le départ, et non passé à vrai dans `loadSections` : la vue monte en
  * chargeant. À faux, le tout premier rendu montrerait une page vide avant que
@@ -43,9 +47,10 @@ const loading = ref(true)
 const showTagsOverlay = ref(false)
 const selectedTags = ref<string[]>([])
 const isSearching = computed(
-  () =>
-    search.value.trim().length > 0 || selectedTags.value.length > 0 || sortBy.value !== 'recent',
+  () => search.value.trim().length > 0 || selectedTags.value.length > 0 || sortBy.value !== 'menu',
 )
+/** Une recherche faite depuis le menu rend ses résultats du plus récent au plus ancien. */
+const listSort = computed(() => (sortBy.value === 'menu' ? 'recent' : sortBy.value))
 
 /**
  * L'accueil porte l'identité du site et le seul balisage qui vaille à l'échelle
@@ -87,15 +92,13 @@ useSeo(() => ({
  * on venait de cliquer.
  *
  * Même suite que `toggleTag` : retour à la première page, puis rechargement.
- * La requête part même quand il ne reste plus rien à chercher, exactement comme
- * lorsqu'on retire le dernier tag à la main ; `isSearching` repasse à faux et
- * l'accueil reprend la main sur l'affichage.
+ * S'il ne reste plus rien à chercher, c'est l'accueil qui se recharge.
  */
 function reinitialiserLesTags() {
   if (!selectedTags.value.length) return
   selectedTags.value = []
   page.value = 1
-  loadSearchResults()
+  refresh()
 }
 
 function toggleTag(tag: string) {
@@ -106,23 +109,31 @@ function toggleTag(tag: string) {
     selectedTags.value.push(tag)
   }
   page.value = 1
-  loadSearchResults()
+  refresh()
 }
 
-/**
- * La fenêtre du mix mis en avant : un mois.
- *
- * Le nombre vit ici, à côté de la requête qui s'en sert, et part au serveur en
- * paramètre. Le filtrer côté client reviendrait à ne trier que les dix mix déjà
- * chargés, et à manquer le bon dès qu'il en paraît plus de dix dans le mois.
- */
-const JOURS_A_LA_UNE = 30
+/** « Au menu » : l'accueil, débarrassé de ce qui était cherché ou filtré. */
+function goToMenu() {
+  if (!isSearching.value) return
+  selectedTags.value = []
+  sortBy.value = 'menu'
+  page.value = 1
+  if (route.query.q) void router.push({ name: 'discover' })
+  else refresh()
+}
+
+function sortList(sort: 'recent' | 'plays') {
+  sortBy.value = sort
+  page.value = 1
+  refresh()
+}
 
 // Curated sections (shown when not searching)
-const latestMixes = ref<Mix[]>([])
-const mixALaUne = ref<Mix | null>(null)
-const topMixes = ref<Mix[]>([])
-const followingTopMixes = ref<Mix[]>([])
+const menu = ref<Mix[]>([])
+/** Le menu a répondu, fût-ce vide : de quoi distinguer un site sans mix d'une panne. */
+const menuLoaded = ref(false)
+const arrivals = ref<Arrival[]>([])
+const followingTopMixes = ref<FollowedMix[]>([])
 const recentlyPlayedMixes = ref<Mix[]>([])
 
 // Flat search results (shown while searching)
@@ -131,54 +142,37 @@ const userResults = ref<AuthorSummary[]>([])
 const page = ref(1)
 const totalPages = ref(1)
 
+/** Recharge ce que la page montre : l'accueil, ou la liste. */
+function refresh() {
+  return isSearching.value ? loadSearchResults() : loadSections()
+}
+
 let searchTimeout: ReturnType<typeof setTimeout> | undefined
 
 /**
- * Le mix mis en avant : le plus écouté du dernier mois.
- *
- * C'était le plus récent, `latestMixes[0]`. La mise en avant récompense
- * maintenant ce que les auditeurs ont choisi, mais dans une fenêtre courte —
- * sans elle, les mêmes deux ou trois mix installés depuis un an tiendraient la
- * place indéfiniment.
- *
- * Il vient de sa propre requête et non de `latestMixes` : le tri doit porter
- * sur TOUS les mix du mois, pas sur les dix derniers déposés.
- *
- * Rien ne s'affiche si aucun mix n'a paru depuis un mois — c'est la condition,
- * et une une vide vaut mieux qu'une une qui ment sur sa fraîcheur.
+ * Le menu du jour, tiré au sort par le serveur : le même pour tout le monde
+ * jusqu'à minuit. Le premier est à la une, les autres le suivent.
  */
-const featuredMix = computed(() => mixALaUne.value)
-
-/**
- * La liste qui suit, sans le mix mis en avant : la maquette ouvre sur un seul
- * mix en grand puis enchaîne, plutôt que de répéter le même mix deux fois.
- *
- * Un filtre par identifiant et non plus un `slice(1)` : le mis en avant n'est
- * plus forcément le premier de la liste, ni même dedans.
- */
-const restOfLatest = computed(() =>
-  latestMixes.value.filter((mix) => mix.id !== mixALaUne.value?.id),
-)
+const featuredMix = computed(() => menu.value[0] ?? null)
+const restOfMenu = computed(() => menu.value.slice(1))
 const featuredDuration = computed(() => formatDuration(featuredMix.value?.durationSec))
 
 /**
  * Le premier chargement de l'accueil : l'API n'a encore rien rendu. Distinct
  * d'un catalogue vide, qui lui se dit avec des mots et non avec un squelette.
  */
-const chargementDuFlux = computed(() => loading.value && !latestMixes.value.length)
+const chargementDuFlux = computed(() => loading.value && !menu.value.length)
 // La règle artiste/compte vient du composable, comme sur les cinq autres
 // surfaces : ce bloc écrivait le compte en dur et était le seul à la contourner.
 const featuredCredit = computed(() => (featuredMix.value ? mixCredit(featuredMix.value) : null))
 
-/** Tous les mix chargés, pour en tirer les tags et les cuisinier⋅ère⋅s de la colonne. */
-const knownMixes = computed(() => [...latestMixes.value, ...topMixes.value])
-
+const { playRandom } = useRandomMix()
 const { fournee } = useFournee()
 
-/** Les tags les plus portés par les mix affichés — pas un classement, une porte d'entrée. */
+/** Les tags les plus portés par le menu — pas un classement, une porte d'entrée. */
 const trendingTags = computed(() => {
   const counts = new Map<string, number>()
-  for (const mix of knownMixes.value) {
+  for (const mix of menu.value) {
     for (const tag of mix.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1)
   }
   return [...counts.entries()]
@@ -189,58 +183,36 @@ const trendingTags = computed(() => {
 
 const cooks = computed(() => {
   const seen = new Map<string, AuthorSummary>()
-  for (const mix of knownMixes.value) {
+  for (const mix of menu.value) {
     if (!seen.has(mix.user.id)) seen.set(mix.user.id, mix.user)
   }
   return [...seen.values()].slice(0, 4)
 })
 
-/** « Sers-moi quelque chose » : au pif dans ce qui est déjà chargé, sans aller-retour serveur. */
-function playRandomMix() {
-  const pool = knownMixes.value
-  if (!pool.length) return
-  const pick = pool[Math.floor(Math.random() * pool.length)]
-  if (pick) playerStore.play(pick)
+/** Une section en panne se tait : elle n'emporte pas le reste de l'accueil. */
+async function section<T>(url: string, limit?: number): Promise<T | null> {
+  try {
+    return (await apiClient.get<T>(url, { params: { limit } })).data
+  } catch {
+    return null
+  }
 }
 
 async function loadSections() {
   loading.value = true
-  try {
-    // Les deux premières sections sont publiques ; les deux suivantes n'ont de sens que connecté.
-    const [latest, top, uneDuMois, followingTop, recentlyPlayed] = await Promise.all([
-      apiClient.get<MixListResponse>('/mixes', { params: { limit: 10 } }),
-      apiClient.get<MixListResponse>('/mixes', { params: { sort: 'plays', limit: 10 } }),
-      /*
-       * Le plus écouté du mois, et lui seul : c'est au serveur de trancher sur
-       * l'ensemble du catalogue récent.
-       *
-       * `catch` et non pas laisser remonter : cette requête est la SEULE du lot
-       * à porter un paramètre récent. Une API qui ne le connaît pas encore
-       * répond 400 — vérifié — et sans ce filet le `Promise.all` entier
-       * échouerait : l'accueil perdrait aussi ses derniers mix, ses tops et son
-       * fil, pour une section décorative. La une est un complément ; elle
-       * disparaît seule quand elle ne peut pas être calculée.
-       */
-      apiClient
-        .get<MixListResponse>('/mixes', {
-          params: { sort: 'plays', sinceDays: JOURS_A_LA_UNE, limit: 1 },
-        })
-        .catch(() => null),
-      authStore.isAuthenticated
-        ? apiClient.get<MixListResponse>('/mixes/feed/following', { params: { limit: 10 } })
-        : Promise.resolve(null),
-      authStore.isAuthenticated
-        ? apiClient.get<MixListResponse>('/mixes/me/recent', { params: { limit: 10 } })
-        : Promise.resolve(null),
-    ])
-    latestMixes.value = latest.data.items
-    topMixes.value = top.data.items
-    mixALaUne.value = uneDuMois?.data.items[0] ?? null
-    followingTopMixes.value = followingTop?.data.items ?? []
-    recentlyPlayedMixes.value = recentlyPlayed?.data.items ?? []
-  } finally {
-    loading.value = false
-  }
+  const connected = authStore.isAuthenticated
+  const [today, latest, followingTop, recentlyPlayed] = await Promise.all([
+    section<{ items: Mix[] }>('/mixes/menu'),
+    section<{ items: Arrival[] }>('/mixes/arrivals'),
+    connected ? section<{ items: FollowedMix[] }>('/mixes/feed/following', 10) : null,
+    connected ? section<MixListResponse>('/mixes/me/recent', 10) : null,
+  ])
+  menu.value = today?.items ?? []
+  menuLoaded.value = today !== null
+  arrivals.value = latest?.items ?? []
+  followingTopMixes.value = followingTop?.items ?? []
+  recentlyPlayedMixes.value = recentlyPlayed?.items ?? []
+  loading.value = false
 }
 
 async function loadSearchResults() {
@@ -250,7 +222,7 @@ async function loadSearchResults() {
       params: {
         q: search.value || undefined,
         tags: selectedTags.value.length ? selectedTags.value.join(',') : undefined,
-        sort: sortBy.value,
+        sort: listSort.value,
         page: page.value,
         limit: 20,
       },
@@ -275,12 +247,8 @@ watch(search, () => {
   clearTimeout(searchTimeout)
   searchTimeout = setTimeout(() => {
     page.value = 1
-    if (isSearching.value) {
-      loadSearchResults()
-    } else {
-      userResults.value = []
-      loadSections()
-    }
+    if (!isSearching.value) userResults.value = []
+    refresh()
   }, 300)
 })
 
@@ -291,16 +259,12 @@ watch(
   },
 )
 
-watch(sortBy, () => {
-  page.value = 1
-  loadSearchResults()
-})
-
 watch(page, () => {
   if (isSearching.value) loadSearchResults()
 })
 
-onMounted(loadSections)
+// Une adresse partagée ou rechargée peut déjà porter une recherche.
+onMounted(refresh)
 </script>
 
 <template>
@@ -342,11 +306,23 @@ onMounted(loadSections)
           type="button"
           class="pb-2 transition"
           :class="
-            sortBy === 'recent'
+            !isSearching
               ? 'border-b-[3px] border-tambouille-accent font-bold text-tambouille-text text-lg'
               : 'hover:text-tambouille-text text-lg'
           "
-          @click="sortBy = 'recent'"
+          @click="goToMenu"
+        >
+          Au menu
+        </button>
+        <button
+          type="button"
+          class="pb-2 transition"
+          :class="
+            isSearching && listSort === 'recent'
+              ? 'border-b-[3px] border-tambouille-accent font-bold text-tambouille-text text-lg'
+              : 'hover:text-tambouille-text text-lg'
+          "
+          @click="sortList('recent')"
         >
           Récents
         </button>
@@ -358,7 +334,7 @@ onMounted(loadSections)
               ? 'border-b-[3px] border-tambouille-accent font-bold text-tambouille-text text-lg'
               : 'hover:text-tambouille-text text-lg'
           "
-          @click="sortBy = 'plays'"
+          @click="sortList('plays')"
         >
           Plus écoutés
         </button>
@@ -376,12 +352,12 @@ onMounted(loadSections)
              plutôt qu'on ne le lit.
 
              L'aplat rose le remplace, et dit mieux ce que ce bouton est : ses
-             trois voisins filtrent la liste, celui-ci lance un mix. Un onglet
-             de plus le faisait passer pour un quatrième tri. -->
+             quatre voisins changent la liste, celui-ci lance un mix. Un onglet
+             de plus le faisait passer pour un tri. -->
         <button
           type="button"
           class="min-h-9 bg-tambouille-accent px-3.5 py-1.5 text-lg text-tambouille-ink-on-accent transition-opacity hover:opacity-80"
-          @click="playRandomMix"
+          @click="playRandom"
         >
           Au hasard
         </button>
@@ -469,7 +445,7 @@ onMounted(loadSections)
       </section>
 
       <div
-        v-if="searchResults.length === 0 && userResults.length === 0"
+        v-if="!loading && searchResults.length === 0 && userResults.length === 0"
         class="py-16 text-center text-tambouille-muted"
       >
         Aucun résultat trouvé.
@@ -492,9 +468,11 @@ onMounted(loadSections)
     </template>
 
     <template v-else>
-      <!-- Colonne principale + colonne de découverte : le hasard, les tags et les
-           cuisinier⋅ère⋅s remplacent le bloc coloré et le faux classement. -->
-      <div class="mt-8 grid gap-12 lg:grid-cols-[1fr_320px]">
+      <!-- Trois blocs : le menu, la colonne de découverte, puis ce qui est propre
+           au compte connecté. Sur téléphone ils s'empilent dans cet ordre, si bien
+           que les nouveautés suivent directement le menu. Sur grand écran, la
+           colonne occupe la droite des deux autres. -->
+      <div class="mt-8 grid gap-12 lg:grid-cols-[1fr_320px] lg:grid-rows-[auto_1fr] lg:gap-y-0">
         <div class="min-w-0">
           <!-- La colonne avant ses données. Sans elle, l'accueil s'affichait
                presque vide : la bande « Écoutez ailleurs » se retrouvait dans la
@@ -502,8 +480,7 @@ onMounted(loadSections)
                pixels plus bas. Ce saut-là valait à lui seul 1,47 de décalage
                cumulé, sur un seuil de 0,1.
 
-               Un mis en avant et neuf lignes : c'est ce que `limit: 10` ramène,
-               le premier mix passant à la une et les neuf autres à la suite. -->
+               Un mis en avant et cinq lignes : les six mix du menu. -->
           <template v-if="chargementDuFlux">
             <p class="tb-eyebrow">À la une</p>
             <div
@@ -527,8 +504,8 @@ onMounted(loadSections)
             </div>
 
             <section class="pt-8">
-              <p class="tb-eyebrow">Derniers mix</p>
-              <MixListItemSkeleton v-for="n in 9" :key="n" />
+              <p class="tb-eyebrow">Au menu aujourd'hui</p>
+              <MixListItemSkeleton v-for="n in 5" :key="n" />
             </section>
           </template>
 
@@ -587,8 +564,17 @@ onMounted(loadSections)
                     :to="{ name: 'profile', params: { username: featuredMix.user.username } }"
                     class="font-bold hover:underline"
                   >
-                    {{ featuredMix.user.displayName }} </RouterLink
-                  >· {{ formatDate(featuredMix.createdAt) }}
+                    {{ featuredMix.user.displayName }}
+                  </RouterLink>
+                  · {{ formatDate(featuredMix.createdAt) }}
+                  <template v-if="featuredMix.playlist">
+                    · dans la playlist
+                    <RouterLink
+                      :to="playlistRoute({ ...featuredMix.playlist, user: featuredMix.user })"
+                      class="font-bold hover:underline"
+                      >{{ featuredMix.playlist.title }}</RouterLink
+                    >
+                  </template>
                 </p>
 
                 <p class="flex flex-wrap items-baseline gap-x-2 pb-4 text-sm">
@@ -617,9 +603,9 @@ onMounted(loadSections)
                     />
                   </div>
                   <!-- Aucune condition : ni sur `audioUrl` — les écoutes se
-                       comptent aussi dans les widgets —, ni sur le zéro. Sur une
-                       carte qui annonce le mix le plus écouté du mois, taire son
-                       compteur était le plus fâcheux des trois endroits. -->
+                       comptent aussi dans les widgets —, ni sur le zéro : un mix
+                       tiré au sort peut n'avoir jamais été écouté, et le dire
+                       ne lui retire pas sa place. -->
                   <span class="text-[13px] text-tambouille-muted">
                     {{ featuredMix.playsCount }}
                     {{ featuredMix.playsCount > 1 ? 'écoutes' : 'écoute' }}
@@ -629,32 +615,29 @@ onMounted(loadSections)
             </div>
           </template>
 
-          <section v-if="restOfLatest.length" class="pt-8">
-            <p class="tb-eyebrow">Derniers mix</p>
-            <MixListItem v-for="mix in restOfLatest" :key="mix.id" :mix="mix" />
+          <section v-if="restOfMenu.length" class="pt-8">
+            <p class="tb-eyebrow">Au menu aujourd'hui</p>
+            <MixListItem v-for="mix in restOfMenu" :key="mix.id" :mix="mix" />
           </section>
 
-          <p v-if="!loading && !latestMixes.length" class="py-10 text-center text-tambouille-muted">
+          <p v-if="menuLoaded && !menu.length" class="py-10 text-center text-tambouille-muted">
             Aucun mix pour l'instant. Sois le premier à en mettre un à la casserole&nbsp;!
           </p>
-
-          <section v-if="followingTopMixes.length" class="pt-10">
-            <p class="tb-eyebrow">Chez tes abonnements</p>
-            <MixListItem v-for="mix in followingTopMixes" :key="mix.id" :mix="mix" />
-          </section>
-
-          <section v-if="recentlyPlayedMixes.length" class="pt-10">
-            <p class="tb-eyebrow">Repris là où tu t'es arrêté⋅e</p>
-            <MixGrid :mixes="recentlyPlayedMixes" class="mt-4" />
-          </section>
         </div>
 
-        <!-- L'`aside` est un item de grille : il s'étire sur toute la hauteur de
-             la rangée, et c'est lui qui donne sa fin de course au bloc collant.
-             Le `top-20` dégage les 64 px de la barre de navigation, elle-même
-             en `sticky top-0`. Rien avant `lg`, où la grille n'a qu'une colonne
-             et où la colonne se retrouve empilée sous le contenu. -->
-        <aside class="min-w-0">
+        <!-- L'`aside` s'étire sur toute la hauteur de la grille, et c'est lui qui
+             donne sa fin de course au bloc collant. Les nouveautés n'en sont pas :
+             avec elles, le bloc dépasserait la fenêtre et son bas resterait hors
+             d'atteinte. Le `top-20` dégage la barre de navigation. -->
+        <aside class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <section v-if="chargementDuFlux" class="pb-8" aria-hidden="true">
+            <p class="tb-eyebrow">Nouveautés</p>
+            <div v-for="n in 5" :key="n" class="border-b border-black/12 py-2.5">
+              <div class="h-[39px] w-4/5 bg-tambouille-surface-hover" />
+            </div>
+          </section>
+          <ArrivalsList v-else-if="arrivals.length" :arrivals="arrivals" class="pb-8" />
+
           <div class="lg:sticky lg:top-20">
             <div class="tb-panel-dark">
               <p class="uppercase text-lg border-b border-white pb-2.5 text-tambouille-jaune">
@@ -663,13 +646,11 @@ onMounted(loadSections)
               <p class="mb-4 mt-3.5 text-sm leading-relaxed">
                 Pas d'idée&nbsp;? On te sert un mix au pif. L'arbitraire y est roi.
               </p>
-              <button class="tb-btn" :disabled="!knownMixes.length" @click="playRandomMix">
-                Sers-moi quelque chose
-              </button>
+              <button class="tb-btn" @click="playRandom">Sers-moi quelque chose</button>
             </div>
 
             <div v-if="trendingTags.length" class="pt-8">
-              <p class="tb-eyebrow">Tags du moment</p>
+              <p class="tb-eyebrow">Tags du menu</p>
               <div class="flex flex-wrap gap-2 pt-3.5">
                 <button
                   v-for="tag in trendingTags"
@@ -718,6 +699,18 @@ onMounted(loadSections)
             </div>
           </div>
         </aside>
+
+        <div v-if="followingTopMixes.length || recentlyPlayedMixes.length" class="min-w-0">
+          <section v-if="followingTopMixes.length" class="pt-10">
+            <p class="tb-eyebrow">Chez tes abonnements</p>
+            <MixListItem v-for="mix in followingTopMixes" :key="mix.id" :mix="mix" :via="mix.via" />
+          </section>
+
+          <section v-if="recentlyPlayedMixes.length" class="pt-10">
+            <p class="tb-eyebrow">Repris là où tu t'es arrêté⋅e</p>
+            <MixGrid :mixes="recentlyPlayedMixes" class="mt-4" />
+          </section>
+        </div>
       </div>
     </template>
   </div>

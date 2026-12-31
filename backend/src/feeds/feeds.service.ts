@@ -5,6 +5,11 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { publicMediaUrl } from '../common/audio-source';
+import {
+  itemsOrderBy,
+  playlistCover,
+  playlistPageUrl,
+} from '../playlists/playlist-public';
 import type { FeedContext } from './feed.context';
 import {
   FEED_MIX_SELECT,
@@ -81,37 +86,58 @@ export class FeedsService {
     });
   }
 
+  /**
+   * Le flux d'une playlist, dans son ordre à elle. Par date, il est daté sur la
+   * parution : un épisode de 2015 déposé aujourd'hui n'y passe pas pour une
+   * nouveauté. À la main, il garde les derniers AJOUTS : prendre les premières
+   * positions en cacherait tout mix ajouté au-delà de la cinquantième.
+   */
   async playlist(id: string, context: FeedContext): Promise<FeedChannel> {
     const playlist = await this.prisma.playlist.findUnique({
       where: { id },
       select: {
+        id: true,
         title: true,
+        slug: true,
         description: true,
-        user: { select: { displayName: true } },
-        items: {
-          // L'ordre de la playlist, pas l'ordre chronologique : c'est ce que la
-          // personne qui l'a composée a décidé.
-          orderBy: { position: 'asc' },
-          take: FEED_MAX_ITEMS,
-          select: { mix: { select: FEED_MIX_SELECT } },
-        },
+        coverUrl: true,
+        order: true,
+        user: { select: { username: true, displayName: true } },
       },
     });
     if (!playlist) {
-      throw new NotFoundException('Playlist not found');
+      throw new NotFoundException("Cette playlist n'existe pas");
     }
 
-    return this.channel(
-      context,
-      playlist.items.map((item) => item.mix),
-      {
+    const byDate = playlist.order === 'date';
+    const items = await this.prisma.playlistItem.findMany({
+      where: { playlistId: id },
+      orderBy: byDate
+        ? itemsOrderBy('date')
+        : [{ addedAt: 'desc' }, { position: 'desc' }],
+      take: FEED_MAX_ITEMS,
+      select: {
+        position: true,
+        mix: { select: { ...FEED_MIX_SELECT, publishedAt: true } },
+      },
+    });
+    if (!byDate) items.sort((a, b) => a.position - b.position);
+    const mixes = items.map((item) => item.mix);
+    const cover = await playlistCover(this.prisma, playlist);
+
+    return {
+      ...this.channel(context, mixes, {
         title: playlist.title,
         description:
           playlist.description?.trim() ||
           `Une playlist de ${playlist.user.displayName}.`,
-        link: `${context.site}/playlists/${id}`,
-      },
-    );
+        link: playlistPageUrl(context.site, playlist),
+        imageUrl: cover && publicMediaUrl(cover, context.bases),
+      }),
+      items: mixes.map((mix) =>
+        toFeedItem(mix, context, byDate ? mix.publishedAt : mix.createdAt),
+      ),
+    };
   }
 
   async fournee(numero: number, context: FeedContext): Promise<FeedChannel> {

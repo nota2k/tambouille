@@ -39,24 +39,6 @@ son image MUST être l'avatar de l'utilisateur lorsqu'il en a un.
 - **WHEN** un client demande le flux d'un compte dont le nom d'utilisateur est encore nul
 - **THEN** le système répond 404
 
-### Requirement: Flux d'une playlist
-
-Le système MUST exposer un flux par playlist, désignée par son identifiant, dont
-les items suivent l'ordre de la playlist et non l'ordre chronologique, limités
-aux 50 premiers.
-
-#### Scenario: Ordre de la playlist
-- **WHEN** un client demande le flux d'une playlist dont les mix ont été ajoutés dans un ordre différent de leur date de publication
-- **THEN** les items apparaissent dans l'ordre des positions de la playlist
-
-#### Scenario: Playlist de plus de cinquante titres
-- **WHEN** un client demande le flux d'une playlist de 200 titres
-- **THEN** le flux contient les 50 premiers de la playlist, et le reste est omis sans erreur
-
-#### Scenario: Playlist inconnue
-- **WHEN** un client demande le flux d'un identifiant de playlist inexistant
-- **THEN** le système répond 404
-
 ### Requirement: Flux d'une fournée
 
 Le système MUST exposer un flux par fournée, désignée par son numéro, dont les

@@ -72,13 +72,36 @@ useSeo({
       vers le mix existant. C'est ce qui évite les doublons.
     </p>
 
+    <!-- ── Playlists ────────────────────────────────────────────────────── -->
+    <h2 class="mt-12 font-display text-2xl font-bold">Les playlists</h2>
+    <p class="mt-3 leading-relaxed">
+      Une playlist réunit des mix, les tiens comme ceux des autres. Elle a sa page, sa pochette et
+      son flux RSS, et on peut la suivre sans suivre tout le compte. Elle est publique, comme tout
+      ce qui est ici.
+    </p>
+    <p class="mt-3 leading-relaxed">
+      Tu choisis son ordre : le tien, mix par mix, ou la date de parution, du plus récent au plus
+      ancien. Le second convient à une émission, et la page de chacun de tes mix renvoie alors vers
+      elle.
+    </p>
+    <p class="mt-3 leading-relaxed">
+      On la remplit à la main, ou en la reliant à l'endroit où l'émission paraît déjà. Les nouveaux
+      épisodes arrivent alors seuls, avec leur source citée et leur audio laissé chez elle.
+    </p>
+    <p class="mt-3 leading-relaxed">
+      Une émission que tu fais est relayée ici et tu préfères que non ?
+      <a href="mailto:noreply@tambouille.pantagruweb.club" class="font-bold hover:underline"
+        >Écris-nous</a
+      >, avec l'adresse de la playlist.
+    </p>
+
     <!-- ── Fournées ─────────────────────────────────────────────────────── -->
     <h2 class="mt-12 font-display text-2xl font-bold">Les fournées</h2>
     <p class="mt-3 leading-relaxed">
       Une fournée est une sélection de quelques mix, numérotée, présentée par la personne qui l'a
       composée. Elle occupe le haut de l'accueil pendant sa saison, puis laisse la place à la
       suivante. C'est la seule chose du site qui soit choisie à la main plutôt que classée par une
-      date ou un compteur.
+      date ou un compteur, ou tirée au sort.
     </p>
 
     <!-- ── Retrouver ────────────────────────────────────────────────────── -->
@@ -89,9 +112,13 @@ useSeo({
       liste, et se cumulent.
     </p>
     <p class="mt-3 leading-relaxed">
-      Un cœur met un mix de côté, une playlist en regroupe plusieurs dans l'ordre que tu veux, et
-      s'abonner à un compte rassemble ses dépôts. Le mix à la une de l'accueil est le plus écouté du
-      dernier mois.
+      Un cœur met un mix de côté, et suivre un compte ou une playlist rassemble ses nouveautés sur
+      l'accueil.
+    </p>
+    <p class="mt-3 leading-relaxed">
+      L'accueil sert chaque jour un menu de six mix, tirés au sort dans tout le catalogue et les
+      mêmes pour tout le monde. Chaque contributeur y a la même place, qu'il ait déposé un mix ou
+      deux cents. « Au hasard » pioche de la même façon, à chaque clic.
     </p>
 
     <!-- ── Emporter ─────────────────────────────────────────────────────── -->

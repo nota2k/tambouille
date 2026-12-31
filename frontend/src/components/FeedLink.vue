@@ -50,7 +50,7 @@ onUnmounted(() => balise?.remove())
     :href="href"
     :title="`S’abonner : ${title}`"
     :aria-label="`S’abonner au flux podcast — ${title}`"
-    class="flex items-center justify-center rounded-none border border-tambouille-muted px-2 text-sm hover:bg-tambouille-surface-hover"
+    class="tb-btn-outline tb-btn-icone rounded-full"
   >
     <svg viewBox="0 0 24 24" class="h-4 w-4 fill-current">
       <circle cx="6.18" cy="17.82" r="2.18" />

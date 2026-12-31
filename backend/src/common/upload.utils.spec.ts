@@ -1,3 +1,5 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 /**
  * `upload.utils` reads four R2_* variables and builds an S3 client the moment
  * it is imported. Both are neutralised here: the variables are set to
@@ -7,36 +9,55 @@
 import { Readable } from 'stream';
 import type { StorageEngine } from 'multer';
 import { BadRequestException } from '@nestjs/common';
+import multerS3Factory from 'multer-s3';
 import sharp from 'sharp';
 import { COVER_MAX_BYTES } from './mime.constants';
+import { callArg } from '../../test/mock-calls';
 
-process.env.R2_ACCOUNT_ID = 'test-account';
-process.env.R2_ACCESS_KEY_ID = 'test-key';
-process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
-process.env.R2_BUCKET_NAME = 'test-bucket';
+vi.hoisted(() => {
+  process.env.R2_ACCOUNT_ID = 'test-account';
+  process.env.R2_ACCESS_KEY_ID = 'test-key';
+  process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
+  process.env.R2_BUCKET_NAME = 'test-bucket';
+});
 
-const send = jest.fn();
+const send = vi.hoisted(() => vi.fn());
 
-jest.mock('@aws-sdk/client-s3', () => ({
-  S3Client: jest.fn().mockImplementation(() => ({ send })),
-  PutObjectCommand: jest
-    .fn()
-    .mockImplementation((input: unknown) => ({ input })),
-  DeleteObjectsCommand: jest
-    .fn()
-    .mockImplementation((input: unknown) => ({ input })),
-  CopyObjectCommand: jest
-    .fn()
-    .mockImplementation((input: unknown) => ({ input })),
-  HeadObjectCommand: jest
-    .fn()
-    .mockImplementation((input: unknown) => ({ input })),
-  GetObjectCommand: jest
-    .fn()
-    .mockImplementation((input: unknown) => ({ input })),
-  ListObjectsV2Command: jest
-    .fn()
-    .mockImplementation((input: unknown) => ({ input })),
+vi.mock('@aws-sdk/client-s3', () => ({
+  S3Client: vi.fn().mockImplementation(function () {
+    return { send };
+  }),
+  ...Object.fromEntries(
+    [
+      'CreateMultipartUpload',
+      'UploadPart',
+      'CompleteMultipartUpload',
+      'AbortMultipartUpload',
+    ].map((nom) => [
+      `${nom}Command`,
+      vi.fn().mockImplementation(function (input: unknown) {
+        return { nom, input };
+      }),
+    ]),
+  ),
+  PutObjectCommand: vi.fn().mockImplementation(function (input: unknown) {
+    return { input };
+  }),
+  DeleteObjectsCommand: vi.fn().mockImplementation(function (input: unknown) {
+    return { input };
+  }),
+  CopyObjectCommand: vi.fn().mockImplementation(function (input: unknown) {
+    return { input };
+  }),
+  HeadObjectCommand: vi.fn().mockImplementation(function (input: unknown) {
+    return { input };
+  }),
+  GetObjectCommand: vi.fn().mockImplementation(function (input: unknown) {
+    return { input };
+  }),
+  ListObjectsV2Command: vi.fn().mockImplementation(function (input: unknown) {
+    return { input };
+  }),
 }));
 
 /**
@@ -44,25 +65,21 @@ jest.mock('@aws-sdk/client-s3', () => ({
  * pour ce qui n'est pas une image, et ce test veut vérifier que la délégation
  * a bien lieu — pas ce que la bibliothèque en fait ensuite.
  */
-const passthroughHandle = jest.fn();
-const passthroughRemove = jest.fn();
+const passthroughHandle = vi.hoisted(() => vi.fn());
+const passthroughRemove = vi.hoisted(() => vi.fn());
 
-jest.mock('multer-s3', () => {
-  const factory = jest.fn(() => ({
+vi.mock('multer-s3', () => {
+  const factory = vi.fn(() => ({
     _handleFile: passthroughHandle,
     _removeFile: passthroughRemove,
   }));
   return {
     __esModule: true,
-    default: Object.assign(factory, { AUTO_CONTENT_TYPE: jest.fn() }),
+    default: Object.assign(factory, { AUTO_CONTENT_TYPE: vi.fn() }),
   };
 });
 
-// `require`, not `import`: jest hoists `import` above the assignments above,
-// and `upload.utils` reads those variables in its module body. The project is
-// on typescript-eslint v8, where the rule is `no-require-imports`.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const {
+import {
   deleteFromR2,
   r2StorageFor,
   r2StorageByField,
@@ -73,7 +90,7 @@ const {
   fileFilterByField,
   fileFilterFor,
   getBufferFromR2,
-} = require('./upload.utils') as typeof import('./upload.utils');
+} from './upload.utils';
 
 describe('deleteFromR2', () => {
   beforeEach(() => {
@@ -85,7 +102,7 @@ describe('deleteFromR2', () => {
     await deleteFromR2(['audio/a.mp3', 'covers/b.jpg']);
 
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0].input).toMatchObject({
+    expect((callArg(send) as { input: unknown }).input).toMatchObject({
       Bucket: 'test-bucket',
       Delete: {
         Objects: [
@@ -106,10 +123,10 @@ describe('deleteFromR2', () => {
     // `repertoireImage`, et elle se vérifie ici plutôt qu'incidemment.
     await deleteFromR2(['audio/a.mp3']);
 
-    const objets = send.mock.calls[0][0].input.Delete.Objects as {
-      Key: string;
-    }[];
-    expect(objets).toEqual([{ Key: 'audio/a.mp3' }]);
+    const { input } = callArg(send) as {
+      input: { Delete: { Objects: { Key: string }[] } };
+    };
+    expect(input.Delete.Objects).toEqual([{ Key: 'audio/a.mp3' }]);
   });
 
   it('sends nothing at all when no key survives filtering', async () => {
@@ -150,7 +167,7 @@ describe('r2Storage', () => {
   function handle(engine: StorageEngine, file: Express.Multer.File) {
     return new Promise<Partial<Express.MulterS3.File>>((resolve, reject) => {
       engine._handleFile({} as never, file, (error, info) => {
-        if (error) reject(error);
+        if (error) reject(error as Error);
         else resolve(info as Partial<Express.MulterS3.File>);
       });
     });
@@ -185,10 +202,8 @@ describe('r2Storage', () => {
     expect(info.key).toMatch(/^covers\/[0-9a-f-]+\.webp$/);
     expect(info.contentType).toBe('image/webp');
 
-    const put = send.mock.calls[0][0].input as {
-      Key: string;
-      ContentType: string;
-      Body: Buffer;
+    const { input: put } = callArg(send) as {
+      input: { Key: string; ContentType: string; Body: Buffer };
     };
     expect(put.ContentType).toBe('image/webp');
     expect((await sharp(put.Body).metadata()).format).toBe('webp');
@@ -221,8 +236,7 @@ describe('r2Storage', () => {
   });
 
   it("pose le même Cache-Control sur ce qu'il ne convertit pas", () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const multerS3 = (require('multer-s3') as { default: jest.Mock }).default;
+    const multerS3 = vi.mocked(multerS3Factory);
     multerS3.mockClear();
 
     r2StorageFor('audio');
@@ -287,7 +301,7 @@ describe('r2Storage', () => {
       engine._removeFile({} as never, file, () => resolve());
     });
 
-    expect(send.mock.calls[0][0].input).toMatchObject({
+    expect((callArg(send) as { input: unknown }).input).toMatchObject({
       Delete: {
         Objects: [
           { Key: 'covers/abc.webp' },
@@ -311,11 +325,9 @@ describe('listerClesR2', () => {
   });
 
   async function prefixeEnvoye(argument: string): Promise<unknown> {
-    for await (const _ of listerClesR2(argument)) {
-      // On ne consomme que pour déclencher la requête.
-    }
-    return (send.mock.calls[0][0] as { input: { Prefix: string } }).input
-      .Prefix;
+    // On ne consomme que pour déclencher la requête.
+    await listerClesR2(argument).next();
+    return (callArg(send) as { input: { Prefix: string } }).input.Prefix;
   }
 
   it('pose la barre oblique quand elle manque', async () => {
@@ -450,7 +462,7 @@ describe('ecrireLesVariantes', () => {
 describe('les filtres de fichiers', () => {
   type Filtre = ReturnType<typeof fileFilterFor>;
   function passer(filtre: Filtre, mimetype: string, fieldname = 'cover') {
-    const callback = jest.fn();
+    const callback = vi.fn();
     filtre({} as never, { mimetype, fieldname } as never, callback);
     return callback;
   }
@@ -481,5 +493,47 @@ describe('les filtres de fichiers', () => {
       expect.any(BadRequestException),
       false,
     );
+  });
+});
+
+describe('putStreamToR2', () => {
+  const MIO = 1024 * 1024;
+  type Envoi = { nom: string; input: { Body?: Buffer; Key?: string } };
+  const envois = () => (send.mock.calls as [Envoi][]).map(([c]) => c);
+
+  beforeEach(() => {
+    send.mockReset();
+    send.mockResolvedValue({ UploadId: 'u1', ETag: 'e' });
+  });
+
+  it('découpe en parties égales, dernière exceptée', async () => {
+    const source = Readable.from([
+      Buffer.alloc(20 * MIO, 1),
+      Buffer.alloc(20 * MIO, 2),
+    ]);
+    const { putStreamToR2: put } = await import('./upload.utils.js');
+    const key = await put('audio', source, 40 * MIO, 'audio/mpeg', '.mp3');
+
+    expect(key).toMatch(/^audio\/[0-9a-f-]+\.mp3$/);
+    expect(envois().map((e) => e.nom)).toEqual([
+      'CreateMultipartUpload',
+      'UploadPart',
+      'UploadPart',
+      'UploadPart',
+      'CompleteMultipartUpload',
+    ]);
+    expect(
+      envois()
+        .filter((e) => e.nom === 'UploadPart')
+        .map((e) => e.input.Body!.length / MIO),
+    ).toEqual([16, 16, 8]);
+  });
+
+  it('annule l’envoi d’un fichier arrivé incomplet', async () => {
+    const { putStreamToR2: put } = await import('./upload.utils.js');
+    await expect(
+      put('audio', Readable.from([Buffer.alloc(3)]), 4, 'audio/mpeg', '.mp3'),
+    ).rejects.toThrow('3 octets sur 4');
+    expect(envois().at(-1)?.nom).toBe('AbortMultipartUpload');
   });
 });

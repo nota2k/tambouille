@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { sourceRefValide } from './source-ref.constraint';
 
 const check = (sourceType: string | undefined, sourceRef: string) =>

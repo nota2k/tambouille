@@ -1,7 +1,17 @@
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { XMLParser } from 'fast-xml-parser';
 import request from 'supertest';
+import type { App } from 'supertest/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { SitemapController } from './sitemap.controller';
 import { SitemapService } from './sitemap.service';
@@ -10,14 +20,14 @@ const parser = new XMLParser({ isArray: (name) => name === 'url' });
 
 function createPrismaMock() {
   return {
-    mix: { findMany: jest.fn().mockResolvedValue([]) },
-    user: { findMany: jest.fn().mockResolvedValue([]) },
-    playlist: { findMany: jest.fn().mockResolvedValue([]) },
+    mix: { findMany: vi.fn().mockResolvedValue([]) },
+    user: { findMany: vi.fn().mockResolvedValue([]) },
+    playlist: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
 
 describe('SitemapController', () => {
-  let app: INestApplication;
+  let app: INestApplication<App>;
   let prisma: ReturnType<typeof createPrismaMock>;
 
   beforeAll(() => {
@@ -52,6 +62,28 @@ describe('SitemapController', () => {
     return parsed.urlset.url ?? [];
   };
 
+  it('liste les playlists, et seulement celles qui ont un mix', async () => {
+    prisma.playlist.findMany.mockResolvedValue([
+      {
+        id: 'pl-2',
+        slug: 'nuits-blanches',
+        updatedAt: new Date('2026-12-31T00:00:00Z'),
+        user: { username: 'pierrot' },
+      },
+    ]);
+    const response = await request(server()).get('/api/sitemap.xml');
+    expect(urlsOf(response.text)).toContainEqual(
+      expect.objectContaining({
+        loc: 'https://tambouille.example/playlists/pierrot/nuits-blanches',
+      }),
+    );
+    expect(prisma.playlist.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { items: { some: {} } },
+      }),
+    );
+  });
+
   it('sert du XML, sans authentification, avec un validateur', async () => {
     const response = await request(server())
       .get('/api/sitemap.xml')
@@ -79,7 +111,12 @@ describe('SitemapController', () => {
       { username: 'nelly', updatedAt: new Date('2026-08-21T10:00:00.000Z') },
     ]);
     prisma.playlist.findMany.mockResolvedValue([
-      { id: 'pl-1', updatedAt: new Date('2026-08-22T10:00:00.000Z') },
+      {
+        id: 'pl-1',
+        slug: 'pour-la-route',
+        updatedAt: new Date('2026-08-22T10:00:00.000Z'),
+        user: { username: 'nelly' },
+      },
     ]);
 
     const response = await request(server())
@@ -93,7 +130,7 @@ describe('SitemapController', () => {
       'https://tambouille.example/a-propos',
       'https://tambouille.example/mixes/mix-1',
       'https://tambouille.example/users/nelly',
-      'https://tambouille.example/playlists/pl-1',
+      'https://tambouille.example/playlists/nelly/pour-la-route',
     ]);
     // Repéré par son adresse et non par son rang : un index se décale au
     // premier ajout dans la liste, et le test casse alors sans qu'aucune

@@ -1,9 +1,11 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { GoogleTokenVerifier } from './google-token-verifier';
 import { OidcTokenVerifier } from './oidc-token-verifier';
+import { callArg } from '../../test/mock-calls';
 
 /**
  * Prisma, the JWT signer and Google's verifier are all mocked: these tests
@@ -13,12 +15,12 @@ import { OidcTokenVerifier } from './oidc-token-verifier';
 function createPrismaMock() {
   return {
     user: {
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      findUniqueOrThrow: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
     },
   };
 }
@@ -30,7 +32,7 @@ type Filter = string | { equals: string; mode?: string } | undefined;
 type Where = { email?: Filter; username?: Filter };
 
 function createVerifierMock() {
-  return { verify: jest.fn() };
+  return { verify: vi.fn() };
 }
 
 describe('AuthService', () => {
@@ -46,7 +48,7 @@ describe('AuthService', () => {
     service = new AuthService(
       prisma as unknown as PrismaService,
       {
-        signAsync: jest.fn().mockResolvedValue('signed-token'),
+        signAsync: vi.fn().mockResolvedValue('signed-token'),
       } as unknown as JwtService,
       verifier as unknown as GoogleTokenVerifier,
       oidcVerifier as unknown as OidcTokenVerifier,
@@ -1069,7 +1071,10 @@ describe('AuthService', () => {
 
       const result = await service.setPassword('u1', 'motdepasse123');
 
-      const call = prisma.user.updateMany.mock.calls[0][0];
+      const call = callArg(prisma.user.updateMany) as {
+        where: unknown;
+        data: { password: string };
+      };
       expect(call.where).toEqual({ id: 'u1', password: null });
       // Stored hashed, never in clear.
       expect(call.data.password).not.toBe('motdepasse123');

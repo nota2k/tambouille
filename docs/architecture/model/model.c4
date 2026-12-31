@@ -35,7 +35,7 @@ model {
         description "Dépôt, liste, détail, favoris, écoutes, suppression"
       }
       playlists = module "playlists" {
-        description "Playlists et leur ordre"
+        description "Playlists, leur ordre, abonnements et sources reliées"
       }
       comments = module "comments" {
         description "Commentaires, avec leur minutage"
@@ -70,16 +70,21 @@ model {
       incongrues -> imports "lit le forum par"
       incongrues -> mixes "crée les mix par"
       incongrues -> veille "reprend la durée de cache de"
+      feeds -> playlists "reprend la pochette de"
       mixes -> auth "protège ses routes avec"
+      mixes -> playlists "déclenche la relecture de"
       mixes -> imports "relit une source par"
       mixes -> incongrues "déclenche la synchronisation de"
       mixes -> mixcloud "importe"
       playlists -> auth "protège ses routes avec"
-      playlists -> mixes "importe"
+      playlists -> feeds "sert son flux par"
+      playlists -> imports "lit les sources par"
+      playlists -> mixes "crée les mix par"
+      playlists -> users "reprend la pagination de"
+      seo -> playlists "reprend l'adresse des playlists de"
       seo -> feeds "reprend l'adresse du site de"
       users -> auth "protège ses routes avec"
       users -> incongrues "vérifie un pseudo par"
-      users -> playlists "liste les playlists par"
       veille -> auth "protège ses routes avec"
       veille -> imports "lit les flux par"
     }

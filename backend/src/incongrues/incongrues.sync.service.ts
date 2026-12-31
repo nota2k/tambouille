@@ -186,7 +186,9 @@ export class IncongruesSyncService {
         // rapporté la `pageUrl`, et tout ce que la synchronisation a créé la
         // porte : en régime établi, les mix déjà là sont écartés sans qu'un
         // seul oEmbed soit payé pour être jeté.
-        if (await this.mixes.findBySource(undefined, discussion.pageUrl)) {
+        if (
+          await this.mixes.findBySource(undefined, discussion.pageUrl, userId)
+        ) {
           continue;
         }
 
@@ -221,6 +223,7 @@ export class IncongruesSyncService {
         const deja = await this.mixes.findBySource(
           mix.sourceRef,
           mix.sourcePageUrl,
+          userId,
         );
         if (deja) continue;
 

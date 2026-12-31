@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
-import { fetchUserPlaylists } from '@/utils/playlists'
+import { fetchFollowedPlaylists, fetchUserPlaylists } from '@/utils/playlists'
 import MixListItem from '@/components/MixListItem.vue'
 import PlaylistCard from '@/components/PlaylistCard.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
@@ -15,7 +15,7 @@ import { useSeo } from '@/composables/useSeo'
 // de toute façon la même page vide à un robot, faute de session.
 useSeo({
   title: 'Ma collection',
-  description: 'Vos mix favoris et vos playlists sur Tambouille.',
+  description: 'Vos mix, vos favoris et vos playlists sur Tambouille.',
   noindex: true,
 })
 
@@ -26,7 +26,9 @@ const authStore = useAuthStore()
 
 const mixes = ref<Mix[]>([])
 const favorites = ref<Mix[]>([])
+/** Les siennes, et celles des autres qu'on suit. */
 const playlists = ref<PlaylistSummary[]>([])
+const followedPlaylists = ref<PlaylistSummary[]>([])
 const activeTab = ref<Tab>('mixes')
 /**
  * Deux états de chargement, et non un seul.
@@ -97,10 +99,14 @@ function parametres() {
 async function chargerLOnglet() {
   const username = authStore.user!.username!
   if (activeTab.value === 'playlists') {
-    const data = await fetchUserPlaylists(username, { page: page.value, limit: PAR_PAGE })
-    playlists.value = data.items
-    totaux.value.playlists = data.total
-    totalPages.value = data.totalPages
+    const [own, followed] = await Promise.all([
+      fetchUserPlaylists(username, { page: page.value, limit: PAR_PAGE }),
+      fetchFollowedPlaylists(username, { limit: 50 }),
+    ])
+    playlists.value = own.items
+    followedPlaylists.value = followed.items
+    totaux.value.playlists = own.total
+    totalPages.value = own.totalPages
     return
   }
 
@@ -129,10 +135,10 @@ async function recharger() {
 }
 
 /**
- * Les compteurs des trois onglets, connus dès l'arrivée.
+ * Les compteurs des onglets, connus dès l'arrivée.
  *
- * Un seul onglet est chargé à la fois, mais les trois affichent leur nombre :
- * sans cet appel, deux d'entre eux annonceraient zéro jusqu'à ce qu'on clique
+ * Un seul onglet est chargé à la fois, mais tous affichent leur nombre :
+ * sans cet appel, les autres annonceraient zéro jusqu'à ce qu'on clique
  * dessus. `limit: 1` parce qu'on ne veut que les totaux, pas les lignes.
  */
 async function chargerLesTotaux() {
@@ -243,7 +249,7 @@ onMounted(() => {
         </button>
       </div>
 
-      <template v-if="activeTab !== 'playlists'">
+      <template v-if="activeTab === 'mixes' || activeTab === 'favorites'">
         <div class="flex flex-wrap items-end gap-3 pt-5">
           <div class="min-w-0 flex-1">
             <label class="mb-1 block text-xs text-tambouille-muted">Rechercher</label>
@@ -296,6 +302,9 @@ onMounted(() => {
 
       <template v-else>
         <div class="pt-6">
+          <RouterLink :to="{ name: 'playlist-new' }" class="mb-6 tb-btn-outline">
+            + Nouvelle playlist
+          </RouterLink>
           <p v-if="playlists.length === 0" class="py-10 text-center text-tambouille-muted">
             Aucune playlist pour l'instant.
           </p>
@@ -308,6 +317,17 @@ onMounted(() => {
             :disabled="loading"
             @update:page="allerA"
           />
+          <section v-if="followedPlaylists.length" class="pt-10">
+            <h2 class="mb-4 text-lg font-bold">Playlists suivies</h2>
+            <div class="flex flex-wrap gap-4">
+              <PlaylistCard
+                v-for="playlist in followedPlaylists"
+                :key="playlist.id"
+                :playlist="playlist"
+                show-author
+              />
+            </div>
+          </section>
         </div>
       </template>
     </template>

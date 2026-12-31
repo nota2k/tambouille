@@ -1,11 +1,13 @@
+import { describe, expect, it, vi } from 'vitest';
+
 /**
  * `IncongruesSyncService` importe `MixesService` pour son seul typage, mais
  * ce module construit son client R2 au chargement et exige les variables
  * R2_* : sans ce mock, ce test échouerait pour une raison qui ne le concerne
  * pas.
  */
-jest.mock('../common/upload.utils', () => ({
-  deleteFromR2: jest.fn().mockResolvedValue(undefined),
+vi.mock('../common/upload.utils', () => ({
+  deleteFromR2: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { BadRequestException } from '@nestjs/common';
@@ -39,28 +41,28 @@ function discussion(id: string, auteur = 'nota'): FlarumDiscussion {
 function harnais(over: { discussions?: FlarumDiscussion[] } = {}) {
   const listees = over.discussions ?? [discussion('1')];
   const flarum = {
-    listByAuthor: jest.fn().mockResolvedValue(listees),
+    listByAuthor: vi.fn().mockResolvedValue(listees),
     // Par défaut la relecture CONFIRME la liste : c'est le cas normal, et les
     // tests qui portent sur autre chose n'ont pas à s'en occuper. Ceux qui
     // testent la contradiction la remplacent explicitement.
-    getDiscussion: jest
+    getDiscussion: vi
       .fn()
       .mockImplementation((id: string) =>
         Promise.resolve(listees.find((d) => d.id === id) ?? discussion(id)),
       ),
-    listRecentDiscussions: jest.fn().mockResolvedValue([]),
+    listRecentDiscussions: vi.fn().mockResolvedValue([]),
   };
   const importeur = {
-    importItem: jest.fn(),
-    importDiscussion: jest.fn().mockResolvedValue(MIX),
+    importItem: vi.fn(),
+    importDiscussion: vi.fn().mockResolvedValue(MIX),
   };
   const mixes = {
-    findBySource: jest.fn().mockResolvedValue(null),
-    createFromImport: jest.fn().mockResolvedValue({ id: 'mix-1' }),
+    findBySource: vi.fn().mockResolvedValue(null),
+    createFromImport: vi.fn().mockResolvedValue({ id: 'mix-1' }),
   };
   const prisma = {
-    user: { findMany: jest.fn().mockResolvedValue([]) },
-    deletedSource: { findMany: jest.fn().mockResolvedValue([]) },
+    user: { findMany: vi.fn().mockResolvedValue([]) },
+    deletedSource: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const sujet = new IncongruesSyncService(
     flarum as never,
@@ -251,11 +253,14 @@ describe('IncongruesSyncService.syncUser', () => {
       1,
       undefined,
       discussion('1').pageUrl,
+      'u1',
     );
     expect(mixes.findBySource).toHaveBeenNthCalledWith(
       2,
       MIX.sourceRef,
       MIX.sourcePageUrl,
+      // Le relais d'un autre compte ne bloque pas l'auteur.
+      'u1',
     );
   });
 
@@ -280,10 +285,10 @@ describe('IncongruesSyncService.syncUser', () => {
     importeur.importDiscussion.mockRejectedValue(
       new BadRequestException('Ce message ne contient pas de lecteur'),
     );
-    const debug = jest
+    const debug = vi
       .spyOn(sujet['logger'], 'debug')
       .mockImplementation(() => undefined);
-    const warn = jest
+    const warn = vi
       .spyOn(sujet['logger'], 'warn')
       .mockImplementation(() => undefined);
 
@@ -295,7 +300,7 @@ describe('IncongruesSyncService.syncUser', () => {
   it('journalise un vrai incident en warn', async () => {
     const { sujet, importeur } = harnais();
     importeur.importDiscussion.mockRejectedValue(new Error('socket hang up'));
-    const warn = jest
+    const warn = vi
       .spyOn(sujet['logger'], 'warn')
       .mockImplementation(() => undefined);
 
@@ -337,7 +342,7 @@ describe('IncongruesSyncService.syncAll', () => {
     flarum.listByAuthor
       .mockRejectedValueOnce(new Error('forum injoignable'))
       .mockResolvedValueOnce([discussion('1')]);
-    const warn = jest
+    const warn = vi
       .spyOn(sujet['logger'], 'warn')
       .mockImplementation(() => undefined);
 
@@ -354,7 +359,9 @@ describe('IncongruesSyncService.syncAll', () => {
 
     expect(prisma.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ incongruesVerifiedAt: { not: null } }),
+        where: expect.objectContaining({
+          incongruesVerifiedAt: { not: null },
+        }) as unknown,
       }),
     );
     void flarum;
@@ -365,7 +372,7 @@ describe('IncongruesSyncService.syncAllRattrapageHoraire', () => {
   // Le rattrapage pend à `findAll`, la route la plus visitée du site : au
   // seuil du webhook, chaque minute de trafic vaudrait un passage sur le forum.
   it('ne relance rien moins d’une heure après le passage précédent', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const { sujet, prisma } = harnais();
       prisma.user.findMany.mockResolvedValue([
@@ -373,17 +380,17 @@ describe('IncongruesSyncService.syncAllRattrapageHoraire', () => {
       ]);
 
       await sujet.syncAllRattrapageHoraire();
-      jest.advanceTimersByTime(59 * 60 * 1000);
+      vi.advanceTimersByTime(59 * 60 * 1000);
       await sujet.syncAllRattrapageHoraire();
 
       expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 
   it('relance passé l’heure', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const { sujet, prisma } = harnais();
       prisma.user.findMany.mockResolvedValue([
@@ -391,12 +398,12 @@ describe('IncongruesSyncService.syncAllRattrapageHoraire', () => {
       ]);
 
       await sujet.syncAllRattrapageHoraire();
-      jest.advanceTimersByTime(60 * 60 * 1000 + 1);
+      vi.advanceTimersByTime(60 * 60 * 1000 + 1);
       await sujet.syncAllRattrapageHoraire();
 
       expect(prisma.user.findMany).toHaveBeenCalledTimes(2);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 
@@ -498,7 +505,7 @@ describe('IncongruesSyncService.syncDepuisSonnerie', () => {
     // fournir aussi — sinon l'attribution la refuse et le test parlerait
     // d'autre chose que de ce qu'il annonce.
     flarum.getDiscussion.mockResolvedValue(discussion('3', 'gakona'));
-    const warn = jest
+    const warn = vi
       .spyOn(sujet['logger'], 'warn')
       .mockImplementation(() => undefined);
 

@@ -38,7 +38,7 @@ import { MusiquesIncongruesImporter } from './musiques-incongrues.importer';
       // properly. `LylImporter` narrows the same way, to `/episode/...` and
       // `/show/...`, et `BrainImporter` à `listen.php?episode=NNN` — sa page de
       // liste reste donc au message « lien non reconnu », qui dit la vérité.
-      // `MusiquesIncongruesImporter` ne réclame que `/d/...` : `/t/musique`,
+      // `MusiquesIncongruesImporter` ne réclame que `/d/...` et les membres : `/t/musique`,
       // qui n'appartient à personne en particulier, reste au message « lien
       // non reconnu », qui dit la vérité.
       //

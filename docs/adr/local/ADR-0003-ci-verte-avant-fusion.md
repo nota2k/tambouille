@@ -32,7 +32,7 @@ Accepted
 
 L'[ADR-0011 (forge et CI)](../ontrack-engineering/ADR-0011-forge-and-ci.md) laissait la CI
 informative, faute de règle GitHub sur `main`. Une proposition en échec pouvait donc être fusionnée.
-Elle n'était pas déployée, mais elle bloquait aussi le déploiement de tout ce qui suivait.
+Elle ne partait pas en production, mais elle retenait la version suivante.
 
 Nelly publie ses fournées, et souvent son code, en poussant directement sur `main`. Une règle sans
 dérogation refuserait ces poussées.

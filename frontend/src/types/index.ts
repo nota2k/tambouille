@@ -59,6 +59,10 @@ export interface Mix {
   tags: string[]
   tracklist: TracklistEntry[]
   createdAt: string
+  /** Le jour où l'épisode est paru chez sa source, ou celui du dépôt. */
+  publishedAt: string
+  /** La playlist par date où son titulaire l'a rangé : l'émission dont il est un épisode. */
+  playlist: PlaylistRef | null
   updatedAt: string
   userId: string
   user: AuthorSummary
@@ -70,6 +74,13 @@ export interface MixListResponse {
   page: number
   limit: number
   totalPages: number
+}
+
+/** Un dépôt : les mix d'un même jour, d'un même compte et d'une même émission. */
+export interface Arrival {
+  count: number
+  /** Le plus récent du groupe. */
+  mix: Mix
 }
 
 export interface UserListResponse {
@@ -98,24 +109,46 @@ export interface UserProfile {
   isFollowing: boolean
 }
 
-export interface PlaylistSummary {
+/** De quoi désigner une playlist dans un menu, ou sous un mix. */
+export interface PlaylistRef {
   id: string
   title: string
+  slug: string
+}
+
+/** `manual` : l'ordre choisi par le titulaire. `date` : du plus récemment paru au plus ancien. */
+export type PlaylistOrder = 'manual' | 'date'
+
+export interface PlaylistSummary extends PlaylistRef {
   description: string | null
+  /** Sa pochette à elle, si elle en a une. Pour l'afficher, voir `coverUrls`. */
+  coverUrl: string | null
+  /** Sa pochette seule, ou celles de ses premiers mix pour la mosaïque. Peut être vide. */
+  coverUrls: string[]
+  order: PlaylistOrder
   createdAt: string
   updatedAt: string
   userId: string
   user: AuthorSummary
   mixesCount: number
-  /** Covers of the first few mixes that have one, for the mosaic thumbnail. May be empty. */
-  coverUrls: string[]
+  followersCount: number
   /** Only present on GET /playlists/me?mixId=. */
   containsMix?: boolean
 }
 
+/** Une playlist sur sa page. Ses mix se demandent à part, page par page. */
 export interface Playlist extends PlaylistSummary {
-  /** Ordered by position. */
-  mixes: Mix[]
+  isFollowing: boolean
+  source: PlaylistSource | null
+}
+
+/** L'endroit d'où viennent les épisodes importés automatiquement. */
+export interface PlaylistSource {
+  label: string
+  url: string
+  /** Les deux suivants ne sont rendus qu'au titulaire. */
+  fetchedAt?: string
+  lastError?: string | null
 }
 
 export interface PlaylistListResponse {
@@ -125,6 +158,12 @@ export interface PlaylistListResponse {
   limit: number
   totalPages: number
 }
+
+/** La playlist suivie qui amène un mix dans « Chez tes abonnements ». */
+export type PlaylistVia = PlaylistRef & { user: Pick<AuthorSummary, 'username'> }
+
+/** Un mix du fil des abonnements. `via` est nul quand c'est son compte qu'on suit. */
+export type FollowedMix = Mix & { via: PlaylistVia | null }
 
 export interface AuthUser {
   id: string
@@ -190,6 +229,10 @@ export interface MixImport {
   sourceRef: string
   sourceLabel: string
   sourcePageUrl?: string
+  /** L'adresse ci-dessus est celle d'une liste, un flux par exemple : elle ne désigne pas ce mix. */
+  sourcePageIsList?: boolean
+  /** La date de parution, quand la source la donne. */
+  publishedAt?: string
 }
 
 /** Un corps JSON ne se filtre pas comme une union TypeScript : les deux issues

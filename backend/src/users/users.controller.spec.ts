@@ -1,13 +1,15 @@
+import { describe, expect, it, vi } from 'vitest';
+
 /**
  * `UsersController` importe `PlaylistsService`, qui importe `MixesService`
  * pour son seul typage — mais ce module construit son client R2 au
  * chargement et exige les variables R2_* : sans ce mock, ce test échouerait
  * pour une raison qui ne le concerne pas.
  */
-jest.mock('../common/upload.utils', () => ({
-  deleteFromR2: jest.fn().mockResolvedValue(undefined),
-  r2StorageFor: jest.fn().mockReturnValue(undefined),
-  fileFilterFor: jest.fn(),
+vi.mock('../common/upload.utils', () => ({
+  deleteFromR2: vi.fn().mockResolvedValue(undefined),
+  r2StorageFor: vi.fn().mockReturnValue(undefined),
+  fileFilterFor: vi.fn(),
   IMAGE_MIME_TYPES: [],
 }));
 
@@ -20,17 +22,15 @@ import { UsersController } from './users.controller';
  */
 function harnais() {
   const usersService = {
-    updateProfile: jest.fn(),
+    updateProfile: vi.fn(),
   };
-  const playlistsService = {};
   const verification = {
-    demanderJeton: jest.fn().mockResolvedValue({ token: 'tambouille-abc' }),
-    verifier: jest.fn().mockResolvedValue({ verifie: true }),
-    delier: jest.fn().mockResolvedValue(undefined),
+    demanderJeton: vi.fn().mockResolvedValue({ token: 'tambouille-abc' }),
+    verifier: vi.fn().mockResolvedValue({ verifie: true }),
+    delier: vi.fn().mockResolvedValue(undefined),
   };
   const controleur = new UsersController(
     usersService as never,
-    playlistsService as never,
     verification as never,
   );
   return { controleur, usersService, verification };
@@ -70,7 +70,7 @@ describe('UsersController — liaison Musiques Incongrues', () => {
 
     await controleur.updateProfile('u1', {
       displayName: 'Nelly',
-    } as never);
+    });
 
     expect(usersService.updateProfile).toHaveBeenCalledWith('u1', {
       displayName: 'Nelly',

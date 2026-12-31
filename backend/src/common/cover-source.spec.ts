@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BadRequestException, HttpException } from '@nestjs/common';
 import { MockAgent } from 'undici';
 import { fetchCover } from './cover-source';

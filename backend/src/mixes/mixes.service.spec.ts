@@ -1,10 +1,20 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+  type MockedFunction,
+} from 'vitest';
+
 /**
  * `upload.utils` builds its R2 client at module load and demands the R2_*
  * variables. The service now imports it for cleanup; no unit test should need
  * credentials, and none of these tests delete anything for real.
  */
-jest.mock('../common/upload.utils', () => ({
-  deleteFromR2: jest.fn().mockResolvedValue(undefined),
+vi.mock('../common/upload.utils', () => ({
+  deleteFromR2: vi.fn().mockResolvedValue(undefined),
 }));
 
 import {
@@ -12,17 +22,22 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { MixesService, assertExactlyOneAudioSource } from './mixes.service';
+import {
+  assertExactlyOneAudioSource,
+  MixesService,
+  toMixResponse,
+} from './mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { deleteFromR2 } from '../common/upload.utils';
-import { QueryMixesDto } from './dto/query-mixes.dto';
 import { CoverImportService } from './cover-import.service';
+import { CreateMixDto } from './dto/create-mix.dto';
 import type { MixImport } from '../imports/source-importer';
+import { callArg } from '../../test/mock-calls';
 
 /** `createFromImport` ne touche jamais R2 lui-même : la résolution de
  *  pochette est déléguée, donc simulée ici sans vrai fetch. */
 function createCoverImportMock() {
-  return { resolveCoverUrl: jest.fn().mockResolvedValue(undefined) };
+  return { resolveCoverUrl: vi.fn().mockResolvedValue(undefined) };
 }
 
 /**
@@ -34,33 +49,44 @@ function createCoverImportMock() {
 function createPrismaMock() {
   return {
     mix: {
-      findUnique: jest.fn(),
+      findUnique: vi.fn(),
       // `create` interroge les slugs déjà pris du compte avant d'en choisir un.
       // Sans valeur par défaut, chaque test de création devrait s'en occuper
       // alors qu'aucun ne parle de slug : `null` veut dire « la place est libre ».
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn(),
-      count: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn(),
+      count: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
     },
     favorite: {
-      findMany: jest.fn(),
-      count: jest.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
     },
     playHistory: {
-      upsert: jest.fn(),
-      findMany: jest.fn(),
-      groupBy: jest.fn(),
+      upsert: vi.fn(),
+      findMany: vi.fn(),
+      groupBy: vi.fn(),
     },
     follow: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
+    playlist: { findUnique: vi.fn(), findMany: vi.fn() },
+    playlistItem: { findFirst: vi.fn().mockResolvedValue(null) },
+    $queryRaw: vi.fn(),
     deletedSource: {
-      upsert: jest.fn(),
+      upsert: vi.fn(),
     },
   };
+}
+
+/** Ce que ces tests relisent d'une requête `mix.findMany`. */
+interface FindManyArgs {
+  where: Record<string, unknown>;
+  select?: unknown;
+  orderBy?: unknown;
+  take?: number;
 }
 
 const USER_ID = 'user-id';
@@ -103,11 +129,13 @@ describe('MixesService', () => {
       prisma as unknown as PrismaService,
       coverImport as unknown as CoverImportService,
     );
-    prisma.mix.create.mockImplementation(({ data }: any) =>
-      Promise.resolve(mixRow(data)),
+    prisma.mix.create.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(mixRow(data)),
     );
-    prisma.mix.update.mockImplementation(({ data }: any) =>
-      Promise.resolve(mixRow(data)),
+    prisma.mix.update.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(mixRow(data)),
     );
   });
 
@@ -125,7 +153,7 @@ describe('MixesService', () => {
             audioUrl: AUDIO_KEY,
             sourceType: null,
             sourceRef: null,
-          }),
+          }) as unknown,
         }),
       );
       expect(result.audioUrl).toBe(AUDIO_KEY);
@@ -144,7 +172,7 @@ describe('MixesService', () => {
             audioUrl: null,
             sourceType: SOURCE_TYPE,
             sourceRef: SOURCE_REF,
-          }),
+          }) as unknown,
         }),
       );
       expect(result).toMatchObject({
@@ -220,10 +248,10 @@ describe('MixesService', () => {
       sourcePageUrl: 'https://www.musiques-incongrues.net/d/15617-x',
     };
 
-    let creer: jest.SpyInstance;
+    let creer: MockInstance;
 
     beforeEach(() => {
-      creer = jest.spyOn(service, 'create').mockResolvedValue(mixRow());
+      creer = vi.spyOn(service, 'create').mockResolvedValue(mixRow() as never);
     });
 
     it('encode les tags en chaîne et la tracklist en JSON, comme le formulaire', async () => {
@@ -236,6 +264,7 @@ describe('MixesService', () => {
           tracklist: JSON.stringify(IMPORT.tracklist),
         }),
         expect.anything(),
+        false,
       );
     });
 
@@ -249,7 +278,7 @@ describe('MixesService', () => {
         title: 'a'.repeat(200),
       });
 
-      const [, dto] = creer.mock.calls[0];
+      const dto = callArg(creer, 0, 1) as CreateMixDto;
       expect(dto.title).toHaveLength(120);
     });
 
@@ -263,7 +292,7 @@ describe('MixesService', () => {
         description: 'a'.repeat(3000),
       });
 
-      const [, dto] = creer.mock.calls[0];
+      const dto = callArg(creer, 0, 1) as CreateMixDto;
       expect(dto.description).toHaveLength(2000);
     });
 
@@ -273,7 +302,7 @@ describe('MixesService', () => {
         artist: 'a'.repeat(200),
       });
 
-      const [, dto] = creer.mock.calls[0];
+      const dto = callArg(creer, 0, 1) as CreateMixDto;
       expect(dto.artist).toHaveLength(120);
     });
 
@@ -286,11 +315,9 @@ describe('MixesService', () => {
         tags: Array.from({ length: 10 }, (_, i) => `${i}`.repeat(60)),
       });
 
-      const [, dto] = creer.mock.calls[0];
-      expect(dto.tags.length).toBeLessThanOrEqual(300);
-      expect(
-        dto.tags.split(',').every((tag: string) => tag.length === 60),
-      ).toBe(true);
+      const dto = callArg(creer, 0, 1) as CreateMixDto;
+      expect(dto.tags!.length).toBeLessThanOrEqual(300);
+      expect(dto.tags!.split(',').every((tag) => tag.length === 60)).toBe(true);
     });
 
     it('importe la pochette distante et la passe en clé R2', async () => {
@@ -301,9 +328,22 @@ describe('MixesService', () => {
         undefined,
         IMPORT.coverSourceUrl,
       );
-      expect(creer).toHaveBeenCalledWith(USER_ID, expect.anything(), {
-        coverUrl: 'covers/importee.webp',
-      });
+      expect(creer).toHaveBeenCalledWith(
+        USER_ID,
+        expect.anything(),
+        { coverUrl: 'covers/importee.webp' },
+        false,
+      );
+    });
+
+    it('range dans la playlist et marque ce qui arrive seul', async () => {
+      await service.createFromImport(USER_ID, IMPORT, 'c1');
+      expect(creer).toHaveBeenCalledWith(
+        USER_ID,
+        expect.objectContaining({ playlistId: 'c1' }),
+        expect.anything(),
+        true,
+      );
     });
 
     it('crée le mix même quand la pochette ne peut pas être récupérée', async () => {
@@ -331,7 +371,7 @@ describe('MixesService', () => {
 
       expect(prisma.mix.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ sourcePageUrl: PAGE_URL }),
+          data: expect.objectContaining({ sourcePageUrl: PAGE_URL }) as unknown,
         }),
       );
       expect(result.sourcePageUrl).toBe(PAGE_URL);
@@ -346,7 +386,7 @@ describe('MixesService', () => {
 
       expect(prisma.mix.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ sourcePageUrl: null }),
+          data: expect.objectContaining({ sourcePageUrl: null }) as unknown,
         }),
       );
     });
@@ -376,7 +416,7 @@ describe('MixesService', () => {
 
       expect(prisma.mix.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ sourcePageUrl: PAGE_URL }),
+          data: expect.objectContaining({ sourcePageUrl: PAGE_URL }) as unknown,
         }),
       );
     });
@@ -395,7 +435,7 @@ describe('MixesService', () => {
 
       expect(prisma.mix.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ sourcePageUrl: null }),
+          data: expect.objectContaining({ sourcePageUrl: null }) as unknown,
         }),
       );
     });
@@ -429,7 +469,7 @@ describe('MixesService', () => {
                 { artist: 'Los Chichos', title: '', timecodeSec: 40 },
               ],
             },
-          }),
+          }) as unknown,
         }),
       );
     });
@@ -508,7 +548,7 @@ describe('MixesService', () => {
           data: expect.objectContaining({
             sourceType: SOURCE_TYPE,
             sourceRef: '/Notamusic/another-mix/',
-          }),
+          }) as unknown,
         }),
       );
     });
@@ -539,7 +579,7 @@ describe('MixesService', () => {
 
       await service.update(MIX_ID, USER_ID, { title: 'Renamed' });
 
-      const { data } = prisma.mix.update.mock.calls[0][0];
+      const { data } = callArg(prisma.mix.update) as { data: unknown };
       expect(data).toEqual({ title: 'Renamed' });
     });
 
@@ -628,54 +668,106 @@ describe('MixesService', () => {
     });
   });
 
-  /**
-   * This feed has one ordering and the reader does not choose it, so it has to be the
-   * right one: newest first. Two reasons, and either alone is enough.
-   *
-   * It is "what the people I follow have put out", where recency is the whole point —
-   * ranking by plays buries a mix published today under a years-old one by the same
-   * person. And `registerPlay` freezes `playsCount` on a Mixcloud-hosted mix, so a
-   * popularity ordering would sink every imported mix below every uploaded one forever,
-   * by a number it is no longer allowed to earn.
-   */
-  describe('listFollowingFeed — ordered by recency', () => {
-    beforeEach(() => {
-      prisma.follow.findMany.mockResolvedValue([
-        { followingId: 'followed-user' },
+  describe('la playlist et la date de parution', () => {
+    const DEPOT = {
+      title: 'A mix',
+      sourceType: 'remote' as const,
+      sourceRef: 'https://a.test/x.mp3',
+    };
+    const ecrit = () =>
+      (callArg(prisma.mix.create) as { data: Record<string, unknown> }).data;
+
+    it.each([
+      [
+        'une date passée',
+        '2015-03-01T10:00:00Z',
+        new Date('2015-03-01T10:00:00Z'),
+      ],
+      ['aucune date', undefined, undefined],
+      ['une date illisible', 'hier soir', undefined],
+      ['une date future', '2999-01-01', undefined],
+      ['une année absurde', '0015-01-01', undefined],
+    ])('%s', async (_nom, publishedAt, attendu) => {
+      await service.create(USER_ID, { ...DEPOT, publishedAt }, {});
+      // `undefined` laisse la base mettre la date de dépôt.
+      expect(ecrit().publishedAt).toEqual(attendu);
+    });
+
+    it('range un mix à la fin d’une playlist du compte, dans la même écriture', async () => {
+      prisma.playlist.findUnique.mockResolvedValue({ userId: USER_ID });
+      prisma.playlistItem.findFirst.mockResolvedValue({ position: 7 });
+      await service.create(USER_ID, { ...DEPOT, playlistId: 'c1' }, {});
+      expect(ecrit().playlistItems).toEqual({
+        create: { playlistId: 'c1', position: 8, byOwner: true },
+      });
+
+      await service.create(USER_ID, DEPOT, {});
+      expect(
+        (callArg(prisma.mix.create, 1) as { data: { playlistItems: unknown } })
+          .data.playlistItems,
+      ).toBeUndefined();
+    });
+
+    it.each([
+      ['d’un autre compte', { userId: 'autre' }, ForbiddenException],
+      ['inconnue', null, NotFoundException],
+    ])(
+      'refuse une playlist %s sans rien écrire',
+      async (_nom, cible, refus) => {
+        prisma.playlist.findUnique.mockResolvedValue(cible);
+        await expect(
+          service.create(USER_ID, { ...DEPOT, playlistId: 'c1' }, {}),
+        ).rejects.toBeInstanceOf(refus);
+        expect(prisma.mix.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('nomme une playlist au plus, et n’en laisse pas sortir la relation', () => {
+      const playlist = { id: 'c1', title: 'Nuits', slug: 'nuits' };
+      const mix = toMixResponse({ playlistItems: [{ playlist }] });
+      expect(mix).toMatchObject({ playlist });
+      expect(mix).not.toHaveProperty('playlistItems');
+      expect(toMixResponse({ playlistItems: [] }).playlist).toBeNull();
+    });
+  });
+
+  // L'ordre, le regroupement et la pagination sont dans la requête : c'est
+  // `test/playlists.e2e-spec.ts` qui les prouve, sur une vraie base.
+  describe('listFollowingFeed', () => {
+    it('rend les mix dans l’ordre des arrivées, avec ce qui les amène', async () => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([
+          { mixId: 'm2', playlistId: 'p1' },
+          { mixId: 'parti', playlistId: null },
+          { mixId: 'm1', playlistId: null },
+        ])
+        .mockResolvedValueOnce([{ total: 41 }]);
+      prisma.mix.findMany.mockResolvedValue([{ id: 'm1' }, { id: 'm2' }]);
+      const via = { id: 'p1', title: 'Nuits' };
+      prisma.playlist.findMany.mockResolvedValue([via]);
+
+      const page = await service.listFollowingFeed(USER_ID, { page: 2 });
+      // `parti` : supprimé entre les deux requêtes.
+      expect(page.items).toEqual([
+        expect.objectContaining({ id: 'm2', via }),
+        expect.objectContaining({ id: 'm1', via: null }),
       ]);
+      expect(page).toMatchObject({ total: 41, page: 2, totalPages: 3 });
+    });
+
+    it('rend une page vide à qui ne suit personne', async () => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ total: 0 }]);
       prisma.mix.findMany.mockResolvedValue([]);
-      prisma.mix.count.mockResolvedValue(0);
-    });
-
-    it('asks for the newest mixes first', async () => {
-      await service.listFollowingFeed(USER_ID, {});
-
-      const [args] = prisma.mix.findMany.mock.calls[0];
-      expect(args.orderBy).toEqual({ createdAt: 'desc' });
-    });
-
-    it('never orders the feed by play count', async () => {
-      await service.listFollowingFeed(USER_ID, {});
-
-      // Stated separately from the assertion above, because this is the specific
-      // regression: a frozen counter must not become a permanent ranking.
-      const [args] = prisma.mix.findMany.mock.calls[0];
-      expect(args.orderBy).not.toHaveProperty('playsCount');
-    });
-
-    it('still queries nothing when the user follows nobody', async () => {
-      prisma.follow.findMany.mockResolvedValue([]);
-
-      const result = await service.listFollowingFeed(USER_ID, {});
-
-      expect(result).toEqual({
+      prisma.playlist.findMany.mockResolvedValue([]);
+      await expect(service.listFollowingFeed(USER_ID, {})).resolves.toEqual({
         items: [],
         total: 0,
         page: 1,
         limit: 20,
         totalPages: 1,
       });
-      expect(prisma.mix.findMany).not.toHaveBeenCalled();
     });
   });
 
@@ -697,11 +789,11 @@ describe('MixesService', () => {
      */
     function mockFill(...roundsInOrder: string[][]) {
       const rounds = [...roundsInOrder];
-      prisma.mix.findMany.mockImplementation((args: any) => {
-        if (args?.select)
+      prisma.mix.findMany.mockImplementation((args: FindManyArgs) => {
+        if (args.select)
           return Promise.resolve((rounds.shift() ?? []).map((id) => ({ id })));
         return Promise.resolve(
-          (args.where.id.in as string[]).map((id) => mixRow({ id })),
+          (args.where.id as { in: string[] }).in.map((id) => mixRow({ id })),
         );
       });
     }
@@ -727,8 +819,8 @@ describe('MixesService', () => {
       ]);
       // Prisma renvoie ce que l'index lui donne, jamais l'ordre du `in` : on le prend
       // volontairement à rebours du classement.
-      prisma.mix.findMany.mockImplementation((args: any) =>
-        args?.select
+      prisma.mix.findMany.mockImplementation((args: FindManyArgs) =>
+        args.select
           ? Promise.resolve([])
           : Promise.resolve([
               mixRow({ id: 'worst' }),
@@ -749,7 +841,9 @@ describe('MixesService', () => {
     it('ne se suggère jamais lui-même', async () => {
       await service.listSuggestions(SOURCE, 3);
 
-      const [args] = prisma.playHistory.groupBy.mock.calls[0];
+      const args = callArg(prisma.playHistory.groupBy) as {
+        where: { mixId: { notIn: string[] } };
+      };
       expect(args.where.mixId.notIn).toContain(SOURCE);
     });
 
@@ -761,10 +855,14 @@ describe('MixesService', () => {
       await service.listSuggestions(SOURCE, 3, USER_ID);
 
       // Son propre historique ne doit pas alimenter le score, sinon il se recommande lui-même.
-      const [coListenerArgs] = prisma.playHistory.findMany.mock.calls[1];
+      const coListenerArgs = callArg(prisma.playHistory.findMany, 1) as {
+        where: Record<string, unknown>;
+      };
       expect(coListenerArgs.where.userId).toEqual({ not: USER_ID });
 
-      const [groupArgs] = prisma.playHistory.groupBy.mock.calls[0];
+      const groupArgs = callArg(prisma.playHistory.groupBy) as {
+        where: { mixId: { notIn: string[] } };
+      };
       expect(groupArgs.where.mixId.notIn).toContain('already-heard');
     });
 
@@ -776,7 +874,7 @@ describe('MixesService', () => {
 
       const result = await service.listSuggestions(SOURCE, 3);
 
-      const [fillerArgs] = prisma.mix.findMany.mock.calls[0];
+      const fillerArgs = callArg(prisma.mix.findMany) as FindManyArgs;
       expect(fillerArgs.take).toBe(2);
       expect(fillerArgs.where.tags).toEqual({ hasSome: ['italo disco'] });
       // Le remplissage vient après le classement, il ne s'y intercale pas.
@@ -798,9 +896,9 @@ describe('MixesService', () => {
 
         const result = await service.listSuggestions(SOURCE, 3);
 
-        const [, secondFill] = prisma.mix.findMany.mock.calls;
+        const secondFill = callArg(prisma.mix.findMany, 1) as FindManyArgs;
         // Deuxième palier : plus aucune contrainte de tag, mais toujours les exclusions.
-        expect(secondFill[0].where.tags).toBeUndefined();
+        expect(secondFill.where.tags).toBeUndefined();
         expect(result.items.map((item) => item.id)).toEqual([
           'recent1',
           'recent2',
@@ -817,7 +915,9 @@ describe('MixesService', () => {
 
         const result = await service.listSuggestions(SOURCE, 3, USER_ID);
 
-        const dernier = prisma.mix.findMany.mock.calls[2][0];
+        const dernier = callArg(prisma.mix.findMany, 2) as {
+          where: { id: { notIn: string[] } };
+        };
         // Le mix affiché reste exclu — se proposer lui-même n'aurait aucun sens…
         expect(dernier.where.id.notIn).toContain(SOURCE);
         // …mais l'historique, lui, redevient éligible.
@@ -839,7 +939,7 @@ describe('MixesService', () => {
 
         // Seule la relecture finale doit toucher la base, aucune recherche de remplissage.
         const recherches = prisma.mix.findMany.mock.calls.filter(
-          ([args]: any) => args?.select,
+          ([args]: [FindManyArgs]) => args.select,
         );
         expect(recherches).toHaveLength(0);
       });
@@ -885,7 +985,7 @@ describe('MixesService', () => {
 
       const result = await service.listByArtist(SOURCE, 3);
 
-      const [args] = prisma.mix.findMany.mock.calls[0];
+      const args = callArg(prisma.mix.findMany) as FindManyArgs;
       expect(args.where.artist).toEqual({
         equals: 'Vorwerk',
         mode: 'insensitive',
@@ -908,7 +1008,7 @@ describe('MixesService', () => {
 
       await service.listByArtist(SOURCE, 3);
 
-      const [args] = prisma.mix.findMany.mock.calls[0];
+      const args = callArg(prisma.mix.findMany) as FindManyArgs;
       expect(args.where).toEqual({
         userId: USER_ID,
         artist: null,
@@ -939,7 +1039,7 @@ describe('MixesService', () => {
 
       expect(prisma.mix.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ artist: 'Dj PUTE ACIER' }),
+          data: expect.objectContaining({ artist: 'Dj PUTE ACIER' }) as unknown,
         }),
       );
     });
@@ -953,7 +1053,9 @@ describe('MixesService', () => {
 
       expect(prisma.mix.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ slug: 'souvenir-des-sequelles' }),
+          data: expect.objectContaining({
+            slug: 'souvenir-des-sequelles',
+          }) as unknown,
         }),
       );
     });
@@ -975,7 +1077,7 @@ describe('MixesService', () => {
 
       expect(prisma.mix.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ slug: 'hzben-mix-57-2' }),
+          data: expect.objectContaining({ slug: 'hzben-mix-57-2' }) as unknown,
         }),
       );
     });
@@ -1009,7 +1111,7 @@ describe('MixesService', () => {
       // NULL explicite, l'état de tout mix déposé à la main.
       expect(prisma.mix.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ artist: null }),
+          data: expect.objectContaining({ artist: null }) as unknown,
         }),
       );
     });
@@ -1023,7 +1125,7 @@ describe('MixesService', () => {
 
       expect(prisma.mix.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ artist: null }),
+          data: expect.objectContaining({ artist: null }) as unknown,
         }),
       );
     });
@@ -1047,14 +1149,18 @@ describe('MixesService', () => {
 
       expect(prisma.mix.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ title: 'Un tout autre titre' }),
+          data: expect.objectContaining({
+            title: 'Un tout autre titre',
+          }) as unknown,
         }),
       );
       // L'absence de la clé, et non une valeur : le slug ne doit pas être
       // réécrit, fût-ce avec sa propre valeur.
       expect(prisma.mix.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.not.objectContaining({ slug: expect.anything() }),
+          data: expect.not.objectContaining({
+            slug: expect.anything() as unknown,
+          }) as unknown,
         }),
       );
     });
@@ -1072,7 +1178,7 @@ describe('MixesService', () => {
 
       expect(prisma.mix.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ artist: null }),
+          data: expect.objectContaining({ artist: null }) as unknown,
         }),
       );
     });
@@ -1097,7 +1203,7 @@ describe('MixesService', () => {
       // Le DTO acceptait `q` et le service n'en faisait rien : la collection
       // filtrait après coup, sur ce qu'elle avait chargé. Paginée, elle
       // n'aurait plus cherché que dans la page affichée.
-      const appel = prisma.favorite.findMany.mock.calls[0][0] as {
+      const appel = callArg(prisma.favorite.findMany) as {
         where: { userId: string; mix: { AND: unknown[] } };
       };
       expect(appel.where.userId).toBe('user-1');
@@ -1105,7 +1211,7 @@ describe('MixesService', () => {
         expect.objectContaining({
           OR: expect.arrayContaining([
             { title: { contains: 'dub', mode: 'insensitive' } },
-          ]),
+          ]) as unknown,
         }),
       );
     });
@@ -1130,7 +1236,12 @@ describe('MixesService', () => {
 
       expect(prisma.mix.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { OR: [{ sourceRef: '/Notamusic/antimythes/' }] },
+          where: {
+            AND: [
+              { OR: [{ sourceRef: '/Notamusic/antimythes/' }] },
+              { OR: [{ importedAutomatically: false }] },
+            ],
+          },
         }),
       );
     });
@@ -1146,13 +1257,28 @@ describe('MixesService', () => {
       expect(prisma.mix.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            OR: [
-              { sourceRef: 'https://cdn/a.mp3' },
-              { sourcePageUrl: 'https://ouiedire.net/e/54' },
+            AND: [
+              {
+                OR: [
+                  { sourceRef: 'https://cdn/a.mp3' },
+                  { sourcePageUrl: 'https://ouiedire.net/e/54' },
+                ],
+              },
+              { OR: [{ importedAutomatically: false }] },
             ],
           },
         }),
       );
+    });
+
+    it('compte le relais automatique du compte lui-même, pas celui des autres', async () => {
+      await service.findBySource('/a/b/', undefined, USER_ID);
+      const { where } = callArg(prisma.mix.findFirst) as {
+        where: { AND: unknown[] };
+      };
+      expect(where.AND[1]).toEqual({
+        OR: [{ importedAutomatically: false }, { userId: USER_ID }],
+      });
     });
 
     it('rend le plus ancien quand plusieurs mix partagent la source', async () => {
@@ -1194,7 +1320,7 @@ describe('MixesService', () => {
       await service.findAll({ sinceDays: 30 });
       const apres = Date.now();
 
-      const appel = prisma.mix.findMany.mock.calls[0][0] as {
+      const appel = callArg(prisma.mix.findMany) as {
         where: { AND: { createdAt?: { gte: Date } }[] };
       };
       const fenetre = appel.where.AND.find((clause) => clause.createdAt);
@@ -1214,7 +1340,7 @@ describe('MixesService', () => {
 
       await service.findAll({});
 
-      const appel = prisma.mix.findMany.mock.calls[0][0] as {
+      const appel = callArg(prisma.mix.findMany) as {
         where: { AND: { createdAt?: unknown }[] };
       };
       expect(appel.where.AND.some((clause) => clause.createdAt)).toBe(false);
@@ -1250,10 +1376,10 @@ describe('MixesService', () => {
               expect.objectContaining({
                 OR: expect.arrayContaining([
                   { artist: { contains: 'pute acier', mode: 'insensitive' } },
-                ]),
+                ]) as unknown,
               }),
-            ]),
-          }),
+            ]) as unknown,
+          }) as unknown,
         }),
       );
     });
@@ -1289,7 +1415,7 @@ describe('assertExactlyOneAudioSource', () => {
 });
 
 describe('remove', () => {
-  const asMock = deleteFromR2 as jest.MockedFunction<typeof deleteFromR2>;
+  const asMock = deleteFromR2 as MockedFunction<typeof deleteFromR2>;
 
   beforeEach(() => {
     asMock.mockClear();
@@ -1303,7 +1429,7 @@ describe('remove', () => {
       prisma,
       service: new MixesService(
         prisma as unknown as PrismaService,
-        { resolveCoverUrl: jest.fn() } as unknown as CoverImportService,
+        { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
       ),
     };
   }
@@ -1423,7 +1549,7 @@ describe('remove', () => {
     prisma.mix.findUnique.mockResolvedValue(null);
     const service = new MixesService(
       prisma as unknown as PrismaService,
-      { resolveCoverUrl: jest.fn() } as unknown as CoverImportService,
+      { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
     );
 
     await expect(service.remove(MIX_ID, USER_ID)).rejects.toBeInstanceOf(
@@ -1434,21 +1560,22 @@ describe('remove', () => {
 });
 
 describe('update — the cover it replaces', () => {
-  const asMock = deleteFromR2 as jest.MockedFunction<typeof deleteFromR2>;
+  const asMock = deleteFromR2 as MockedFunction<typeof deleteFromR2>;
   const OLD_COVER = 'covers/old-1111.jpg';
   const NEW_COVER = 'covers/new-2222.jpg';
 
   function serviceHolding(mix: Record<string, unknown>) {
     const prisma = createPrismaMock();
     prisma.mix.findUnique.mockResolvedValue(mix);
-    prisma.mix.update.mockImplementation(({ data }: any) =>
-      Promise.resolve(mixRow(data)),
+    prisma.mix.update.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(mixRow(data)),
     );
     return {
       prisma,
       service: new MixesService(
         prisma as unknown as PrismaService,
-        { resolveCoverUrl: jest.fn() } as unknown as CoverImportService,
+        { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
       ),
     };
   }
@@ -1508,7 +1635,7 @@ describe('update — the cover it replaces', () => {
     prisma.mix.update.mockRejectedValue(new Error('write failed'));
     const service = new MixesService(
       prisma as unknown as PrismaService,
-      { resolveCoverUrl: jest.fn() } as unknown as CoverImportService,
+      { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
     );
 
     await expect(
@@ -1540,7 +1667,7 @@ describe('MixesService.resolveAudio', () => {
     prisma.mix.findUnique.mockResolvedValue(mix);
     return new MixesService(
       prisma as unknown as PrismaService,
-      { resolveCoverUrl: jest.fn() } as unknown as CoverImportService,
+      { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
     );
   }
 
@@ -1630,16 +1757,14 @@ describe('MixesService — favoris, écoutes récentes, adresses et tags', () =>
     const prisma = {
       ...createPrismaMock(),
       favorite: {
-        upsert: jest.fn(),
-        deleteMany: jest.fn(),
+        upsert: vi.fn(),
+        deleteMany: vi.fn(),
       },
       playHistory: {
-        findMany: jest.fn().mockResolvedValue([{ mix: mixRow() }]),
-        count: jest.fn().mockResolvedValue(21),
+        findMany: vi.fn().mockResolvedValue([{ mix: mixRow() }]),
+        count: vi.fn().mockResolvedValue(21),
       },
-      $queryRaw: jest
-        .fn()
-        .mockResolvedValue([{ tag: 'dub' }, { tag: 'house' }]),
+      $queryRaw: vi.fn().mockResolvedValue([{ tag: 'dub' }, { tag: 'house' }]),
     };
     return {
       prisma,

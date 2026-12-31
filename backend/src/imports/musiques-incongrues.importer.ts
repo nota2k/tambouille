@@ -1,8 +1,17 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { FlarumClient, type FlarumDiscussion } from './flarum.client';
 import { MixcloudImporter } from './mixcloud.importer';
 import { SoundcloudImporter } from './soundcloud.importer';
-import type { MixImport, SourceImporter } from './source-importer';
+import {
+  encodeRef,
+  type MixImport,
+  type SourceImporter,
+  type SourceItem,
+} from './source-importer';
 
 export type Embed =
   | { kind: 'mixcloud'; ref: string } // clé /compte/slug/ prête pour KEY_PATTERN
@@ -100,10 +109,26 @@ export function extractEmbed(contentHtml: string): Embed | null {
   return null;
 }
 
-export function isDiscussionUrl(url: URL): boolean {
+function estLeForum(url: URL): boolean {
   const host = url.hostname.toLowerCase();
-  if (host !== HOST && host !== `www.${HOST}`) return false;
-  return /^\/d\/[^/]+/.test(url.pathname);
+  return host === HOST || host === `www.${HOST}`;
+}
+
+export function isDiscussionUrl(url: URL): boolean {
+  return estLeForum(url) && /^\/d\/[^/]+/.test(url.pathname);
+}
+
+/** Le pseudo porté par la page d'un membre (`/u/<pseudo>`, quel que soit
+ *  l'onglet) ou par l'un de ses flux (`/atom/u/<pseudo>/posts`, `/rss/u/…`). */
+export function forumMember(url: URL): string | null {
+  if (!estLeForum(url)) return null;
+  const segment = /^\/(?:(?:atom|rss)\/)?u\/([^/]+)/.exec(url.pathname)?.[1];
+  if (!segment) return null;
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
 }
 
 /** Les termes du forum passent **en tête**, comme `withArtistTag` place le nom
@@ -131,13 +156,16 @@ export class MusiquesIncongruesImporter implements SourceImporter {
   ) {}
 
   matches(url: URL): boolean {
-    return isDiscussionUrl(url);
+    return isDiscussionUrl(url) || forumMember(url) !== null;
   }
 
-  /** Une discussion, c'est un mix — jamais une liste. Le forum n'expose pas de
-   *  page de collection qu'on saurait parcourir, et `/t/musique` appartient à
-   *  tout le monde, pas à un compte. */
-  async resolve(url: URL): Promise<MixImport> {
+  /** Une discussion, c'est un mix. Un membre, c'est la liste des mix qu'il a
+   *  annoncés. `/t/musique` reste dehors : elle appartient à tout le monde, pas
+   *  à un compte. */
+  async resolve(url: URL): Promise<MixImport | SourceItem[]> {
+    const pseudo = forumMember(url);
+    if (pseudo !== null) return this.listerMembre(pseudo);
+
     const [, , segment] = url.pathname.split('/');
     // Le slug porte l'id en préfixe : « 15617-japanese-… ».
     const id = (segment ?? '').split('-')[0];
@@ -147,8 +175,45 @@ export class MusiquesIncongruesImporter implements SourceImporter {
     return this.importItem(id);
   }
 
-  async importItem(discussionId: string): Promise<MixImport> {
-    return this.importDiscussion(await this.flarum.getDiscussion(discussionId));
+  /** Les sujets que le membre a ouverts avec un lecteur dont on sait tirer un
+   *  mix. Bandcamp n'en est pas : il n'y a rien à écouter depuis Tambouille. */
+  private async listerMembre(pseudo: string): Promise<SourceItem[]> {
+    const discussions = await this.flarum.listByAuthor(pseudo, '-createdAt');
+    const items = discussions
+      .filter((discussion) => extractEmbed(discussion.contentHtml))
+      .map((discussion) => ({
+        ref: encodeRef(this.name, `${discussion.id} ${pseudo}`),
+        title: discussion.title,
+        publishedAt: discussion.createdAt || undefined,
+        pageUrl: discussion.pageUrl,
+        collectionLabel: pseudo,
+      }));
+    if (!items.length) {
+      throw new NotFoundException(
+        'Ce membre du forum n’a ouvert aucun sujet récent avec un lecteur Mixcloud ou SoundCloud',
+      );
+    }
+    return items;
+  }
+
+  /** `value` est l'id de la discussion, suivi du pseudo attendu quand elle vient
+   *  de la liste d'un membre. Le forum a déjà rendu dans une telle liste les
+   *  sujets d'un autre (voir `IncongruesSyncService`) : la lecture par
+   *  identifiant, elle, fait foi, et on la fait de toute façon. */
+  async importItem(value: string): Promise<MixImport> {
+    const [, id, pseudo] = /^(\S+)(?: (.+))?$/.exec(value) ?? [];
+    if (!id) throw new BadRequestException('Référence de source invalide');
+
+    const discussion = await this.flarum.getDiscussion(id);
+    if (
+      pseudo &&
+      discussion.authorUsername?.toLowerCase() !== pseudo.toLowerCase()
+    ) {
+      throw new BadRequestException(
+        `Ce sujet n’a pas été ouvert par ${pseudo}`,
+      );
+    }
+    return this.importDiscussion(discussion);
   }
 
   /** Le même import, à partir d'une discussion déjà en main.

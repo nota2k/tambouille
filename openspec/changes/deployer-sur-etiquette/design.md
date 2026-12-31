@@ -56,7 +56,7 @@ l'application, et garde `chore` pour un outil de développement.
 
 1. Nelly autorise GitHub Actions à créer des propositions de fusion.
 2. Fusionner ce changement, qui ne déploie déjà plus.
-3. Fusionner la version 1.0.0, puis publier une fournée.
+3. Fusionner la version 0.1.0, puis publier une fournée.
 
 ## Open Questions
 

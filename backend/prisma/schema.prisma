@@ -75,6 +75,9 @@ model User {
 
   deletedSources DeletedSource[]
 
+  followedPlaylists PlaylistFollow[]
+
+
   @@map("users")
 }
 
@@ -136,6 +139,14 @@ model Mix {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  /// Quand l'épisode est paru chez sa source, ou la date de dépôt à défaut.
+  /// N'ordonne que les playlists par date et leur flux : le reste du site suit `createdAt`,
+  /// qui dit « ce qui vient d'arriver ici ».
+  publishedAt           DateTime @default(now())
+  /// Arrivé seul depuis la source d'une playlist. Un tel mix n'empêche aucun
+  /// AUTRE compte de publier le même épisode, à commencer par son auteur.
+  importedAutomatically Boolean  @default(false)
+
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -144,6 +155,7 @@ model Mix {
   playHistory   PlayHistory[]
   playlistItems PlaylistItem[]
   comments      Comment[]
+  menuItems     MenuItem[]
 
   @@unique([userId, slug])
   @@index([userId])
@@ -151,18 +163,48 @@ model Mix {
   @@map("mixes")
 }
 
+/// Un mix servi par l'accueil, un jour donné. Le menu s'enregistre à la première
+/// visite du jour : il ne bouge plus jusqu'au lendemain, et l'historique dit
+/// quels mix ne sont pas encore passés.
+model MenuItem {
+  /// Le jour à Paris, pas en temps universel.
+  day         DateTime @db.Date
+  /// 0 est le mix à la une.
+  position    Int
+  /// Les écoutes au moment du tirage, pour voir ce que le passage a changé.
+  playsBefore Int
+
+  mixId String
+  mix   Mix    @relation(fields: [mixId], references: [id], onDelete: Cascade)
+
+  @@id([day, position])
+  @@unique([mixId, day])
+  @@map("menu_items")
+}
+
+/// Une sélection de mix, ceux de son titulaire ou d'autres comptes.
 model Playlist {
   id          String   @id @default(uuid())
   title       String
+  /// Figé à la création, comme celui d'un mix : l'adresse est partagée.
+  slug        String
   description String?
+  /// Clé R2. Null : la page compose une mosaïque des premiers mix.
+  coverUrl    String?
+  /// 'manual' (`PlaylistItem.position`) ou 'date' (`Mix.publishedAt`, du plus
+  /// récent au plus ancien). Reliée à une source, une playlist est par date.
+  order       String   @default("manual")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  items PlaylistItem[]
+  items   PlaylistItem[]
+  follows PlaylistFollow[]
+  source  PlaylistSource?
 
+  @@unique([userId, slug])
   @@index([userId])
   @@index([createdAt])
   @@map("playlists")
@@ -170,9 +212,15 @@ model Playlist {
 
 model PlaylistItem {
   id       String   @id @default(uuid())
-  // Insertion order. Gaps are expected after removals; reads always sort by this.
+  // Insertion order until the owner moves things. Gaps are expected after removals;
+  // manual playlists always sort by this, dated ones ignore it.
   position Int
+  /// Quand le mix a rejoint la playlist : c'est à cette date qu'il paraît chez
+  /// ses abonnés, et elle choisit les 50 mix du flux d'une playlist manuelle.
   addedAt  DateTime @default(now())
+  /// Le mix et la playlist sont au même compte. Fixé à l'ajout : aucun des deux
+  /// ne change de titulaire. Prisma ne sait pas comparer deux relations.
+  byOwner  Boolean  @default(false)
 
   playlistId String
   playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
@@ -182,7 +230,60 @@ model PlaylistItem {
 
   @@unique([playlistId, mixId])
   @@index([playlistId, position])
+  @@index([playlistId, addedAt])
+  @@index([mixId])
   @@map("playlist_items")
+}
+
+model PlaylistFollow {
+  userId     String
+  playlistId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+
+  @@id([userId, playlistId])
+  @@index([playlistId])
+  @@map("playlist_follows")
+}
+
+/// La source qui remplit une playlist. Une au plus par playlist.
+model PlaylistSource {
+  id         String   @id @default(uuid())
+  playlistId String   @unique
+  url        String
+  label      String
+  linkedAt   DateTime @default(now())
+  /// Avancée AVANT chaque lecture, par une mise à jour conditionnelle : c'est
+  /// elle qui tient la borne d'une lecture par heure.
+  fetchedAt  DateTime @default(now())
+  /// Le dernier échec. Servi au seul titulaire de la playlist.
+  lastError  String?
+
+  playlist Playlist             @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  items    PlaylistSourceItem[]
+
+  @@index([fetchedAt])
+  @@map("playlist_sources")
+}
+
+/// Le registre des épisodes vus dans une source. `status` vaut `connu` (déjà
+/// paru à la liaison), `en_cours`, `importe` ou `echec`. Un mix supprimé garde
+/// sa ligne : c'est ce qui l'empêche de revenir.
+model PlaylistSourceItem {
+  id               String   @id @default(uuid())
+  playlistSourceId String
+  /// `SourceItem.ref`, la seule identité d'un épisode chez sa source.
+  ref              String
+  status           String
+  attempts         Int      @default(0)
+  updatedAt        DateTime @updatedAt
+
+  playlistSource PlaylistSource @relation(fields: [playlistSourceId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistSourceId, ref])
+  @@map("playlist_source_items")
 }
 
 model Favorite {

@@ -31,6 +31,7 @@ import {
 import { CoverImportService } from './cover-import.service';
 import { MixSourceService } from './mix-source.service';
 import { IncongruesSyncService } from '../incongrues/incongrues.sync.service';
+import { PlaylistSyncService } from '../playlists/playlist-sync.service';
 import { CreateMixDto } from './dto/create-mix.dto';
 import { UpdateMixDto } from './dto/update-mix.dto';
 import { QueryMixesDto } from './dto/query-mixes.dto';
@@ -66,6 +67,8 @@ export class MixesController {
     @Inject(forwardRef(() => IncongruesSyncService))
     private readonly incongruesSync: IncongruesSyncService,
     private readonly mixSource: MixSourceService,
+    @Inject(forwardRef(() => PlaylistSyncService))
+    private readonly playlistSync: PlaylistSyncService,
   ) {}
 
   @Get()
@@ -79,6 +82,8 @@ export class MixesController {
     // de ne rien afficher. Le seuil horaire — et non celui du webhook — garde
     // ceci à un passage par heure au plus, quel que soit le trafic.
     void this.incongruesSync.syncAllRattrapageHoraire().catch(() => undefined);
+    // Même chose pour les sources des playlists, dont la borne est en base.
+    void this.playlistSync.refreshDue();
 
     return this.mixesService.findAll(query, currentUserId);
   }
@@ -140,6 +145,7 @@ export class MixesController {
   @Get('by-source')
   @UseGuards(JwtAuthGuard)
   async findBySource(
+    @CurrentUserId() userId: string,
     @Query('ref') ref?: string,
     @Query('pageUrl') pageUrl?: string,
   ) {
@@ -156,7 +162,7 @@ export class MixesController {
      * `{ mix }` se sérialise dans les deux cas, et l'absence se lit
      * explicitement chez l'appelant.
      */
-    return { mix: await this.mixesService.findBySource(ref, pageUrl) };
+    return { mix: await this.mixesService.findBySource(ref, pageUrl, userId) };
   }
 
   @Get('by-slug/:username/:slug')
@@ -294,6 +300,8 @@ export class MixesController {
       dto.sourceRef || null,
       dto.sourcePageUrl?.trim() || null,
     );
+
+    await this.mixesService.assertOwnPlaylist(userId, dto.playlistId);
 
     // An uploaded cover always wins over one imported from the source. Best-
     // effort: a source whose cover cannot be fetched still yields a mix,

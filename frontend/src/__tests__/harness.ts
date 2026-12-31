@@ -14,7 +14,7 @@ import type {
   Comment,
   Mix,
   MixListResponse,
-  PlaylistSummary,
+  Playlist,
   UserProfile,
 } from '@/types'
 
@@ -155,6 +155,8 @@ export function aMix(over: Partial<Mix> = {}): Mix {
     tags: [],
     tracklist: [],
     createdAt: '2026-01-15T12:00:00.000Z',
+    publishedAt: '2026-01-15T12:00:00.000Z',
+    playlist: null,
     updatedAt: '2026-01-15T12:00:00.000Z',
     userId: 'u1',
     user: author(),
@@ -166,17 +168,23 @@ export function mixPage(items: Mix[], over: Partial<MixListResponse> = {}): MixL
   return { items, total: items.length, page: 1, limit: 20, totalPages: 1, ...over }
 }
 
-export function aPlaylist(over: Partial<PlaylistSummary> = {}): PlaylistSummary {
+export function aPlaylist(over: Partial<Playlist> = {}): Playlist {
   return {
     id: 'p1',
     title: 'Dimanche',
+    slug: 'dimanche',
     description: null,
+    coverUrl: null,
+    coverUrls: [],
+    order: 'manual',
     createdAt: '2026-01-15T12:00:00.000Z',
     updatedAt: '2026-01-15T12:00:00.000Z',
     userId: 'u1',
     user: author(),
     mixesCount: 0,
-    coverUrls: [],
+    followersCount: 0,
+    isFollowing: false,
+    source: null,
     ...over,
   }
 }
@@ -236,12 +244,9 @@ export function anAccount(over: Partial<AuthUser> = {}): AuthUser {
 function testRouter(): Router {
   return createRouter({
     history: createMemoryHistory(),
-    routes: routes.map(({ path, name, meta }) => ({
-      path,
-      name,
-      meta,
-      component: { template: '<div />' },
-    })),
+    routes: routes.map(({ path, name, meta, redirect }) =>
+      redirect ? { path, redirect } : { path, name, meta, component: { template: '<div />' } },
+    ),
   })
 }
 

@@ -1,4 +1,14 @@
 import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
+import {
   BadGatewayException,
   BadRequestException,
   NotFoundException,
@@ -11,6 +21,7 @@ import {
   toCloudcastImport,
   toCloudcastSummary,
 } from './mixcloud.service';
+import { callArg } from '../../test/mock-calls';
 
 /**
  * `fetch` is mocked throughout: these cover the relay's own rules — the two
@@ -91,19 +102,19 @@ function cloudcastFixture(overrides: Record<string, unknown> = {}) {
 }
 
 describe('MixcloudService', () => {
-  let fetchMock: jest.Mock;
+  let fetchMock: Mock;
   let service: MixcloudService;
 
   beforeEach(() => {
-    fetchMock = jest
+    fetchMock = vi
       .fn()
       .mockResolvedValue(jsonResponse({ data: [cloudcastFixture()] }));
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
     service = new MixcloudService();
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   afterAll(() => {
@@ -111,7 +122,7 @@ describe('MixcloudService', () => {
   });
 
   function requestedUrl(): string {
-    return fetchMock.mock.calls[0][0] as string;
+    return callArg(fetchMock) as string;
   }
 
   describe('the username guard', () => {
@@ -262,6 +273,7 @@ describe('MixcloudService', () => {
         tags: ['Italo disco', 'New wave'],
         coverSourceUrl: 'https://thumbnailer.mixcloud.com/unsafe/1024x1024/x',
         tracklist: [],
+        createdAt: '2022-05-26T01:41:02Z',
       });
     });
 
@@ -406,7 +418,9 @@ describe('MixcloudService', () => {
 
     it('sends an abort signal so the request cannot hang forever', async () => {
       await service.listCloudcasts('Notamusic');
-      expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+      expect((callArg(fetchMock, 0, 1) as RequestInit).signal).toBeInstanceOf(
+        AbortSignal,
+      );
     });
 
     /**
@@ -416,21 +430,19 @@ describe('MixcloudService', () => {
      * request open for as long as it likes.
      */
     it('aborts a body that stalls after the headers have arrived', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       let signal: AbortSignal | undefined;
-      fetchMock.mockImplementation(
-        async (_url: string, options: RequestInit) => {
-          signal = options.signal as AbortSignal;
-          return stalledBodyResponse(signal);
-        },
-      );
+      fetchMock.mockImplementation((_url: string, options: RequestInit) => {
+        signal = options.signal as AbortSignal;
+        return Promise.resolve(stalledBodyResponse(signal));
+      });
 
       // The assertion is attached before the clock moves so the rejection it
       // is waiting for is never an unhandled one.
       const settled = expect(
         service.listCloudcasts('Notamusic'),
       ).rejects.toBeInstanceOf(BadGatewayException);
-      await jest.advanceTimersByTimeAsync(PAST_THE_DEADLINE_MS);
+      await vi.advanceTimersByTimeAsync(PAST_THE_DEADLINE_MS);
 
       expect(signal?.aborted).toBe(true);
       await settled;
@@ -445,19 +457,21 @@ describe('MixcloudService', () => {
      */
     it('asks fetch to refuse redirects', async () => {
       await service.listCloudcasts('Notamusic');
-      expect(fetchMock.mock.calls[0][1].redirect).toBe('error');
+      expect((callArg(fetchMock, 0, 1) as RequestInit).redirect).toBe('error');
     });
 
     it('turns a redirect into a 502 instead of relaying what it points at', async () => {
-      fetchMock.mockImplementation(
-        async (_url: string, options: RequestInit) => {
-          if (options.redirect === 'error')
-            throw new TypeError('fetch failed: unexpected redirect');
-          return jsonResponse({
+      fetchMock.mockImplementation((_url: string, options: RequestInit) => {
+        if (options.redirect === 'error')
+          return Promise.reject(
+            new TypeError('fetch failed: unexpected redirect'),
+          );
+        return Promise.resolve(
+          jsonResponse({
             data: [cloudcastFixture({ name: 'internal metadata' })],
-          });
-        },
-      );
+          }),
+        );
+      });
 
       await expect(service.listCloudcasts('Notamusic')).rejects.toBeInstanceOf(
         BadGatewayException,

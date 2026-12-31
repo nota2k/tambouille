@@ -11,6 +11,19 @@ validation:
   data_files: vitest
 ```
 
+### Livraison par version (local/ADR-0002-livraison-par-version)
+
+```yaml
+delivery:
+  target: platform
+  environments: [{ name: production, trigger: tag }]
+  release_tool: release-please
+  release_notes: changelog
+  registry: none
+deployment:
+  manifests: deploy/
+```
+
 ### CI verte avant fusion (local/ADR-0003-ci-verte-avant-fusion)
 
 ```yaml
@@ -91,19 +104,6 @@ architecture:
   document: arc42
   model: likec4
   diagrams: mermaid
-```
-
-### Delivery (ontrack-engineering/ADR-0012-delivery)
-
-```yaml
-delivery:
-  target: platform
-  environments: [{ name: production, trigger: merge }]
-  release_tool: none
-  release_notes: none
-  registry: none
-deployment:
-  manifests: deploy/
 ```
 
 ### Frontend (ontrack-engineering/ADR-0013-frontend)

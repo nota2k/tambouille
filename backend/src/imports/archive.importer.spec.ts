@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 // Fixture frozen from https://archive.org/metadata/shakedownstreet2024-08-30.akg481.flac
 // The identifier named in the plan (gd1977-05-08.sbd.hicks.4982.sbeok.shnf) no
 // longer exists — Archive.org answers it with `200 {}`. This one is a live
@@ -57,7 +59,7 @@ describe('parseLength', () => {
     [42, undefined],
     ['not a duration', undefined],
     ['0', undefined],
-  ])('reads %p as %p', (raw, expected) => {
+  ])('reads %s as %s', (raw, expected) => {
     expect(parseLength(raw)).toBe(expected);
   });
 });
@@ -174,8 +176,8 @@ describe('parseArchiveItem', () => {
       expect(item.ref.endsWith('.mp3')).toBe(true);
       expect(item.durationSec).toBeGreaterThan(0);
     }
-    expect(items[0]!.title).toBe('The Promised Land');
-    expect(items[0]!.durationSec).toBe(301);
+    expect(items[0].title).toBe('The Promised Land');
+    expect(items[0].durationSec).toBe(301);
   });
 
   it('gives every entry the item cover, so the picker is not a wall of grey squares', () => {
@@ -194,7 +196,7 @@ describe('parseArchiveItem', () => {
     const items = parseArchiveItem('my-item', {
       files: [{ name: 'a.mp3', format: 'VBR MP3' }],
     });
-    expect(items[0]!.coverUrl).toBeUndefined();
+    expect(items[0].coverUrl).toBeUndefined();
   });
 
   it('keeps only audio files and builds download refs', () => {
@@ -206,9 +208,9 @@ describe('parseArchiveItem', () => {
       ],
     });
     expect(items).toHaveLength(1);
-    expect(items[0]!.ref).toBe('archive:my-item/a.mp3');
-    expect(items[0]!.title).toBe('Track A');
-    expect(items[0]!.durationSec).toBe(125);
+    expect(items[0].ref).toBe('archive:my-item/a.mp3');
+    expect(items[0].title).toBe('Track A');
+    expect(items[0].durationSec).toBe(125);
   });
 
   it('collapses a derivative onto its original and keeps the mp3', () => {
@@ -230,8 +232,8 @@ describe('parseArchiveItem', () => {
       ],
     });
     expect(items).toHaveLength(1);
-    expect(items[0]!.ref).toBe('archive:my-item/t01.mp3');
-    expect(items[0]!.durationSec).toBe(301);
+    expect(items[0].ref).toBe('archive:my-item/t01.mp3');
+    expect(items[0].durationSec).toBe(301);
   });
 
   it('keeps a lossless track that has no mp3 derivative', () => {
@@ -246,7 +248,7 @@ describe('parseArchiveItem', () => {
       ],
     });
     expect(items).toHaveLength(1);
-    expect(items[0]!.ref).toBe('archive:my-item/t01.flac');
+    expect(items[0].ref).toBe('archive:my-item/t01.flac');
   });
 
   it('does not collapse two tracks that merely sit next to each other', () => {
@@ -285,8 +287,8 @@ describe('parseArchiveItem', () => {
     const items = parseArchiveItem('my-item', {
       files: [{ name: 'set-one.mp3', format: 'VBR MP3' }],
     });
-    expect(items[0]!.title).toBe('set-one.mp3');
-    expect(items[0]!.durationSec).toBeUndefined();
+    expect(items[0].title).toBe('set-one.mp3');
+    expect(items[0].durationSec).toBeUndefined();
   });
 
   it('returns an empty list when the item holds no audio', () => {
@@ -323,6 +325,6 @@ describe('parseArchiveItem', () => {
     const items = parseArchiveItem('my-item', {
       files: [{ name: 'a.mp3', format: 'VBR MP3', title: 'Track A' }],
     });
-    expect(items[0]!.pageUrl).toBe('https://archive.org/details/my-item');
+    expect(items[0].pageUrl).toBe('https://archive.org/details/my-item');
   });
 });

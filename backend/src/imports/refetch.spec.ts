@@ -1,3 +1,5 @@
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+
 // Retrouver un mix déjà importé dans sa source, pour « Récupérer depuis la
 // source » de l'écran d'édition. Le mix ne garde que deux choses de son import :
 // la page de la source (`sourcePageUrl`) et le fichier audio (`sourceRef`).
@@ -5,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 import { ImportsService } from './imports.service';
 import { PodcastImporter } from './podcast.importer';
@@ -29,16 +31,16 @@ function importeur(over: Partial<SourceImporter>): SourceImporter {
   return {
     name: 'a',
     matches: (url) => url.hostname === 'a.test',
-    resolve: jest.fn(),
-    importItem: jest.fn(),
+    resolve: vi.fn(),
+    importItem: vi.fn(),
     ...over,
   };
 }
 
 describe('ImportsService.refetch', () => {
   it("délègue à refetch() de l'importeur quand il en a un", async () => {
-    const refetch = jest.fn().mockResolvedValue(unMix);
-    const resolve = jest.fn();
+    const refetch = vi.fn().mockResolvedValue(unMix);
+    const resolve = vi.fn();
     const service = new ImportsService([importeur({ refetch, resolve })]);
 
     await expect(
@@ -53,7 +55,7 @@ describe('ImportsService.refetch', () => {
 
   it('sinon, rend le mix que resolve() désigne', async () => {
     const service = new ImportsService([
-      importeur({ resolve: jest.fn().mockResolvedValue(unMix) }),
+      importeur({ resolve: vi.fn().mockResolvedValue(unMix) }),
     ]);
     await expect(
       service.refetch('https://a.test/page', 'https://a.test/x.mp3'),
@@ -74,7 +76,7 @@ describe('ImportsService.refetch', () => {
   it('refuse une liste : rien ne dit lequel de ses items est le mix', async () => {
     const service = new ImportsService([
       importeur({
-        resolve: jest.fn().mockResolvedValue([{ ref: 'a:1', title: 'x' }]),
+        resolve: vi.fn().mockResolvedValue([{ ref: 'a:1', title: 'x' }]),
       }),
     ]);
     await expect(
@@ -93,8 +95,8 @@ describe('PodcastImporter.refetch', () => {
     'https://ouiedire.net/assets/emission/ailleurs-330/ouiedire_ailleurs-330_rottweiler-slip_kick-clap-tick-tap-bing-bong-shamalama-ding-dong.mp3';
 
   beforeEach(() => {
-    (safeFetch as jest.Mock).mockReset();
-    (safeFetch as jest.Mock).mockResolvedValue({
+    (safeFetch as Mock).mockReset();
+    (safeFetch as Mock).mockResolvedValue({
       url: new URL(FEED),
       contentType: 'application/rss+xml',
       body: Buffer.from(flux),
@@ -107,6 +109,13 @@ describe('PodcastImporter.refetch', () => {
     expect(mix.title).toMatch(/330/);
     expect(mix.sourcePageUrl).toBe(FEED);
     expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('dit que l’adresse du flux ne désigne pas l’épisode', async () => {
+    // Sans quoi le contrôle de doublon refuserait tout épisode après le premier.
+    const mix = await new PodcastImporter().refetch(new URL(FEED), AUDIO);
+    expect(mix.sourcePageIsList).toBe(true);
+    expect(new Date(mix.publishedAt!).getUTCFullYear()).toBe(2025);
   });
 
   it("répond 404 quand l'épisode a quitté le flux", async () => {
@@ -123,8 +132,8 @@ describe('ArchiveImporter.refetch', () => {
   const ID = 'shakedownstreet2024-08-30.akg481.flac';
 
   beforeEach(() => {
-    (safeFetch as jest.Mock).mockReset();
-    (safeFetch as jest.Mock).mockResolvedValue({
+    (safeFetch as Mock).mockReset();
+    (safeFetch as Mock).mockResolvedValue({
       url: new URL(`https://archive.org/metadata/${ID}`),
       contentType: 'application/json',
       body: Buffer.from(JSON.stringify(archiveFixture)),
@@ -138,7 +147,25 @@ describe('ArchiveImporter.refetch', () => {
       sourceRef,
     );
     expect(mix.sourceRef).toBe(sourceRef);
+    // Vingt morceaux partagent cette page : elle n'en désigne aucun, et sa
+    // date de mise en ligne n'en date aucun.
+    expect(mix.sourcePageIsList).toBe(true);
+    expect(mix.publishedAt).toBeUndefined();
     expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('laisse la page désigner le mix quand l’item n’a qu’un fichier', async () => {
+    (safeFetch as Mock).mockResolvedValue({
+      body: Buffer.from(
+        JSON.stringify({
+          files: [{ name: 'seul.mp3', format: 'VBR MP3' }],
+          metadata: { publicdate: '2015-03-02 10:00:00' },
+        }),
+      ),
+    });
+    const mix = await new ArchiveImporter().importItem('un-item/seul.mp3');
+    expect(mix.sourcePageIsList).toBeUndefined();
+    expect(mix.publishedAt).toBe('2015-03-02T10:00:00Z');
   });
 
   it('dit le message commun quand le fichier a quitté l’item', async () => {

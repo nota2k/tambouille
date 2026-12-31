@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { audioSourceFor } from './audio-source';
 
 const bases = { r2: 'https://cdn.example', api: 'https://api.example' };

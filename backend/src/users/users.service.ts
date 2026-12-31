@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { deleteFromR2 } from '../common/upload.utils';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { PaginationDto } from './dto/pagination.dto';
 import { SearchUsersDto } from './dto/search-users.dto';
@@ -252,7 +253,14 @@ export class UsersService {
   }
 
   async deleteAccount(userId: string) {
+    const playlists = await this.prisma.playlist.findMany({
+      where: { userId, coverUrl: { not: null } },
+      select: { coverUrl: true },
+    });
     await this.prisma.user.delete({ where: { id: userId } });
+    // La base d'abord, comme partout : au pire un objet orphelin, jamais une
+    // playlist en ligne sans sa pochette.
+    await deleteFromR2(playlists.map((playlist) => playlist.coverUrl));
   }
 
   async listFollowing(username: string, query: PaginationDto) {

@@ -51,7 +51,11 @@ function enclosureUrl(mix: FeedMix, bases: MediaBases): string {
   return `${bases.api}/api/mixes/${mix.id}/audio`;
 }
 
-export function toFeedItem(mix: FeedMix, context: FeedContext): FeedItem {
+export function toFeedItem(
+  mix: FeedMix,
+  context: FeedContext,
+  publishedAt: Date = mix.createdAt,
+): FeedItem {
   const link = mixPageUrl(mix, context.site);
   const source = audioSourceFor(mix, context.bases);
   // Les descriptions venues d'un import sont déjà nettoyées, mais celles saisies
@@ -74,7 +78,7 @@ export function toFeedItem(mix: FeedMix, context: FeedContext): FeedItem {
       : // L'item reste dans le flux sans enclosure ; sa description est le seul
         // endroit où dire pourquoi le bouton de téléchargement ne fera rien.
         [description, NOTICE_ITEM].filter(Boolean).join('\n\n'),
-    publishedAt: mix.createdAt,
+    publishedAt,
     ...(source && {
       enclosure: {
         url: enclosureUrl(mix, context.bases),

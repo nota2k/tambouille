@@ -94,7 +94,7 @@ export function parseEmissionPage(html: string): OuiedireEmission {
       /<source[^>]*src=["']([^"']+)["'][^>]*type=["']([^"']+)["']/gi,
     ),
   ]
-    .map((match) => ({ src: match[1]!, type: match[2]! }))
+    .map((match) => ({ src: match[1], type: match[2] }))
     .sort((a, b) => formatRank(a.type, a.src) - formatRank(b.type, b.src));
 
   const audioUrl = sources.find((source) =>
@@ -111,15 +111,15 @@ export function parseEmissionPage(html: string): OuiedireEmission {
     /<ol[^>]*class=["'][^"']*mejs-smartplaylist-playlist[^"']*["'][^>]*>([\s\S]*?)<\/ol>/i,
   );
   if (list) {
-    for (const row of list[1]!.matchAll(/<li>([\s\S]*?)<\/li>/gi)) {
-      const cells = row[1]!;
+    for (const row of list[1].matchAll(/<li>([\s\S]*?)<\/li>/gi)) {
+      const cells = row[1];
       const timecode = cells.match(
         /<a[^>]*mejs-smartplaylist-time[^>]*>([\s\S]*?)<\/a>/i,
       );
       const span = cells.match(/<span[^>]*>([\s\S]*?)<\/span>/i);
       if (!timecode || !span) continue;
 
-      const timecodeSec = parseTimecode(stripHtml(timecode[1]!));
+      const timecodeSec = parseTimecode(stripHtml(timecode[1]));
       if (timecodeSec === null) continue;
 
       // The row reads "<span>artiste</span> - titre". Whatever trails the span
@@ -130,7 +130,7 @@ export function parseEmissionPage(html: string): OuiedireEmission {
       const trailingText = stripHtml(trailing)
         .replace(/^\s*[-–—]\s*/, '')
         .trim();
-      const spanText = stripHtml(span[1]!);
+      const spanText = stripHtml(span[1]);
 
       if (!spanText && !trailingText) continue;
 

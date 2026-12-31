@@ -1,3 +1,12 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+  type MockInstance,
+} from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 
 /**
@@ -6,7 +15,7 @@ import { BadRequestException } from '@nestjs/common';
  * test should need credentials: everything it exports here only configures the
  * route decorators, and nothing in these tests uploads.
  */
-jest.mock('../common/upload.utils', () => ({
+vi.mock('../common/upload.utils', () => ({
   AUDIO_MIME_TYPES: [],
   IMAGE_MIME_TYPES: [],
   COVER_MAX_BYTES: 0,
@@ -14,11 +23,11 @@ jest.mock('../common/upload.utils', () => ({
   r2StorageByField: () => ({}),
   fileFilterFor: () => () => undefined,
   fileFilterByField: () => () => undefined,
-  putBufferToR2: jest.fn(),
+  putBufferToR2: vi.fn(),
   // Imported by `mixes.service`, which this file pulls in for
   // `assertExactlyOneAudioSource`. Absent from the mock, it would be
   // `undefined` and only blow up the day someone adds a delete test here.
-  deleteFromR2: jest.fn().mockResolvedValue(undefined),
+  deleteFromR2: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { MixesController } from './mixes.controller';
@@ -28,6 +37,7 @@ import { CoverImportService } from './cover-import.service';
 import type { MixSourceService } from './mix-source.service';
 import { QueryMixesDto } from './dto/query-mixes.dto';
 import type { UploadedFile as R2File } from '../common/upload.utils';
+import type { PlaylistSyncService } from '../playlists/playlist-sync.service';
 import type { IncongruesSyncService } from '../incongrues/incongrues.sync.service';
 
 /**
@@ -38,14 +48,15 @@ import type { IncongruesSyncService } from '../incongrues/incongrues.sync.servic
  */
 function createServiceMock() {
   return {
-    update: jest.fn().mockResolvedValue({ id: 'mix-1' }),
-    assertCanEdit: jest.fn().mockResolvedValue(undefined),
+    update: vi.fn().mockResolvedValue({ id: 'mix-1' }),
+    assertCanEdit: vi.fn().mockResolvedValue(undefined),
+    assertOwnPlaylist: vi.fn().mockResolvedValue(undefined),
     // Faithful to the real service: it enforces the same rule, so removing the
     // controller's early check does not make this request start succeeding —
     // it only makes it succeed *later*, after the cover has been written. That
     // is what leaves the ordering assertion below as the one that fails.
-    create: jest.fn(
-      async (
+    create: vi.fn(
+      (
         userId: string,
         dto: { sourceType?: string; sourceRef?: string },
         files: { audioUrl?: string; coverUrl?: string },
@@ -55,11 +66,11 @@ function createServiceMock() {
           dto.sourceType || null,
           dto.sourceRef || null,
         );
-        return { id: 'new-mix', ...dto, ...files };
+        return Promise.resolve({ id: 'new-mix', ...dto, ...files });
       },
     ),
-    findBySource: jest.fn().mockResolvedValue(null),
-    findAll: jest.fn().mockResolvedValue({ items: [], total: 0 }),
+    findBySource: vi.fn().mockResolvedValue(null),
+    findAll: vi.fn().mockResolvedValue({ items: [], total: 0 }),
   };
 }
 
@@ -70,8 +81,8 @@ function createServiceMock() {
  */
 function createIncongruesMock() {
   return {
-    syncDepuisSonnerie: jest.fn().mockResolvedValue(0),
-    syncAllRattrapageHoraire: jest.fn().mockResolvedValue(0),
+    syncDepuisSonnerie: vi.fn().mockResolvedValue(0),
+    syncAllRattrapageHoraire: vi.fn().mockResolvedValue(0),
   };
 }
 
@@ -84,7 +95,7 @@ function createIncongruesMock() {
  */
 function createCoverImportMock() {
   const service = new CoverImportService();
-  jest.spyOn(service, 'importFromUrl').mockResolvedValue('covers/imported.jpg');
+  vi.spyOn(service, 'importFromUrl').mockResolvedValue('covers/imported.jpg');
   return service;
 }
 
@@ -104,18 +115,24 @@ const QUERY_PAR_DEFAUT: QueryMixesDto = {};
 describe('MixesController', () => {
   let mixesService: ReturnType<typeof createServiceMock>;
   let coverImport: ReturnType<typeof createCoverImportMock>;
+  let importFromUrl: MockInstance;
   let incongrues: ReturnType<typeof createIncongruesMock>;
+  let playlistSync: { refreshDue: Mock };
   let controller: MixesController;
 
   beforeEach(() => {
     mixesService = createServiceMock();
     coverImport = createCoverImportMock();
+    // Déjà simulée ci-dessus : `spyOn` rend le même mock, sans le remplacer.
+    importFromUrl = vi.spyOn(coverImport, 'importFromUrl');
     incongrues = createIncongruesMock();
+    playlistSync = { refreshDue: vi.fn() };
     controller = new MixesController(
       mixesService as unknown as MixesService,
-      coverImport as unknown as CoverImportService,
+      coverImport,
       incongrues as unknown as IncongruesSyncService,
       {} as unknown as MixSourceService,
+      playlistSync as unknown as PlaylistSyncService,
     );
   });
 
@@ -127,7 +144,7 @@ describe('MixesController', () => {
         { coverSourceUrl: COVER_SOURCE_URL },
         uploadedFile('covers/envoyee.webp'),
       );
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
       expect(mixesService.update).toHaveBeenCalledWith(
         'mix-1',
         USER_ID,
@@ -140,7 +157,7 @@ describe('MixesController', () => {
       await controller.update('mix-1', USER_ID, {
         coverSourceUrl: COVER_SOURCE_URL,
       });
-      expect(coverImport.importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
+      expect(importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
       expect(mixesService.update).toHaveBeenCalledWith(
         'mix-1',
         USER_ID,
@@ -161,12 +178,12 @@ describe('MixesController', () => {
           coverSourceUrl: COVER_SOURCE_URL,
         }),
       ).rejects.toThrow(ForbiddenException);
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
       expect(mixesService.update).not.toHaveBeenCalled();
     });
 
     it("dit quand la pochette demandée n'a pas pu être importée", async () => {
-      (coverImport.importFromUrl as jest.Mock).mockResolvedValue(null);
+      (coverImport.importFromUrl as Mock).mockResolvedValue(null);
       await expect(
         controller.update('mix-1', USER_ID, {
           coverSourceUrl: COVER_SOURCE_URL,
@@ -187,7 +204,7 @@ describe('MixesController', () => {
     });
 
     it('un import raté laisse la pochette actuelle', async () => {
-      (coverImport.importFromUrl as jest.Mock).mockResolvedValue(null);
+      (coverImport.importFromUrl as Mock).mockResolvedValue(null);
       await controller.update('mix-1', USER_ID, {
         coverSourceUrl: COVER_SOURCE_URL,
       });
@@ -208,7 +225,7 @@ describe('MixesController', () => {
       // au corps vide, qu'axios parse en chaîne vide : l'appelant l'a prise
       // pour un doublon et a grisé son bouton de publication pour toujours.
       await expect(
-        controller.findBySource('/x/y/', undefined),
+        controller.findBySource(USER_ID, '/x/y/', undefined),
       ).resolves.toEqual({ mix: null });
     });
 
@@ -216,20 +233,40 @@ describe('MixesController', () => {
       mixesService.findBySource.mockResolvedValue({ id: 'mix-1' });
 
       await expect(
-        controller.findBySource('/x/y/', undefined),
+        controller.findBySource(USER_ID, '/x/y/', undefined),
       ).resolves.toEqual({ mix: { id: 'mix-1' } });
     });
 
     it('transmet les deux critères au service', async () => {
       mixesService.findBySource.mockResolvedValue(null);
 
-      await controller.findBySource('/x/y/', 'https://source/page');
+      await controller.findBySource(USER_ID, '/x/y/', 'https://source/page');
 
       expect(mixesService.findBySource).toHaveBeenCalledWith(
         '/x/y/',
         'https://source/page',
+        USER_ID,
       );
     });
+  });
+
+  it('relit les sources des chaînes au passage, sans les attendre', async () => {
+    playlistSync.refreshDue.mockReturnValue(new Promise(() => {}));
+    await expect(controller.findAll(QUERY_PAR_DEFAUT)).resolves.toBeDefined();
+    expect(playlistSync.refreshDue).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuse la playlist d’autrui avant d’écrire une pochette', async () => {
+    mixesService.assertOwnPlaylist.mockRejectedValue(new ForbiddenException());
+    const dto = {
+      title: 'A mix',
+      sourceType: SOURCE_TYPE as 'mixcloud',
+      sourceRef: SOURCE_REF,
+      coverSourceUrl: COVER_SOURCE_URL,
+      playlistId: 'autrui',
+    };
+    await expect(controller.create(USER_ID, dto, {})).rejects.toThrow();
+    expect(importFromUrl).not.toHaveBeenCalled();
   });
 
   describe('create — nothing is written before the audio source is known', () => {
@@ -249,7 +286,7 @@ describe('MixesController', () => {
       // and an object written for a mix that was never created can never be
       // removed. If this rule is ever moved back below the cover block, this
       // is the line that fails.
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
       expect(mixesService.create).not.toHaveBeenCalled();
     });
 
@@ -268,7 +305,7 @@ describe('MixesController', () => {
       await expect(create).rejects.toThrow(
         'A mix cannot have both an audio file and a remote source',
       );
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
     });
 
     it('rejects a source page attached to no source without importing its cover', async () => {
@@ -285,7 +322,7 @@ describe('MixesController', () => {
       await expect(create).rejects.toThrow(
         'A source page needs a remote source',
       );
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
     });
 
     it('still imports the cover for a Mixcloud-hosted mix, which has no audio file', async () => {
@@ -300,7 +337,7 @@ describe('MixesController', () => {
         {},
       );
 
-      expect(coverImport.importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
+      expect(importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
       expect(mixesService.create).toHaveBeenCalledWith(
         USER_ID,
         expect.objectContaining({
@@ -318,7 +355,7 @@ describe('MixesController', () => {
         { audio: [uploadedFile('audio/track.mp3')] },
       );
 
-      expect(coverImport.importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
+      expect(importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
       expect(mixesService.create).toHaveBeenCalledWith(
         USER_ID,
         expect.anything(),
@@ -339,7 +376,7 @@ describe('MixesController', () => {
         },
       );
 
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
       expect(mixesService.create).toHaveBeenCalledWith(
         USER_ID,
         expect.anything(),

@@ -1,6 +1,8 @@
+import { describe, expect, it } from 'vitest';
 import { XMLParser } from 'fast-xml-parser';
 import { buildRssFeed } from './feed.builder';
 import type { FeedChannel, FeedItem } from './feed.types';
+import type { ParsedItem, ParsedRss } from '../../test/parsed-rss';
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -34,7 +36,7 @@ function channel(overrides: Partial<FeedChannel> = {}): FeedChannel {
 }
 
 function parse(xml: string) {
-  return parser.parse(xml).rss.channel;
+  return (parser.parse(xml) as ParsedRss<ParsedItem>).rss.channel;
 }
 
 describe('buildRssFeed', () => {
@@ -42,7 +44,7 @@ describe('buildRssFeed', () => {
     const xml = buildRssFeed(channel());
     expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
 
-    const parsed = parser.parse(xml);
+    const parsed = parser.parse(xml) as ParsedRss<ParsedItem>;
     expect(parsed.rss['@version']).toBe('2.0');
     expect(parsed.rss.channel.title).toBe('Tambouille');
     expect(parsed.rss.channel['atom:link']['@rel']).toBe('self');
@@ -79,7 +81,7 @@ describe('buildRssFeed', () => {
         channel({ items: [item({ imageUrl: 'https://cdn.example/c.jpg' })] }),
       ),
     );
-    expect(avec.item['itunes:image']['@href']).toBe(
+    expect(avec.item['itunes:image']?.['@href']).toBe(
       'https://cdn.example/c.jpg',
     );
   });
@@ -92,7 +94,7 @@ describe('buildRssFeed', () => {
     // `itunes:image` appartient à la namespace d'iTunes : les clients de
     // podcast la lisent, les lecteurs RSS généralistes non. Sans cette
     // seconde balise, la pochette était dans le flux sans jamais s'afficher.
-    expect(parse(flux).item['media:thumbnail']['@url']).toBe(
+    expect(parse(flux).item['media:thumbnail']?.['@url']).toBe(
       'https://cdn.example/c.jpg',
     );
     // La namespace doit être déclarée, sinon la balise n'est pas exploitable.
@@ -115,10 +117,10 @@ describe('buildRssFeed', () => {
 
   it('publie une enclosure complète quand il y en a une', () => {
     const enclosure = parse(buildRssFeed(channel())).item.enclosure;
-    expect(enclosure['@url']).toContain('/audio');
-    expect(enclosure['@type']).toBe('audio/mpeg');
+    expect(enclosure?.['@url']).toContain('/audio');
+    expect(enclosure?.['@type']).toBe('audio/mpeg');
     // Plafond assumé : aucune taille d'octets n'est stockée.
-    expect(enclosure['@length']).toBe('0');
+    expect(enclosure?.['@length']).toBe('0');
   });
 
   it('publie la date au format RFC 822', () => {

@@ -5,6 +5,7 @@ import {
   publicMediaUrl,
   type MediaBases,
 } from '../common/audio-source';
+import { playlistCover, playlistPageUrl } from '../playlists/playlist-public';
 import {
   previewDescription,
   SITE_NAME,
@@ -234,50 +235,72 @@ export class PreviewService {
     };
   }
 
-  async playlist(id: string, context: PreviewContext): Promise<PreviewPage> {
-    const playlist = await this.prisma.playlist.findUnique({
-      where: { id },
+  playlist(id: string, context: PreviewContext): Promise<PreviewPage> {
+    return this.playlistWhere({ id }, context);
+  }
+
+  playlistBySlug(
+    username: string,
+    slug: string,
+    context: PreviewContext,
+  ): Promise<PreviewPage> {
+    return this.playlistWhere(
+      { slug, user: { username: { equals: username, mode: 'insensitive' } } },
+      context,
+    );
+  }
+
+  private async playlistWhere(
+    where:
+      | { id: string }
+      | {
+          slug: string;
+          user: { username: { equals: string; mode: 'insensitive' } };
+        },
+    context: PreviewContext,
+  ): Promise<PreviewPage> {
+    const playlist = await this.prisma.playlist.findFirst({
+      where,
       select: {
         id: true,
         title: true,
+        slug: true,
         description: true,
-        user: { select: { displayName: true } },
+        coverUrl: true,
+        order: true,
+        user: { select: { username: true, displayName: true } },
         _count: { select: { items: true } },
-        // La première pochette disponible sert de vignette, comme la mosaïque
-        // du site : `take` ne suffit pas, un mix sans pochette occuperait la
-        // place.
-        items: {
-          where: { mix: { coverUrl: { not: null } } },
-          orderBy: { position: 'asc' },
-          take: 1,
-          select: { mix: { select: { coverUrl: true } } },
-        },
       },
     });
-    if (!playlist) throw new NotFoundException('Playlist not found');
+    if (!playlist) throw new NotFoundException("Cette playlist n'existe pas");
 
-    const url = `${context.site}/playlists/${playlist.id}`;
-    const cover = playlist.items[0]?.mix.coverUrl;
+    const url = playlistPageUrl(context.site, playlist);
+    const cover = await playlistCover(this.prisma, playlist);
+    const image = cover ? publicMediaUrl(cover, context.bases) : null;
+    const auteur = playlist.user.displayName;
     const count = playlist._count.items;
 
     return {
       // Une virgule et non un tiret : le suffixe du site en pose déjà un.
-      title: `${playlist.title}, une playlist de ${playlist.user.displayName}`,
+      title: `${playlist.title}, une playlist de ${auteur}`,
       description: previewDescription(
         playlist.description,
-        `Une playlist de ${playlist.user.displayName} sur ${SITE_NAME}, ${count} mix à écouter.`,
+        `Une playlist de ${auteur} sur ${SITE_NAME}, ${count} mix à écouter.`,
       ),
       canonical: url,
-      image: cover ? publicMediaUrl(cover, context.bases) : null,
+      image,
       type: 'music.playlist',
       jsonLd: {
         '@context': 'https://schema.org',
-        '@type': 'MusicPlaylist',
+        // Par date, c'est une émission ; à la main, une sélection.
+        ...(playlist.order === 'date'
+          ? { '@type': 'PodcastSeries' }
+          : { '@type': 'MusicPlaylist', numTracks: count }),
         name: playlist.title,
         url,
-        numTracks: count,
         ...(playlist.description ? { description: playlist.description } : {}),
-        author: { '@type': 'Person', name: playlist.user.displayName },
+        ...(image ? { image } : {}),
+        author: { '@type': 'Person', name: auteur },
       },
     };
   }

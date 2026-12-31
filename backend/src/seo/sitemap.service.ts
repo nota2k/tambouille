@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { playlistPageUrl } from '../playlists/playlist-public';
 import {
   buildSitemap,
   SITEMAP_MAX_URLS,
@@ -34,8 +35,15 @@ export class SitemapService {
         orderBy: { updatedAt: 'desc' },
         take: MAX_USERS,
       }),
+      // Une playlist vide n'a rien à montrer à un robot.
       this.prisma.playlist.findMany({
-        select: { id: true, updatedAt: true },
+        where: { items: { some: {} } },
+        select: {
+          id: true,
+          slug: true,
+          updatedAt: true,
+          user: { select: { username: true } },
+        },
         orderBy: { updatedAt: 'desc' },
         take: MAX_PLAYLISTS,
       }),
@@ -60,10 +68,10 @@ export class SitemapService {
         priority: 0.6,
       })),
       ...playlists.map((playlist) => ({
-        loc: `${site}/playlists/${playlist.id}`,
+        loc: playlistPageUrl(site, playlist),
         lastmod: playlist.updatedAt,
         changefreq: 'weekly' as const,
-        priority: 0.5,
+        priority: 0.7,
       })),
     ];
 

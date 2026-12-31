@@ -15,7 +15,6 @@ import AboutView from '../AboutView.vue'
 import CollectionView from '../CollectionView.vue'
 import EmbedMixView from '../EmbedMixView.vue'
 import EmbedPlaylistView from '../EmbedPlaylistView.vue'
-import PlaylistDetailView from '../PlaylistDetailView.vue'
 import UserConnectionsView from '../UserConnectionsView.vue'
 import UserPlaylistsView from '../UserPlaylistsView.vue'
 
@@ -31,6 +30,9 @@ describe('CollectionView', () => {
       .on(FAVORITES, mixPage([aMix({ id: 'f', title: 'Chéri' })], { total: 4 }))
       .on(PLAYLISTS, { items: [aPlaylist()], total: 3, totalPages: 2 })
       .on('GET /mixes/tags', ['dub'])
+      .on('GET /users/nelly/followed-playlists', {
+        items: [aPlaylist({ id: 'p2', title: 'Aubes', user: author({ displayName: 'Pierrot' }) })],
+      })
     return render(CollectionView, { as: anAccount(), at: '/collection' })
   }
 
@@ -41,6 +43,7 @@ describe('CollectionView', () => {
     expect(wrapper.text()).toContain('Chéri')
     await click('Playlists (3)')
     expect(wrapper.text()).toContain('Dimanche')
+    expect(wrapper.text()).toMatch(/Playlists suivies.*Aubes.*Pierrot/)
     await click('Suivant')
     expect(api.last(PLAYLISTS).params).toMatchObject({ page: 2 })
   })
@@ -75,89 +78,12 @@ describe('CollectionView', () => {
   it('se passe du filtre par tag s’il ne peut pas être lu', async () => {
     api.on('GET /mixes', mixPage([])).on(FAVORITES, mixPage([]))
     api.on(PLAYLISTS, { items: [], total: 0, totalPages: 1 })
+    api.on('GET /users/nelly/followed-playlists', { items: [] })
     const { wrapper, click } = await render(CollectionView, { as: anAccount() })
     expect(wrapper.findAll('select')).toHaveLength(1)
     expect(wrapper.text()).toContain("Aucun mix pour l'instant.")
     await click('Playlists (0)')
     expect(wrapper.text()).toContain("Aucune playlist pour l'instant.")
-  })
-})
-
-describe('PlaylistDetailView', () => {
-  const mixes = [aMix(), aMix({ id: 'm2', title: 'Deux', artist: 'Ron Trent' })]
-  const playlist = {
-    ...aPlaylist({ description: 'Pour le four', mixesCount: 2, coverUrls: ['covers/a.webp'] }),
-    mixes,
-  }
-
-  async function open(over = {}) {
-    api.on('GET /playlists/p1', { ...playlist, mixes: [...mixes], ...over })
-    return render(PlaylistDetailView, { as: anAccount(), at: '/playlists/p1', asPage: true })
-  }
-
-  it('décrit la playlist et ses morceaux aux moteurs', async () => {
-    await open()
-    const script = document.head.querySelector('script[type="application/ld+json"]')!
-    expect(JSON.parse(script.textContent!)).toMatchObject({
-      '@type': 'MusicPlaylist',
-      numTracks: 2,
-      track: [{ byArtist: { name: 'Nelly' } }, { byArtist: { name: 'Ron Trent' } }],
-    })
-  })
-
-  it('modifie le titre et la description', async () => {
-    const { wrapper, click, submit } = await open()
-    await click('Modifier cette playlist')
-    await click('Annuler')
-    await click('Modifier cette playlist')
-    await wrapper.get('input').setValue('  ')
-    await submit()
-    expect(api.to('PATCH /playlists/p1')).toHaveLength(0)
-
-    api.on('PATCH /playlists/p1', { title: 'Lundi', description: null })
-    await wrapper.get('input').setValue('Lundi')
-    await wrapper.get('textarea').setValue('')
-    await submit()
-    expect(api.last('PATCH /playlists/p1').body).toEqual({ title: 'Lundi', description: '' })
-    expect(wrapper.get('h1').text()).toBe('Lundi')
-    expect(wrapper.text()).not.toContain('Pour le four')
-  })
-
-  it('retire un mix, et le remet à sa place si le serveur refuse', async () => {
-    const { wrapper } = await open()
-    const titles = () => wrapper.findAll('h3').map((h) => h.text())
-    const removeFirst = async () => {
-      await wrapper.get('button[title="Retirer de la playlist"]').trigger('click')
-      await flushPromises()
-    }
-    api.on('DELETE /playlists/p1/mixes/m1', failure(500))
-    await removeFirst()
-    expect(titles()).toEqual(['Fond de casserole', 'Deux'])
-
-    api.on('DELETE /playlists/p1/mixes/m1', {})
-    await removeFirst()
-    expect(titles()).toEqual(['Deux'])
-    expect(wrapper.text()).toContain('1 mix')
-  })
-
-  it('supprime la playlist après confirmation', async () => {
-    const confirm = vi.fn(() => false)
-    vi.stubGlobal('confirm', confirm)
-    const { click, route } = await open()
-    await click('Supprimer cette playlist')
-    expect(route().name).toBe('playlist-detail')
-    confirm.mockReturnValue(true)
-    api.on('DELETE /playlists/p1', {})
-    await click('Supprimer cette playlist')
-    expect(route().path).toBe('/users/nelly')
-  })
-
-  it('dit quand la playlist n’existe pas, et la cache aux moteurs', async () => {
-    const { wrapper } = await render(PlaylistDetailView, { at: '/playlists/x' })
-    expect(wrapper.text()).toContain("Cette playlist n'existe pas.")
-    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toContain(
-      'noindex',
-    )
   })
 })
 
@@ -200,12 +126,29 @@ describe('les lecteurs intégrés', () => {
   })
 
   it('EmbedPlaylistView prépare le premier mix, et lance celui qu’on choisit', async () => {
-    const mixes = [aMix(), aMix({ id: 'm2', title: 'Deux' })]
-    api.on('GET /playlists/p1', { ...aPlaylist({ mixesCount: 2 }), mixes })
+    api
+      .on('GET /playlists/p1', aPlaylist({ mixesCount: 2 }))
+      .on('GET /playlists/p1/mixes', mixPage([aMix(), aMix({ id: 'm2', title: 'Deux' })]))
     const { wrapper, player } = await render(EmbedPlaylistView, { at: '/embed/playlists/p1' })
     expect(player).toMatchObject({ currentMix: { id: 'm1' }, isPlaying: false })
     await wrapper.findAll('li button')[1]!.trigger('click')
     expect(player).toMatchObject({ currentMix: { id: 'm2' }, isPlaying: true })
+  })
+
+  it('EmbedPlaylistView charge la suite à la demande, sans doubler un mix', async () => {
+    const MIXES = 'GET /playlists/p1/mixes'
+    api
+      .on('GET /playlists/p1', aPlaylist({ mixesCount: 51 }))
+      .on(MIXES, mixPage([aMix()], { totalPages: 2 }))
+    const { wrapper, click } = await render(EmbedPlaylistView, { at: '/embed/playlists/p1' })
+    api.on(MIXES, failure(500))
+    await click('Voir la suite')
+    api.on(MIXES, mixPage([aMix(), aMix({ id: 'm51', title: 'Cinquante et un' })]))
+    await click('Voir la suite')
+    expect(api.last(MIXES).params).toMatchObject({ page: 2 })
+    expect(wrapper.findAll('li')).toHaveLength(2)
+    expect(wrapper.text()).toContain('Cinquante et un')
+    expect(wrapper.text()).not.toContain('Voir la suite')
   })
 
   it('disent quand le contenu a disparu', async () => {

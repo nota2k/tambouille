@@ -14,6 +14,8 @@ Tout ce qui entre est validé par un schéma `zod`
 - **Requêtes de l'API :** `ZodValidationPipe` lit le schéma du DTO et refuse tout champ inconnu.
 - **Réponses des sites tiers :** `validateResponse` arrête l'import si LYL, SoundCloud, Archive.org
   ou le forum change de format. Mixcloud et Bandcamp n'ont pas encore de schéma.
+- **Variables d'environnement :** `checkEnv` arrête l'API si `DATABASE_URL` ou `JWT_SECRET` ne
+  convient pas. Le déploiement fait le même contrôle avant de remplacer l'ancienne version.
 
 ## Lire une adresse donnée par un membre
 
@@ -41,4 +43,5 @@ recrée pas.
 ## Pannes des voisins
 
 Une source en panne n'empêche pas d'afficher une page. Le module `veille` garde le dernier
-instantané de chaque source pendant une heure, et note l'erreur.
+instantané de chaque source pendant une heure, et note l'erreur. Le module `playlists` fait de même
+pour les sources reliées, et son verrou est en base.

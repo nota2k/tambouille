@@ -1,29 +1,31 @@
+import { describe, expect, it, vi } from 'vitest';
+
 /**
  * Le script tire `upload.utils`, qui exige les quatre variables R2 et construit
  * un client S3 dès son import. Neutralisés ici comme dans `upload.utils.spec`.
  */
-process.env.R2_ACCOUNT_ID = 'test-account';
-process.env.R2_ACCESS_KEY_ID = 'test-key';
-process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
-process.env.R2_BUCKET_NAME = 'test-bucket';
+vi.hoisted(() => {
+  process.env.R2_ACCOUNT_ID = 'test-account';
+  process.env.R2_ACCESS_KEY_ID = 'test-key';
+  process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
+  process.env.R2_BUCKET_NAME = 'test-bucket';
+});
 
-jest.mock('@aws-sdk/client-s3', () => ({
-  S3Client: jest.fn().mockImplementation(() => ({ send: jest.fn() })),
-  PutObjectCommand: jest.fn(),
-  GetObjectCommand: jest.fn(),
-  DeleteObjectsCommand: jest.fn(),
-  CopyObjectCommand: jest.fn(),
-  HeadObjectCommand: jest.fn(),
-  ListObjectsV2Command: jest.fn(),
+vi.mock('@aws-sdk/client-s3', () => ({
+  S3Client: vi.fn().mockImplementation(function () {
+    return { send: vi.fn() };
+  }),
+  PutObjectCommand: vi.fn(),
+  GetObjectCommand: vi.fn(),
+  DeleteObjectsCommand: vi.fn(),
+  CopyObjectCommand: vi.fn(),
+  HeadObjectCommand: vi.fn(),
+  ListObjectsV2Command: vi.fn(),
 }));
 
-const { parseArgs, aBesoinDuCache } =
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  require('./backfill-cache-control') as typeof import('./backfill-cache-control');
+import { parseArgs, aBesoinDuCache } from './backfill-cache-control';
 
-const { R2_CACHE_CONTROL } =
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  require('../common/upload.utils') as typeof import('../common/upload.utils');
+import { R2_CACHE_CONTROL } from '../common/upload.utils';
 
 describe('parseArgs', () => {
   it('n’écrit rien tant que --apply n’est pas donné', () => {

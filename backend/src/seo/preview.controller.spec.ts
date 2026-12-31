@@ -1,15 +1,26 @@
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import type { App } from 'supertest/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { PreviewController } from './preview.controller';
 import { PreviewService } from './preview.service';
 
 function createPrismaMock() {
   return {
-    mix: { findUnique: jest.fn(), findFirst: jest.fn() },
-    user: { findUnique: jest.fn() },
-    playlist: { findUnique: jest.fn() },
+    mix: { findUnique: vi.fn(), findFirst: vi.fn() },
+    user: { findUnique: vi.fn() },
+    playlist: { findFirst: vi.fn() },
+    $queryRaw: vi.fn().mockResolvedValue([]),
   };
 }
 
@@ -34,7 +45,7 @@ function mix(overrides: Record<string, unknown> = {}) {
 }
 
 describe('PreviewController', () => {
-  let app: INestApplication;
+  let app: INestApplication<App>;
   let prisma: ReturnType<typeof createPrismaMock>;
 
   beforeAll(() => {
@@ -59,6 +70,55 @@ describe('PreviewController', () => {
   });
 
   const server = () => app.getHttpServer();
+
+  describe('aperçu d’une playlist, par son adresse', () => {
+    const EMISSION = {
+      id: 'pl-2',
+      title: 'Nuits blanches',
+      slug: 'nuits-blanches',
+      description: 'Du dub la nuit.',
+      coverUrl: null,
+      order: 'date',
+      user: { username: 'pierrot', displayName: 'Pierrot' },
+      _count: { items: 12 },
+    };
+
+    // La seconde adresse est celle des chaînes, déjà partagée.
+    it.each(['playlists', 'channels'])(
+      'par /%s, porte son titre, sa description et la pochette du premier mix',
+      async (chemin) => {
+        prisma.$queryRaw.mockResolvedValue([
+          { playlistId: 'pl-2', coverUrl: 'covers/dernier.jpg' },
+        ]);
+        prisma.playlist.findFirst.mockResolvedValue(EMISSION);
+        const { text } = await request(server())
+          .get(`/api/preview/${chemin}/pierrot/nuits-blanches`)
+          .expect(200);
+        expect(text).toContain('Nuits blanches, une playlist de Pierrot');
+        expect(text).toContain('Du dub la nuit.');
+        expect(text).toContain('https://cdn.example/covers/dernier.jpg');
+        expect(text).toContain(
+          'https://tambouille.example/playlists/pierrot/nuits-blanches',
+        );
+        expect(text).toContain('PodcastSeries');
+      },
+    );
+
+    it('se décrit sans description ni image, et répond 404 à l’inconnue', async () => {
+      prisma.playlist.findFirst.mockResolvedValueOnce({
+        ...EMISSION,
+        description: null,
+      });
+      const { text } = await request(server()).get(
+        '/api/preview/channels/pierrot/nuits-blanches',
+      );
+      expect(text).toContain('12 mix à écouter');
+      expect(text).not.toContain('og:image');
+
+      prisma.playlist.findFirst.mockResolvedValueOnce(null);
+      await request(server()).get('/api/preview/channels/x/y').expect(404);
+    });
+  });
 
   describe('aperçu d’un mix', () => {
     it('sert du HTML, sans authentification, avec un validateur', async () => {
@@ -154,7 +214,7 @@ describe('PreviewController', () => {
 
       expect(prisma.mix.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ slug: 'tabouiedire' }),
+          where: expect.objectContaining({ slug: 'tabouiedire' }) as unknown,
         }),
       );
       expect(text).toContain(
@@ -214,7 +274,7 @@ describe('PreviewController', () => {
         displayName: 'Nelly Babillon',
         bio: 'Je mijote.',
         avatarUrl: 'avatars/nelly.png',
-        _count: { mixes: 12 },
+        _count: { items: 12 },
       });
 
       const { text } = await request(server())
@@ -253,14 +313,16 @@ describe('PreviewController', () => {
   });
 
   describe('aperçu d’une playlist', () => {
-    it('annonce la playlist, son auteur et la première pochette disponible', async () => {
-      prisma.playlist.findUnique.mockResolvedValue({
+    it('annonce la playlist, son auteur et sa pochette', async () => {
+      prisma.playlist.findFirst.mockResolvedValue({
         id: 'pl-1',
         title: 'Pour la route',
         description: null,
-        user: { displayName: 'Nelly Babillon' },
+        slug: 'pour-la-route',
+        coverUrl: 'covers/xyz.jpg',
+        order: 'manual',
+        user: { username: 'djnelly', displayName: 'Nelly Babillon' },
         _count: { items: 7 },
-        items: [{ mix: { coverUrl: 'covers/xyz.jpg' } }],
       });
 
       const { text } = await request(server())
@@ -279,13 +341,15 @@ describe('PreviewController', () => {
     });
 
     it('se passe de vignette quand aucun mix de la playlist n’a de pochette', async () => {
-      prisma.playlist.findUnique.mockResolvedValue({
+      prisma.playlist.findFirst.mockResolvedValue({
         id: 'pl-1',
         title: 'Pour la route',
         description: null,
-        user: { displayName: 'Nelly Babillon' },
+        slug: 'pour-la-route',
+        coverUrl: null,
+        order: 'manual',
+        user: { username: 'djnelly', displayName: 'Nelly Babillon' },
         _count: { items: 2 },
-        items: [],
       });
 
       const { text } = await request(server())

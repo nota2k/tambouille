@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { MixcloudService } from '../mixcloud/mixcloud.service';
 import { MixcloudImporter } from './mixcloud.importer';
 import type { SourceItem } from './source-importer';
@@ -24,13 +25,14 @@ describe('MixcloudImporter.matches', () => {
 
 describe('MixcloudImporter.resolve', () => {
   it('met l’artiste dans son champ et laisse les tags de la source intacts', async () => {
-    const getCloudcast = jest.fn().mockResolvedValue({
+    const getCloudcast = vi.fn().mockResolvedValue({
       title: 'Antimythes',
       description: 'desc',
       tags: ['synth'],
       artist: { name: 'Nota', username: 'Notamusic' },
       coverSourceUrl: 'https://thumbnailer.mixcloud.com/x.jpg',
       tracklist: [],
+      createdAt: '2022-05-26T01:41:02Z',
     });
     const importer = importerWith({ getCloudcast });
 
@@ -47,11 +49,12 @@ describe('MixcloudImporter.resolve', () => {
       sourceRef: '/Notamusic/antimythes/',
       sourceLabel: 'Mixcloud',
       sourcePageUrl: 'https://www.mixcloud.com/Notamusic/antimythes/',
+      publishedAt: '2022-05-26T01:41:02Z',
     });
   });
 
   it('treats a one-segment path as an account and lists it', async () => {
-    const listCloudcasts = jest.fn().mockResolvedValue([
+    const listCloudcasts = vi.fn().mockResolvedValue([
       {
         key: '/Notamusic/antimythes/',
         name: 'Antimythes',
@@ -81,7 +84,7 @@ describe('MixcloudImporter.resolve', () => {
   });
 
   it('donne à chaque item du compte l’adresse de sa page Mixcloud', async () => {
-    const listCloudcasts = jest.fn().mockResolvedValue([
+    const listCloudcasts = vi.fn().mockResolvedValue([
       {
         key: '/nota/un-mix/',
         name: 'Un mix',
@@ -100,7 +103,7 @@ describe('MixcloudImporter.resolve', () => {
   });
 
   it('keeps a percent-encoded slug encoded, as the relay pattern expects', async () => {
-    const getCloudcast = jest.fn().mockResolvedValue({
+    const getCloudcast = vi.fn().mockResolvedValue({
       title: 'x',
       description: '',
       tags: [],

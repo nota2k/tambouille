@@ -9,16 +9,35 @@ migrations Prisma.
 
 ## Comment une version arrive en production
 
-Chaque fusion sur `main` part en production d'elle-même, derrière les trois
-vérifications. Le déclenchement manuel reste, depuis _Actions › CI › Run
-workflow_.
+Fusionner sur `main` ne met rien en ligne. **La production est une version, plus
+les fournées de `main`** ([ADR-0002 locale, livraison par version](../docs/adr/local/ADR-0002-livraison-par-version.md)).
+
+| Pour                          | Faire                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| publier ce qui attend         | fusionner la proposition « version X.Y.Z », que release-please tient à jour                                                 |
+| publier une fournée           | la pousser sur `main` : elle part seule, sur la version en ligne                                                            |
+| corriger en urgence           | fusionner le correctif, puis la proposition de version                                                                      |
+| corriger sans le reste        | tirer une branche de l'étiquette en ligne, corriger, la donner à `ref`, puis fusionner aussi le correctif dans `main`       |
+| revenir en arrière            | _Actions › CI › Run workflow_, avec l'étiquette précédente dans `ref`                                                       |
+| savoir ce qui tourne en ligne | ouvrir <https://tambouille.pantagruweb.club/version.txt>                                                                    |
+
+Un correctif parti par une branche et pas encore dans `main` disparaît à la
+version suivante.
+
+La proposition de version est ouverte par GitHub Actions. Sa CI attend donc un
+clic sur « Approve workflows to run », en bas de la proposition, et de nouveau à
+chaque mise à jour. Il faut le droit d'écriture sur le dépôt.
 
 ```
 push sur main ──▶ backend · frontend · e2e          les trois vérifications
                     │
                     ▼  needs
+              release              tient la proposition de version,
+                    │              crée l'étiquette si elle est fusionnée
+                    ▼  si une version est créée, ou une fournée touchée
               deploy
                     │
+     assemble la version et les fournées de main (deploy/version.sh)
      construit les deux paquets sur le runner
                     │
      tar czf - (artefacts + deploy/plesk-deploy.sh)
@@ -29,6 +48,7 @@ push sur main ──▶ backend · frontend · e2e          les trois vérificat
                     │             exécute transit/deploy/plesk-deploy.sh :
                     │               vérifie que l'archive est complète
                     │               npm ci --omit=dev DANS l'archive (si le verrou a changé)
+                    │               vérifie le .env du serveur  (s'arrête s'il est refusé)
                     │               prisma migrate deploy   (s'arrête s'il échoue)
                     │               remplace dist, generated, fournees
                     │               échange node_modules    (un mv)
@@ -36,7 +56,7 @@ push sur main ──▶ backend · frontend · e2e          les trois vérificat
                     │               touch tmp/restart.txt
                     │◀──── code de sortie du script ─┘
                     │
-     vérifie que l'API et le site répondent
+     vérifie que l'API et le site répondent, et version.txt
 ```
 
 Le serveur est un Plesk mutualisé (pastis-hosting). Tambouille y a son propre
@@ -81,10 +101,10 @@ recopier en `~/bin/tambouille-deploy-entry.sh` (mode 700).
 
 | Entrée | Effet                                                                                                                       |
 | ------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `ref`  | Déploie une référence précise. **C'est le retour arrière** : redéployer un commit connu-bon, sans rien révoquer ni réécrire |
+| `ref`  | Déploie une étiquette, une branche ou un commit. **C'est le retour arrière**. Vide, redéploie la dernière version           |
 
-Les trois vérifications testent la même référence que celle déployée. Deux
-limites au retour arrière :
+Les trois vérifications testent la même référence que celle déployée, et les
+fournées de `main` y sont posées. Deux limites au retour arrière :
 
 - **Les migrations ne reviennent pas.** Redéployer un ancien commit remet
   l'ancien code sur le schéma actuel. Sûr tant que les migrations ne font
@@ -107,6 +127,9 @@ lancé par la CI) les garde.
   s'installent dans l'archive, les migrations tournent depuis l'archive ; si
   l'une ou l'autre échoue, le script s'arrête et l'ancien code continue de
   tourner, sur un `node_modules` intact.
+- **Le `.env` du serveur est contrôlé avant les migrations.** Le script lance
+  `check-env`, le contrôle que l'API fait au démarrage. S'il refuse, l'ancien
+  code reste en ligne et le journal de la CI nomme la variable à corriger.
 - **`node_modules` s'échange, il ne se vide pas.** Un `npm ci` en place
   laisserait l'appli sans dépendances pendant l'installation, et à moitié
   installée en cas d'échec.
@@ -142,7 +165,7 @@ la migration doit être rejouée —, avec la même option `--config`.
 
 Si une reprise de données doit s'intercaler entre deux migrations — une colonne
 à remplir avant qu'un `NOT NULL` ne la ferme —, la découper en deux
-déploiements.
+versions : tout ce qui attend sur `main` part d'un coup.
 
 ## Secrets
 
@@ -155,8 +178,8 @@ exécutables depuis un fork.
 
 `backend/.env` vit sur le serveur et n'est jamais transféré : le déploiement ne
 peut pas l'écraser, et ne peut pas non plus le renseigner. Une variable nouvelle
-demande un geste manuel, et son absence ne se voit qu'en empruntant le chemin
-qui la lit.
+demande un geste manuel. L'absence de `DATABASE_URL` ou de `JWT_SECRET` arrête le
+déploiement ; celle des autres ne se voit qu'en empruntant le chemin qui les lit.
 
 `INCONGRUES_WEBHOOK_SECRET` est de cette famille. Il garde la sonnette qui
 prévient Tambouille qu'un mix vient d'être posté sur le forum Musiques
@@ -235,6 +258,32 @@ Le jeton expire au bout de 24 h — passé ce délai, une vérification en atten
 synchronisés ; `DELETE /users/me/incongrues` délie et remet tout à zéro, à
 tout moment, vérifié ou non.
 
+## Les playlists reliées à une source
+
+Une playlist peut se remplir seule depuis une émission publiée ailleurs. Le module
+`playlists` s'en charge, sans planificateur : ce sont les visites qui relancent la
+lecture, sans l'attendre. `GET /mixes` et `GET /mixes/arrivals`, que lit l'accueil, relisent toutes les sources en retard, la page
+et le flux d'une playlist ne relisent que la sienne.
+
+| Borne | Valeur | Constante |
+|---|---|---|
+| Relecture d'une source | une fois par heure au plus | `REFRESH_INTERVAL_MS` |
+| Sources lues par passage | 10 | `MAX_SOURCES_PER_PASS` |
+| Épisodes importés par source et par passage | 5 | `MAX_ITEMS_PER_PASS` |
+| Essais pour un épisode en échec | 5 | `MAX_ATTEMPTS` |
+| Sources reliées par compte | 10 | `MAX_SOURCES_PER_USER` |
+
+Relier une source inscrit ses épisodes actuels au registre `playlist_source_items`
+sans rien importer, et range la playlist par date. Seuls les suivants deviennent des mix. Un épisode daté de plus
+de sept jours avant la liaison est tenu pour ancien : il s'importe à la main.
+
+Le verrou est en base, et non en mémoire. Deux processus peuvent donc lire la même
+source sans créer deux fois le même mix. Un mix supprimé ne revient pas, puisque son
+épisode reste au registre.
+
+Un mix arrivé par ce chemin porte `importedAutomatically`. Il ne bloque pas les autres
+comptes : l'auteur de l'émission peut toujours publier son épisode.
+
 ## Les fournées, côté backend
 
 Le flux `/api/fournees/:numero/rss` lit les fichiers markdown de fournée. Ils
@@ -283,6 +332,41 @@ L'orientation EXIF est appliquée aux pixels avant l'encodage : le WebP produit
 ne porte plus la consigne, et une photo prise de travers resterait couchée pour
 toujours.
 
+### Importer des archives dans une playlist
+
+`src/scripts/import-archives.ts` remplit une playlist depuis un dossier de mp3, local ou
+WebDAV. Il écrit directement sur R2, donc sans la limite de 250 Mo d'un dépôt.
+**Il ne fait rien sans `--apply`** : à blanc, il lit le forum et ouvre chaque fichier
+sans l'envoyer. En root sur le serveur, depuis le dossier de l'API :
+
+```
+export ARCHIVES_USER=…                          # WebDAV seulement
+read -rs ARCHIVES_PASSWORD && export ARCHIVES_PASSWORD
+sudo -u tambouille --preserve-env=ARCHIVES_USER,ARCHIVES_PASSWORD \
+  /opt/plesk/node/22/bin/node dist/src/scripts/import-archives.js \
+  --manifest=/tmp/manifeste.json \
+  --source=https://nuage.exemple/remote.php/dav/files/moi/dossier \
+  --user=compte --playlist="Le Secret" --limit=3
+```
+
+Le manifeste est un tableau JSON. `post` désigne le message du forum qui présente
+l'épisode, `<discussion>/<numéro>` : le titre, le texte et la tracklist en viennent.
+
+```json
+[
+  {
+    "file": "Le_Secret_6.1.mp3",
+    "title": "Le Secret 6.1",
+    "publishedAt": "2015-09-21",
+    "post": "9537/1"
+  }
+]
+```
+
+Relancé, le script saute les épisodes de même titre et de même date déjà dans la playlist.
+Il affiche l'adresse de chaque mix créé. S'il crée la playlist, elle est rangée par date.
+`--channel` reste accepté à la place de `--playlist`.
+
 ### Reprendre les images déjà stockées
 
 `src/scripts/backfill-webp.ts` convertit l'existant : les pochettes de mix, les
@@ -295,11 +379,12 @@ npm run backfill:webp -- --apply --keep-original
 npm run backfill:webp -- --apply
 ```
 
-En production, `ts-node` n'est pas installé (`npm install --omit=dev`) : depuis
-`~/tambouille/backend`, nodevenv activé, lancer le code déjà déployé —
+En production, `ts-node` n'est pas installé (`npm install --omit=dev`) et `node` n'est pas
+dans le chemin de root. Tout script déjà déployé se lance ainsi, en root, depuis le dossier
+de l'API :
 
 ```
-node dist/src/scripts/backfill-webp.js --apply
+sudo -u tambouille /opt/plesk/node/22/bin/node dist/src/scripts/backfill-webp.js --apply
 ```
 
 Pour chaque image : écrire la nouvelle, PUIS mettre à jour la colonne, PUIS

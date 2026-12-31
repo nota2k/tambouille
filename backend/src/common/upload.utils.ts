@@ -2,13 +2,17 @@ import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { BadRequestException } from '@nestjs/common';
 import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
   CopyObjectCommand,
+  CreateMultipartUploadCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
+  UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { Logger } from '@nestjs/common';
 import { r2KeysOnly } from './r2-keys';
@@ -102,6 +106,86 @@ export async function putBufferToR2(
     }),
   );
   return key;
+}
+
+/** R2 exige des parties de même taille, dernière exceptée, de 5 Mio au moins. */
+const TAILLE_DE_PARTIE = 16 * 1024 * 1024;
+
+async function* enParties(
+  source: AsyncIterable<Uint8Array>,
+): AsyncGenerator<Buffer> {
+  let morceaux: Uint8Array[] = [];
+  let taille = 0;
+  for await (const morceau of source) {
+    morceaux.push(morceau);
+    taille += morceau.length;
+    if (taille < TAILLE_DE_PARTIE) continue;
+    let tampon = Buffer.concat(morceaux);
+    while (tampon.length >= TAILLE_DE_PARTIE) {
+      yield tampon.subarray(0, TAILLE_DE_PARTIE);
+      tampon = tampon.subarray(TAILLE_DE_PARTIE);
+    }
+    morceaux = [tampon];
+    taille = tampon.length;
+  }
+  if (taille > 0) yield Buffer.concat(morceaux);
+}
+
+/**
+ * Écrit un flux de taille connue, sans jamais en tenir plus d'une partie en
+ * mémoire. Sert à l'import d'archives, dont les fichiers dépassent ce qu'un
+ * dépôt accepte.
+ *
+ * Un flux plus court ou plus long qu'annoncé est refusé, et l'envoi annulé : un
+ * téléchargement coupé donnerait sinon un épisode tronqué, sans erreur.
+ */
+export async function putStreamToR2(
+  subdir: string,
+  source: AsyncIterable<Uint8Array>,
+  size: number,
+  contentType: string,
+  extension: string,
+): Promise<string> {
+  const cible = {
+    Bucket: R2_BUCKET_NAME,
+    Key: `${subdir}/${randomUUID()}${extension}`,
+  };
+  const { UploadId } = await r2Client.send(
+    new CreateMultipartUploadCommand({
+      ...cible,
+      ContentType: contentType,
+      CacheControl: R2_CACHE_CONTROL,
+    }),
+  );
+  try {
+    const Parts: { ETag?: string; PartNumber: number }[] = [];
+    let recu = 0;
+    for await (const Body of enParties(source)) {
+      const PartNumber = Parts.length + 1;
+      const { ETag } = await r2Client.send(
+        new UploadPartCommand({ ...cible, UploadId, PartNumber, Body }),
+      );
+      Parts.push({ ETag, PartNumber });
+      recu += Body.length;
+    }
+    if (recu !== size) {
+      throw new Error(`Fichier incomplet : ${recu} octets sur ${size}`);
+    }
+    await r2Client.send(
+      new CompleteMultipartUploadCommand({
+        ...cible,
+        UploadId,
+        MultipartUpload: { Parts },
+      }),
+    );
+  } catch (erreur) {
+    // Une annulation manquée ne doit pas masquer la vraie cause.
+    await r2Client
+      .send(new AbortMultipartUploadCommand({ ...cible, UploadId }))
+      .catch(() => undefined);
+    throw erreur;
+  }
+  return cible.Key;
 }
 
 /**
@@ -367,7 +451,8 @@ function r2Storage(subdirFor: (file: Express.Multer.File) => string) {
   const passthrough = multerS3({
     s3: r2Client,
     bucket: R2_BUCKET_NAME,
-    contentType: multerS3.AUTO_CONTENT_TYPE,
+    contentType: (req, file, callback) =>
+      multerS3.AUTO_CONTENT_TYPE(req, file, callback),
     cacheControl: R2_CACHE_CONTROL,
     key: (_req, file, callback) => {
       callback(null, objectKey(subdirFor(file), file.originalname));

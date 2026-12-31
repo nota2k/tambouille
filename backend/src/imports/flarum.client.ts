@@ -110,7 +110,12 @@ function indexer(
  */
 @Injectable()
 export class FlarumClient {
-  async listByAuthor(username: string): Promise<FlarumDiscussion[]> {
+  /** Au plus 50 discussions. Sans `sort`, le forum classe par dernière réponse :
+   *  qui veut les plus récemment ouvertes doit le demander. */
+  async listByAuthor(
+    username: string,
+    sort?: '-createdAt',
+  ): Promise<FlarumDiscussion[]> {
     // `URLSearchParams` encode l'espace en `+`, pas en `%20` : correct pour
     // un corps de formulaire, pas pour l'URL qu'on construit ici. On encode
     // donc chaque paire à la main pour obtenir la même forme que les
@@ -122,6 +127,7 @@ export class FlarumClient {
       // lui-même. Le filtre dit ce qu'il rend ; seule la relation dit ce que
       // c'est vraiment, et c'est elle qui décide de l'attribution.
       include: 'firstPost,taxonomyTerms,user',
+      ...(sort ? { sort } : {}),
     });
     return this.lireListe(`${FORUM_ORIGIN}/api/discussions?${params}`);
   }
@@ -267,6 +273,37 @@ export class FlarumClient {
       throw new BadGatewayException('Discussion introuvable sur le forum');
     }
     return this.assembler(document.data, indexer(document.included));
+  }
+
+  /** Un message par son numéro dans la discussion, celui de l'adresse
+   *  `/d/<id>/<numéro>`. */
+  async getPost(discussionId: string, number: number): Promise<FlarumPost> {
+    const params = versQueryString({
+      'filter[discussion]': discussionId,
+      'filter[number]': String(number),
+      include: 'user',
+    });
+    const document = await this.lireJson(
+      `${FORUM_ORIGIN}/api/posts?${params}`,
+      jsonApiListe,
+    );
+    // Un filtre que le forum ignorerait rendrait d'autres messages : un seul
+    // est attendu, et rien n'est deviné au-delà.
+    if (document.data.length !== 1) {
+      throw new BadGatewayException(
+        `Message ${discussionId}/${number} introuvable sur le forum`,
+      );
+    }
+    const [brute] = document.data;
+    const auteurId = brute.relationships?.user?.data?.id;
+    return {
+      id: brute.id,
+      contentHtml: brute.attributes?.contentHtml ?? '',
+      createdAt: brute.attributes?.createdAt ?? '',
+      authorUsername:
+        indexer(document.included).get(`users:${auteurId}`)?.attributes
+          ?.username ?? undefined,
+    };
   }
 
   /** Une réponse JSON:API du forum, lue et analysée. Factorisée parce que

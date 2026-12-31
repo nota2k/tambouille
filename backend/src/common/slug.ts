@@ -22,7 +22,7 @@ const LONGUEUR_MAXIMALE = 70;
  */
 const REPLI = 'mix';
 
-export function slugifierTitre(titre: string): string {
+export function slugifierTitre(titre: string, repli = REPLI): string {
   const sansAccents = titre
     // Décompose « é » en « e » + accent, puis retire les accents restés seuls.
     .normalize('NFD')
@@ -33,9 +33,10 @@ export function slugifierTitre(titre: string): string {
     // Tout ce qui n'est ni lettre latine ni chiffre devient une coupure : c'est
     // plus sûr que d'énumérer la ponctuation, qui est ici sans limite.
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    // Un seul tiret à chaque bout : la ligne d'avant les a déjà réunis.
+    .replace(/^-|-$/g, '');
 
-  if (!brut) return REPLI;
+  if (!brut) return repli;
 
   return couperProprement(brut);
 }
@@ -66,8 +67,9 @@ function couperProprement(valeur: string): string {
 export async function slugUnique(
   titre: string,
   estPris: (slug: string) => Promise<boolean>,
+  repli?: string,
 ): Promise<string> {
-  const base = slugifierTitre(titre);
+  const base = slugifierTitre(titre, repli);
   if (!(await estPris(base))) return base;
 
   // La borne n'est pas une limite de produit : c'est un garde-fou contre une

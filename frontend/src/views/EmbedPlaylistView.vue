@@ -2,9 +2,10 @@
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePlayerStore } from '@/stores/player'
-import { fetchPlaylist } from '@/utils/playlists'
+import { fetchPlaylist, fetchPlaylistMixes, MIX_PAR_REQUETE } from '@/utils/playlists'
 import { mixCredit } from '@/composables/useMixCredit'
 import { mediaUrl } from '@/utils/media'
+import { playlistRoute } from '@/utils/routes'
 import { formatDuration } from '@/utils/time'
 import { useSeo } from '@/composables/useSeo'
 import type { Mix, Playlist } from '@/types'
@@ -22,23 +23,53 @@ const route = useRoute()
 const playerStore = usePlayerStore()
 
 const playlist = ref<Playlist | null>(null)
+const mixes = ref<Mix[]>([])
+const page = ref(1)
+const totalPages = ref(1)
 const loading = ref(true)
+const chargeLaSuite = ref(false)
 const introuvable = ref(false)
 
 async function charger() {
   loading.value = true
   introuvable.value = false
   try {
-    const data = await fetchPlaylist(String(route.params.id))
+    const id = String(route.params.id)
+    const [data, premiers] = await Promise.all([
+      fetchPlaylist(id),
+      fetchPlaylistMixes(id, { page: 1, limit: MIX_PAR_REQUETE }),
+    ])
     playlist.value = data
+    mixes.value = premiers.items
+    page.value = 1
+    totalPages.value = premiers.totalPages
     // Le premier mix est posé sans être lancé : le lecteur s'affiche prêt,
     // et le clic choisit ensuite. Voir `load` dans le magasin.
-    const premier = data.mixes[0]
+    const premier = premiers.items[0]
     if (premier) playerStore.load(premier)
   } catch {
     introuvable.value = true
   } finally {
     loading.value = false
+  }
+}
+
+async function chargerLaSuite() {
+  if (!playlist.value) return
+  chargeLaSuite.value = true
+  try {
+    const data = await fetchPlaylistMixes(playlist.value.id, {
+      page: page.value + 1,
+      limit: MIX_PAR_REQUETE,
+    })
+    page.value += 1
+    // Un ajout entre deux pages décale la liste : un mix déjà là reviendrait.
+    const connus = new Set(mixes.value.map((mix) => mix.id))
+    mixes.value.push(...data.items.filter((mix) => !connus.has(mix.id)))
+  } catch {
+    // Le bouton reste : c'est lui qui permet de réessayer.
+  } finally {
+    chargeLaSuite.value = false
   }
 }
 
@@ -79,7 +110,7 @@ useSeo(() => ({ noindex: true, title: playlist.value?.title ?? 'Lecteur' }))
 
         <div class="min-w-0 flex-1">
           <RouterLink
-            :to="{ name: 'playlist-detail', params: { id: playlist.id } }"
+            :to="playlistRoute(playlist)"
             target="_blank"
             rel="noopener"
             class="block truncate font-display text-sm font-bold leading-tight hover:underline"
@@ -101,12 +132,12 @@ useSeo(() => ({ noindex: true, title: playlist.value?.title ?? 'Lecteur' }))
         </RouterLink>
       </header>
 
-      <p v-if="!playlist.mixes.length" class="px-4 py-6 text-sm text-tambouille-muted">
+      <p v-if="!mixes.length" class="px-4 py-6 text-sm text-tambouille-muted">
         Cette playlist est vide.
       </p>
 
       <ul v-else class="min-h-0 flex-1 overflow-y-auto">
-        <li v-for="(mix, index) in playlist.mixes" :key="mix.id">
+        <li v-for="(mix, index) in mixes" :key="mix.id">
           <button
             type="button"
             class="flex w-full items-center gap-3 px-4 py-2 text-left text-sm transition hover:bg-tambouille-surface-hover"
@@ -137,6 +168,16 @@ useSeo(() => ({ noindex: true, title: playlist.value?.title ?? 'Lecteur' }))
             >
               {{ formatDuration(mix.durationSec) }}
             </span>
+          </button>
+        </li>
+        <li v-if="page < totalPages">
+          <button
+            type="button"
+            :disabled="chargeLaSuite"
+            class="w-full px-4 py-3 text-center text-sm font-bold hover:bg-tambouille-surface-hover"
+            @click="chargerLaSuite"
+          >
+            {{ chargeLaSuite ? 'Chargement…' : 'Voir la suite' }}
           </button>
         </li>
       </ul>

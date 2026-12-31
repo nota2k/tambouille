@@ -1,5 +1,7 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { SignJWT, exportSPKI, generateKeyPair, type KeyLike } from 'jose';
 import { OidcTokenVerifier } from './oidc-token-verifier';
 
 /**
@@ -12,37 +14,30 @@ import { OidcTokenVerifier } from './oidc-token-verifier';
  * reduce the algorithm test below to "was the right argument passed", which
  * proves nothing about what happens to a token that lies about how it was
  * signed. Here the forged token is actually built and actually refused.
- *
- * The mock factory may only reach variables whose names start with `mock`.
  */
-const mockCreateRemoteJWKSet = jest.fn();
+const mockCreateRemoteJWKSet = vi.fn();
 
-jest.mock('jose', () => {
-  const actual = jest.requireActual('jose');
+vi.mock('jose', async () => {
+  const actual = await vi.importActual<typeof import('jose')>('jose');
   return {
     ...actual,
-    createRemoteJWKSet: (...args: unknown[]) => mockCreateRemoteJWKSet(...args),
+    createRemoteJWKSet: (...args: unknown[]) =>
+      mockCreateRemoteJWKSet(...args) as unknown,
   };
 });
-
-// Imported after the mock is registered, and from the real module, so the test
-// signs with the same implementation the subject verifies with.
-const { SignJWT, generateKeyPair, exportSPKI } = jest.requireActual('jose');
 
 const ISSUER = 'https://cartemembre.jeancloude.club/realms/jeancloude.club';
 const CLIENT_ID = 'tambouille';
 
-// `jose` hands back Node `KeyObject`s here. Typed loosely on purpose: they only
-// ever travel between the helpers below and the untyped `requireActual` import.
-let publicKey: unknown;
-let privateKey: unknown;
+let publicKey: KeyLike;
+let privateKey: KeyLike;
 
 // No default parameters: `createVerifier({})` must actually mean "the variable
 // is unset", and a default would silently substitute the configured value,
 // turning the misconfiguration tests into no-ops.
 function createVerifier(env: { issuer?: string; clientId?: string }) {
   const config = {
-    get: jest.fn((key: string) =>
+    get: vi.fn((key: string) =>
       key === 'KEYCLOAK_ISSUER'
         ? env.issuer
         : key === 'KEYCLOAK_CLIENT_ID'
@@ -122,7 +117,7 @@ describe('OidcTokenVerifier', () => {
     // The forgery this guards against: the realm's verification key is public,
     // so an attacker takes its bytes and uses them as an HMAC secret, hoping
     // the verifier will meet it on its own terms.
-    const spki: string = await exportSPKI(publicKey);
+    const spki = await exportSPKI(publicKey);
     const forged = await new SignJWT({
       email: 'attacker@example.com',
       email_verified: true,
@@ -141,7 +136,7 @@ describe('OidcTokenVerifier', () => {
   });
 
   it('refuses a token whose signature does not match its payload', async () => {
-    const [header, payload, signature] = (await signToken()).split('.');
+    const [header, , signature] = (await signToken()).split('.');
     const tampered = [
       header,
       Buffer.from(

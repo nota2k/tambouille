@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { feedUrl, mediaSrcset, mediaUrl } from '@/utils/media'
 import { formatDuration } from '@/utils/time'
 import { toggleUserFollow } from '@/utils/follows'
+import PageNotice from '@/components/PageNotice.vue'
 import MixListItem from '@/components/MixListItem.vue'
 import PlaylistCard from '@/components/PlaylistCard.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
@@ -16,6 +17,7 @@ import FeedLink from '@/components/FeedLink.vue'
 import WatchedSourcesPanel from '@/components/WatchedSourcesPanel.vue'
 import { createPlaylist, fetchUserPlaylists } from '@/utils/playlists'
 import { shareUrl } from '@/utils/share'
+import { loadFailure, type LoadFailure } from '@/utils/apiError'
 import { useSeo } from '@/composables/useSeo'
 import type { AuthorSummary, Mix, MixListResponse, PlaylistSummary, UserProfile } from '@/types'
 
@@ -57,6 +59,7 @@ const pagesFavoris = ref(1)
 const totalFavoris = ref(0)
 const totalPlaylists = ref(0)
 const loading = ref(true)
+const failure = ref<LoadFailure | null>(null)
 const followBusy = ref(false)
 
 const newPlaylistTitle = ref('')
@@ -83,6 +86,8 @@ const isOwnProfile = computed(() => authStore.user?.username === route.params.us
 
 async function loadProfile() {
   loading.value = true
+  failure.value = null
+  profile.value = null
   activeTab.value = 'mixes'
   // Un autre compte, d'autres listes : la page 4 du précédent n'a pas de sens
   // ici, et donnerait une liste vide sans que rien ne l'explique.
@@ -111,6 +116,10 @@ async function loadProfile() {
     totalPlaylists.value = playlistsData.total
 
     await Promise.all([chargerLesMixes(username), chargerLesFavoris(username)])
+  } catch (error) {
+    // Le profil est là, seule une liste manque : la page se lit quand même.
+    if (profile.value) throw error
+    failure.value = loadFailure(error)
   } finally {
     loading.value = false
   }
@@ -165,6 +174,7 @@ function allerAuxFavoris(cible: number) {
  */
 useSeo(() => {
   const current = profile.value
+  if (failure.value === 'missing') return { title: 'Profil introuvable', noindex: true }
   if (!current) return {}
 
   const avatar = mediaUrl(current.avatarUrl)
@@ -282,6 +292,14 @@ onMounted(loadProfile)
       Chargement...
     </div>
 
+    <PageNotice
+      v-else-if="failure"
+      :failure="failure"
+      title="Personne en cuisine à cette adresse"
+      message="Ce compte n'existe pas, ou il a été supprimé."
+      @retry="loadProfile"
+    />
+
     <template v-else-if="profile">
       <!-- Bandeau court : c'est ici, et seulement ici, que le motif topographique
            survit. À 120 px il ne mange plus le premier écran, et les mix
@@ -368,7 +386,7 @@ onMounted(loadProfile)
             </p>
           </div>
 
-          <div class="flex shrink-0 flex-wrap gap-3 sm:pb-2">
+          <div class="flex shrink-0 flex-wrap items-center gap-3 sm:pb-2">
             <FeedLink
               :href="feedUrl(`/users/${profile.username}/rss`)"
               :title="profile.displayName"
@@ -440,7 +458,7 @@ onMounted(loadProfile)
               />
             </template>
 
-            <template v-else-if="activeTab === 'favorites'">
+            <template v-else>
               <p v-if="favorites.length === 0" class="py-10 text-center text-tambouille-muted">
                 Aucun favori pour l'instant.
               </p>

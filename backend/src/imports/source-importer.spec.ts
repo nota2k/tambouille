@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { withArtistTag } from './source-importer';
 
 describe('withArtistTag', () => {

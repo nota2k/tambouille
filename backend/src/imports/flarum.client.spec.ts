@@ -1,3 +1,12 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockedFunction,
+} from 'vitest';
+
 // Fixture figée le 30 août 2026 depuis
 // https://www.musiques-incongrues.net/api/discussions?filter[author]=nota
 // — un compte réel, ses 24 discussions à cette date. Représentative tant que
@@ -7,10 +16,10 @@ import { join } from 'node:path';
 import { BadGatewayException } from '@nestjs/common';
 import { FlarumClient } from './flarum.client';
 
-jest.mock('../common/safe-fetch', () => ({ safeFetch: jest.fn() }));
+vi.mock('../common/safe-fetch', () => ({ safeFetch: vi.fn() }));
 import { safeFetch } from '../common/safe-fetch';
 
-const mockSafeFetch = safeFetch as jest.MockedFunction<typeof safeFetch>;
+const mockSafeFetch = safeFetch as MockedFunction<typeof safeFetch>;
 
 function fixture(name: string): Buffer {
   return readFileSync(join(__dirname, '__fixtures__', name));
@@ -468,5 +477,31 @@ describe('FlarumClient.findUserId', () => {
   it("rend null quand l'auteur n'a aucun message", async () => {
     repondAvec({ data: [] });
     await expect(new FlarumClient().findUserId('nota')).resolves.toBeNull();
+  });
+});
+
+describe('FlarumClient.getPost', () => {
+  const message = {
+    type: 'posts',
+    id: '9',
+    attributes: { contentHtml: 'Bonjour', createdAt: '2020-07-01' },
+    relationships: { user: { data: { type: 'users', id: '3' } } },
+  };
+
+  it('rend le message demandé et son auteur', async () => {
+    repondAvec({
+      data: [message],
+      included: [{ type: 'users', id: '3', attributes: { username: 'syd' } }],
+    });
+    await expect(new FlarumClient().getPost('12548', 2)).resolves.toMatchObject(
+      { id: '9', contentHtml: 'Bonjour', authorUsername: 'syd' },
+    );
+  });
+
+  it('refuse de choisir quand le forum en rend plusieurs', async () => {
+    repondAvec({ data: [message, message] });
+    await expect(new FlarumClient().getPost('12548', 2)).rejects.toThrow(
+      '12548/2',
+    );
   });
 });

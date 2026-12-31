@@ -102,8 +102,11 @@ describe('UploadView, le dépôt d’un fichier', () => {
 
 describe('UploadView, l’import', () => {
   it('préremplit le formulaire, et laisse l’audio à sa source sur demande', async () => {
+    api.on('GET /playlists/me', [{ id: 'c1', title: 'Nuits blanches', slug: 'nuits-blanches' }])
     const { wrapper, importFrom, submit, title, audio, fields } = await open()
-    api.on(RESOLVE, { kind: 'mix', mix: IMPORT }).on(DUPLICATE, { mix: null })
+    const publishedAt = '2015-03-02T12:00:00.000Z'
+    api.on(RESOLVE, { kind: 'mix', mix: { ...IMPORT, publishedAt } }).on(DUPLICATE, { mix: null })
+    await wrapper.get('#mix-playlist').setValue('c1')
     await chooseFile(audio(), new File(['1'], 'un.mp3'))
     await importFrom('https://mixcloud.test/dj/12/')
 
@@ -128,9 +131,19 @@ describe('UploadView, l’import', () => {
       sourceRef: '/dj/12/',
       sourcePageUrl: IMPORT.sourcePageUrl,
       durationSec: '7200',
+      publishedAt,
+      playlistId: 'c1',
       coverSourceUrl: IMPORT.coverSourceUrl,
     })
     expect(fields()).not.toHaveProperty('audio')
+  })
+
+  it('ne prend pas l’adresse d’un flux pour celle de l’épisode', async () => {
+    const { importFrom } = await open()
+    const episode = { ...IMPORT, sourceRef: 'https://f.test/2.mp3', sourcePageIsList: true }
+    api.on(RESOLVE, { kind: 'mix', mix: episode }).on(DUPLICATE, { mix: null })
+    await importFrom('https://f.test/rss')
+    expect(api.last(DUPLICATE).params).toEqual({ ref: 'https://f.test/2.mp3', pageUrl: undefined })
   })
 
   it('fait choisir dans une liste, et montre un import impossible', async () => {
