@@ -1,6 +1,11 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import {
+  createRemoteJWKSet,
+  jwtVerify,
+  type JWTPayload,
+  type JWTVerifyGetKey,
+} from 'jose';
 
 /** What the application needs out of a verified Keycloak ID token. */
 export interface OidcIdentity {
@@ -91,7 +96,7 @@ export class OidcTokenVerifier {
     const issuer = this.issuer!;
     const audience = this.clientId!;
 
-    let payload;
+    let payload: JWTPayload;
     try {
       // Checks the signature against the realm's published key, that the token
       // was minted by this realm and for this client rather than another one on

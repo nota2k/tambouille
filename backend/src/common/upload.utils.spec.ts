@@ -9,6 +9,7 @@ import type { StorageEngine } from 'multer';
 import { BadRequestException } from '@nestjs/common';
 import sharp from 'sharp';
 import { COVER_MAX_BYTES } from './mime.constants';
+import { callArg } from '../../test/mock-calls';
 
 process.env.R2_ACCOUNT_ID = 'test-account';
 process.env.R2_ACCESS_KEY_ID = 'test-key';
@@ -58,9 +59,9 @@ jest.mock('multer-s3', () => {
   };
 });
 
-// `require`, not `import`: jest hoists `import` above the assignments above,
-// and `upload.utils` reads those variables in its module body. The project is
-// on typescript-eslint v8, where the rule is `no-require-imports`.
+// `requireActual`, not `import`: jest hoists `import` above the assignments
+// above, and `upload.utils` reads those variables in its module body. Only this
+// module is the real one; what it imports stays mocked.
 
 const {
   deleteFromR2,
@@ -73,7 +74,7 @@ const {
   fileFilterByField,
   fileFilterFor,
   getBufferFromR2,
-} = require('./upload.utils') as typeof import('./upload.utils');
+} = jest.requireActual<typeof import('./upload.utils')>('./upload.utils');
 
 describe('deleteFromR2', () => {
   beforeEach(() => {
@@ -85,7 +86,7 @@ describe('deleteFromR2', () => {
     await deleteFromR2(['audio/a.mp3', 'covers/b.jpg']);
 
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0].input).toMatchObject({
+    expect((callArg(send) as { input: unknown }).input).toMatchObject({
       Bucket: 'test-bucket',
       Delete: {
         Objects: [
@@ -106,10 +107,10 @@ describe('deleteFromR2', () => {
     // `repertoireImage`, et elle se vérifie ici plutôt qu'incidemment.
     await deleteFromR2(['audio/a.mp3']);
 
-    const objets = send.mock.calls[0][0].input.Delete.Objects as {
-      Key: string;
-    }[];
-    expect(objets).toEqual([{ Key: 'audio/a.mp3' }]);
+    const { input } = callArg(send) as {
+      input: { Delete: { Objects: { Key: string }[] } };
+    };
+    expect(input.Delete.Objects).toEqual([{ Key: 'audio/a.mp3' }]);
   });
 
   it('sends nothing at all when no key survives filtering', async () => {
@@ -150,7 +151,7 @@ describe('r2Storage', () => {
   function handle(engine: StorageEngine, file: Express.Multer.File) {
     return new Promise<Partial<Express.MulterS3.File>>((resolve, reject) => {
       engine._handleFile({} as never, file, (error, info) => {
-        if (error) reject(error);
+        if (error) reject(error as Error);
         else resolve(info as Partial<Express.MulterS3.File>);
       });
     });
@@ -185,10 +186,8 @@ describe('r2Storage', () => {
     expect(info.key).toMatch(/^covers\/[0-9a-f-]+\.webp$/);
     expect(info.contentType).toBe('image/webp');
 
-    const put = send.mock.calls[0][0].input as {
-      Key: string;
-      ContentType: string;
-      Body: Buffer;
+    const { input: put } = callArg(send) as {
+      input: { Key: string; ContentType: string; Body: Buffer };
     };
     expect(put.ContentType).toBe('image/webp');
     expect((await sharp(put.Body).metadata()).format).toBe('webp');
@@ -287,7 +286,7 @@ describe('r2Storage', () => {
       engine._removeFile({} as never, file, () => resolve());
     });
 
-    expect(send.mock.calls[0][0].input).toMatchObject({
+    expect((callArg(send) as { input: unknown }).input).toMatchObject({
       Delete: {
         Objects: [
           { Key: 'covers/abc.webp' },
@@ -311,11 +310,9 @@ describe('listerClesR2', () => {
   });
 
   async function prefixeEnvoye(argument: string): Promise<unknown> {
-    for await (const _ of listerClesR2(argument)) {
-      // On ne consomme que pour déclencher la requête.
-    }
-    return (send.mock.calls[0][0] as { input: { Prefix: string } }).input
-      .Prefix;
+    // On ne consomme que pour déclencher la requête.
+    await listerClesR2(argument).next();
+    return (callArg(send) as { input: { Prefix: string } }).input.Prefix;
   }
 
   it('pose la barre oblique quand elle manque', async () => {

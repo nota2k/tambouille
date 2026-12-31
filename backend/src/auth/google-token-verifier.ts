@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { OAuth2Client } from 'google-auth-library';
+import { OAuth2Client, type TokenPayload } from 'google-auth-library';
 
 /** What the application needs out of a verified Google ID token. */
 export interface GoogleIdentity {
@@ -49,7 +49,7 @@ export class GoogleTokenVerifier {
     const client = this.getClient();
     const audience = this.clientId!;
 
-    let payload;
+    let payload: TokenPayload | undefined;
     try {
       // Checks Google's signature, the issuer, the expiry, and that the token
       // was minted for this application rather than another one. Only a bad
@@ -68,7 +68,7 @@ export class GoogleTokenVerifier {
       googleId: payload.sub,
       email: payload.email,
       emailVerified: payload.email_verified === true,
-      displayName: payload.name ?? payload.email.split('@')[0]!,
+      displayName: payload.name ?? payload.email.split('@')[0],
     };
   }
 }

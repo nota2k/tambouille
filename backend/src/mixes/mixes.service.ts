@@ -46,6 +46,10 @@ interface TracklistEntryInput {
   timecodeSec: number;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 function parseTracklist(tracklist?: string): TracklistEntryInput[] {
   if (!tracklist) return [];
 
@@ -60,27 +64,28 @@ function parseTracklist(tracklist?: string): TracklistEntryInput[] {
     throw new BadRequestException('tracklist must be a JSON array');
   }
 
-  const entries = raw.slice(0, 200).map((entry, index): TracklistEntryInput => {
-    if (
-      typeof entry !== 'object' ||
-      entry === null ||
-      typeof entry.artist !== 'string' ||
-      typeof entry.title !== 'string' ||
-      typeof entry.timecodeSec !== 'number'
-    ) {
-      throw new BadRequestException(
-        `Invalid tracklist entry at index ${index}`,
-      );
-    }
-    const artist = entry.artist.trim().slice(0, 200);
-    const title = entry.title.trim().slice(0, 200);
-    const timecodeSec = Math.max(0, Math.round(entry.timecodeSec));
-    // Neither name is required. Imported tracklists carry rows a source left
-    // half-filled — "Intro" with nobody to credit — and rejecting the request
-    // over one of them lost the entire mix. An absent name is stored as the
-    // empty string; the shape of the entry is what is checked above.
-    return { artist, title, timecodeSec };
-  });
+  const entries = (raw as unknown[])
+    .slice(0, 200)
+    .map((entry, index): TracklistEntryInput => {
+      if (
+        !isRecord(entry) ||
+        typeof entry.artist !== 'string' ||
+        typeof entry.title !== 'string' ||
+        typeof entry.timecodeSec !== 'number'
+      ) {
+        throw new BadRequestException(
+          `Invalid tracklist entry at index ${index}`,
+        );
+      }
+      const artist = entry.artist.trim().slice(0, 200);
+      const title = entry.title.trim().slice(0, 200);
+      const timecodeSec = Math.max(0, Math.round(entry.timecodeSec));
+      // Neither name is required. Imported tracklists carry rows a source left
+      // half-filled — "Intro" with nobody to credit — and rejecting the request
+      // over one of them lost the entire mix. An absent name is stored as the
+      // empty string; the shape of the entry is what is checked above.
+      return { artist, title, timecodeSec };
+    });
 
   return entries.sort((a, b) => a.timecodeSec - b.timecodeSec);
 }
@@ -229,8 +234,14 @@ export function buildMixInclude(currentUserId?: string) {
   } as const;
 }
 
+/** The relations `buildMixInclude` adds, which never leave the API as they are. */
+interface MixRelations {
+  _count?: { favorites: number; comments: number };
+  favorites?: { id: string }[];
+}
+
 /** Flattens the raw Prisma include (`_count`, `favorites`) into public `favoritesCount` / `isFavorited` fields. */
-export function toMixResponse(mix: any) {
+export function toMixResponse<T extends MixRelations>(mix: T) {
   const { _count, favorites, ...rest } = mix;
   return {
     ...rest,

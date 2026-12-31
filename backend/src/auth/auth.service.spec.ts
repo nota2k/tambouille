@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { GoogleTokenVerifier } from './google-token-verifier';
 import { OidcTokenVerifier } from './oidc-token-verifier';
+import { callArg } from '../../test/mock-calls';
 
 /**
  * Prisma, the JWT signer and Google's verifier are all mocked: these tests
@@ -1069,7 +1070,10 @@ describe('AuthService', () => {
 
       const result = await service.setPassword('u1', 'motdepasse123');
 
-      const call = prisma.user.updateMany.mock.calls[0][0];
+      const call = callArg(prisma.user.updateMany) as {
+        where: unknown;
+        data: { password: string };
+      };
       expect(call.where).toEqual({ id: 'u1', password: null });
       // Stored hashed, never in clear.
       expect(call.data.password).not.toBe('motdepasse123');

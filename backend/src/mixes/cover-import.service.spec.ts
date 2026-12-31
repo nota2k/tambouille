@@ -19,12 +19,12 @@ import { CoverImportService } from './cover-import.service';
 describe('resolveCoverUrl', () => {
   it('préfère toujours le fichier envoyé à la pochette distante', async () => {
     const service = new CoverImportService();
-    jest.spyOn(service, 'importFromUrl');
+    const importFromUrl = jest.spyOn(service, 'importFromUrl');
 
     await expect(
       service.resolveCoverUrl('covers/envoyee.webp', 'https://x.test/c.jpg'),
     ).resolves.toBe('covers/envoyee.webp');
-    expect(service.importFromUrl).not.toHaveBeenCalled();
+    expect(importFromUrl).not.toHaveBeenCalled();
   });
 
   it('rend undefined plutôt que null quand rien ne peut être récupéré', async () => {

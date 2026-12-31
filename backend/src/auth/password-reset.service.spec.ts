@@ -9,6 +9,7 @@ import {
 } from './password-reset.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { callArg } from '../../test/mock-calls';
 
 /**
  * Prisma and SMTP are both mocked: these tests cover the flow's own rules —
@@ -78,7 +79,7 @@ describe('PasswordResetService', () => {
 
   /** The clear token, recovered from the link in the message that was sent. */
   function emailedToken(): string {
-    const mail = mailer.send.mock.calls[0][0] as { text: string };
+    const mail = callArg(mailer.send) as { text: string };
     const match = /token=([A-Za-z0-9_%-]+)/.exec(mail.text);
     expect(match).not.toBeNull();
     return decodeURIComponent(match![1]);
@@ -147,7 +148,7 @@ describe('PasswordResetService', () => {
       await forgotNow('nelly@example.com', '203.0.113.1');
       await service.flushDeliveries();
 
-      const { data } = prisma.passwordResetToken.create.mock.calls[0][0] as {
+      const { data } = callArg(prisma.passwordResetToken.create) as {
         data: Record<string, unknown>;
       };
       const clear = emailedToken();
@@ -173,7 +174,7 @@ describe('PasswordResetService', () => {
       expect(prisma.user.findFirst).toHaveBeenCalledWith({
         where: { email: { equals: 'NELLY@Example.com', mode: 'insensitive' } },
       });
-      const mail = mailer.send.mock.calls[0][0] as {
+      const mail = callArg(mailer.send) as {
         to: string;
         text: string;
         html: string;
@@ -189,7 +190,7 @@ describe('PasswordResetService', () => {
       // nothing.
       expect(mail.text).toMatch(/ignore ce message/i);
 
-      const { data } = prisma.passwordResetToken.create.mock.calls[0][0] as {
+      const { data } = callArg(prisma.passwordResetToken.create) as {
         data: { expiresAt: Date };
       };
       const ttlMs = data.expiresAt.getTime() - before;
@@ -235,10 +236,10 @@ describe('PasswordResetService', () => {
       expect(mailer.send).toHaveBeenCalledTimes(2);
 
       // And it is a genuinely new token, not the same one resent.
-      const first = prisma.passwordResetToken.create.mock.calls[0][0] as {
+      const first = callArg(prisma.passwordResetToken.create) as {
         data: { tokenHash: string };
       };
-      const second = prisma.passwordResetToken.create.mock.calls[1][0] as {
+      const second = callArg(prisma.passwordResetToken.create, 1) as {
         data: { tokenHash: string };
       };
       expect(second.data.tokenHash).not.toBe(first.data.tokenHash);
@@ -490,7 +491,7 @@ describe('PasswordResetService', () => {
 
       await service.reset(TOKEN, 'motdepasse123');
 
-      const update = prisma.user.update.mock.calls[0][0] as {
+      const update = callArg(prisma.user.update) as {
         where: unknown;
         data: { password: string };
       };
@@ -503,7 +504,7 @@ describe('PasswordResetService', () => {
       // cannot both spend it.
       expect(prisma.passwordResetToken.updateMany).toHaveBeenNthCalledWith(1, {
         where: { id: 't1', usedAt: null },
-        data: { usedAt: expect.any(Date) },
+        data: { usedAt: expect.any(Date) as unknown },
       });
       // And it all happens in one transaction, so a refused consume rolls the
       // password back with it.
@@ -524,7 +525,7 @@ describe('PasswordResetService', () => {
 
       expect(prisma.passwordResetToken.updateMany).toHaveBeenNthCalledWith(2, {
         where: { userId: USER.id, usedAt: null },
-        data: { usedAt: expect.any(Date) },
+        data: { usedAt: expect.any(Date) as unknown },
       });
       expect(prisma.passwordResetToken.updateMany).toHaveBeenCalledTimes(2);
     });

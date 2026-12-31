@@ -45,7 +45,7 @@ function createServiceMock() {
     // it only makes it succeed *later*, after the cover has been written. That
     // is what leaves the ordering assertion below as the one that fails.
     create: jest.fn(
-      async (
+      (
         userId: string,
         dto: { sourceType?: string; sourceRef?: string },
         files: { audioUrl?: string; coverUrl?: string },
@@ -55,7 +55,7 @@ function createServiceMock() {
           dto.sourceType || null,
           dto.sourceRef || null,
         );
-        return { id: 'new-mix', ...dto, ...files };
+        return Promise.resolve({ id: 'new-mix', ...dto, ...files });
       },
     ),
     findBySource: jest.fn().mockResolvedValue(null),
@@ -104,12 +104,15 @@ const QUERY_PAR_DEFAUT: QueryMixesDto = {};
 describe('MixesController', () => {
   let mixesService: ReturnType<typeof createServiceMock>;
   let coverImport: ReturnType<typeof createCoverImportMock>;
+  let importFromUrl: jest.SpyInstance;
   let incongrues: ReturnType<typeof createIncongruesMock>;
   let controller: MixesController;
 
   beforeEach(() => {
     mixesService = createServiceMock();
     coverImport = createCoverImportMock();
+    // Déjà simulée ci-dessus : `spyOn` rend le même mock, sans le remplacer.
+    importFromUrl = jest.spyOn(coverImport, 'importFromUrl');
     incongrues = createIncongruesMock();
     controller = new MixesController(
       mixesService as unknown as MixesService,
@@ -127,7 +130,7 @@ describe('MixesController', () => {
         { coverSourceUrl: COVER_SOURCE_URL },
         uploadedFile('covers/envoyee.webp'),
       );
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
       expect(mixesService.update).toHaveBeenCalledWith(
         'mix-1',
         USER_ID,
@@ -140,7 +143,7 @@ describe('MixesController', () => {
       await controller.update('mix-1', USER_ID, {
         coverSourceUrl: COVER_SOURCE_URL,
       });
-      expect(coverImport.importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
+      expect(importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
       expect(mixesService.update).toHaveBeenCalledWith(
         'mix-1',
         USER_ID,
@@ -161,7 +164,7 @@ describe('MixesController', () => {
           coverSourceUrl: COVER_SOURCE_URL,
         }),
       ).rejects.toThrow(ForbiddenException);
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
       expect(mixesService.update).not.toHaveBeenCalled();
     });
 
@@ -249,7 +252,7 @@ describe('MixesController', () => {
       // and an object written for a mix that was never created can never be
       // removed. If this rule is ever moved back below the cover block, this
       // is the line that fails.
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
       expect(mixesService.create).not.toHaveBeenCalled();
     });
 
@@ -268,7 +271,7 @@ describe('MixesController', () => {
       await expect(create).rejects.toThrow(
         'A mix cannot have both an audio file and a remote source',
       );
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
     });
 
     it('rejects a source page attached to no source without importing its cover', async () => {
@@ -285,7 +288,7 @@ describe('MixesController', () => {
       await expect(create).rejects.toThrow(
         'A source page needs a remote source',
       );
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
     });
 
     it('still imports the cover for a Mixcloud-hosted mix, which has no audio file', async () => {
@@ -300,7 +303,7 @@ describe('MixesController', () => {
         {},
       );
 
-      expect(coverImport.importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
+      expect(importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
       expect(mixesService.create).toHaveBeenCalledWith(
         USER_ID,
         expect.objectContaining({
@@ -318,7 +321,7 @@ describe('MixesController', () => {
         { audio: [uploadedFile('audio/track.mp3')] },
       );
 
-      expect(coverImport.importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
+      expect(importFromUrl).toHaveBeenCalledWith(COVER_SOURCE_URL);
       expect(mixesService.create).toHaveBeenCalledWith(
         USER_ID,
         expect.anything(),
@@ -339,7 +342,7 @@ describe('MixesController', () => {
         },
       );
 
-      expect(coverImport.importFromUrl).not.toHaveBeenCalled();
+      expect(importFromUrl).not.toHaveBeenCalled();
       expect(mixesService.create).toHaveBeenCalledWith(
         USER_ID,
         expect.anything(),

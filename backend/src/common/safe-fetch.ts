@@ -128,7 +128,7 @@ function parseIPv6(ip: string): number[] | null {
   const groups =
     doubleColon === -1
       ? head
-      : [...head, ...new Array(8 - total).fill('0'), ...tail];
+      : [...head, ...new Array<string>(8 - total).fill('0'), ...tail];
   if (groups.length !== 8) return null;
 
   const bytes: number[] = [];
@@ -323,7 +323,9 @@ export async function readCappedBody(
   response: UndiciResponse,
   maxBytes: number,
 ): Promise<Buffer> {
-  const reader = response.body?.getReader();
+  // `undici` type le contenu du flux `any` ; ce sont des octets.
+  const reader = response.body?.getReader() as
+    ReadableStreamDefaultReader<Uint8Array> | undefined;
   if (!reader)
     throw new BadGatewayException('La source a renvoyé un corps vide');
 
