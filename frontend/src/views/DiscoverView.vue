@@ -22,6 +22,7 @@ import FeedLink from '@/components/FeedLink.vue'
 import CoverImage from '@/components/CoverImage.vue'
 import { useFournee } from '@/composables/useFournee'
 import { mixCredit } from '@/composables/useMixCredit'
+import { useRandomMix } from '@/composables/useRandomMix'
 import { useSeo } from '@/composables/useSeo'
 import { shareUrl } from '@/utils/share'
 import { DEFAULT_DESCRIPTION, SITE_NAME } from '@/utils/seo'
@@ -173,6 +174,7 @@ const featuredCredit = computed(() => (featuredMix.value ? mixCredit(featuredMix
 /** Tous les mix chargés, pour en tirer les tags et les cuisinier⋅ère⋅s de la colonne. */
 const knownMixes = computed(() => [...latestMixes.value, ...topMixes.value])
 
+const { playRandom } = useRandomMix()
 const { fournee } = useFournee()
 
 /** Les tags les plus portés par les mix affichés — pas un classement, une porte d'entrée. */
@@ -195,12 +197,9 @@ const cooks = computed(() => {
   return [...seen.values()].slice(0, 4)
 })
 
-/** « Sers-moi quelque chose » : au pif dans ce qui est déjà chargé, sans aller-retour serveur. */
+/** « Sers-moi quelque chose » : au pif dans ce qui est déjà chargé. */
 function playRandomMix() {
-  const pool = knownMixes.value
-  if (!pool.length) return
-  const pick = pool[Math.floor(Math.random() * pool.length)]
-  if (pick) playerStore.play(pick)
+  return playRandom(knownMixes.value)
 }
 
 async function loadSections() {
@@ -302,7 +301,8 @@ watch(page, () => {
   if (isSearching.value) loadSearchResults()
 })
 
-onMounted(loadSections)
+// Une adresse partagée ou rechargée peut déjà porter une recherche.
+onMounted(() => (isSearching.value ? loadSearchResults() : loadSections()))
 </script>
 
 <template>
@@ -471,7 +471,7 @@ onMounted(loadSections)
       </section>
 
       <div
-        v-if="searchResults.length === 0 && userResults.length === 0"
+        v-if="!loading && searchResults.length === 0 && userResults.length === 0"
         class="py-16 text-center text-tambouille-muted"
       >
         Aucun résultat trouvé.
