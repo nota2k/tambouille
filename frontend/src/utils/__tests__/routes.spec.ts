@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { routes } from '@/router/routes'
-import { mixRoute, mixEditRoute } from '../routes'
+import { mixRoute, mixEditRoute, mixCreditRoute, tagRoute } from '../routes'
 
 /**
  * L'adresse d'un mix a gagné un segment, et c'est le genre de changement qui se
@@ -71,5 +71,27 @@ describe('adresses de mix', () => {
   it('ne mord pas sur les autres routes à deux segments', () => {
     expect(router.resolve('/users/nota2k').name).toBe('profile')
     expect(router.resolve('/auth/callback').name).toBe('oidc-callback')
+  })
+})
+
+describe('où mènent le nom et les tags affichés sur un mix', () => {
+  const user = { id: '1', username: 'nota2k', displayName: 'Nota2k', avatarUrl: null }
+
+  it('un artiste ou une radio mène à la liste de ses mix', () => {
+    const r = router.resolve(mixCreditRoute({ artist: ' The Brain & Co ', user }))
+    expect(r.name).toBe('discover')
+    expect(r.query).toEqual({ artiste: 'The Brain & Co' })
+  })
+
+  it('sans artiste distinct, le nom est celui du compte et mène à son profil', () => {
+    for (const artist of [null, '  ', 'nota2K']) {
+      expect(router.resolve(mixCreditRoute({ artist, user })).path).toBe('/users/nota2k')
+    }
+  })
+
+  it('un tag mène à la liste de tous les mix qui le portent', () => {
+    const r = router.resolve(tagRoute('drum & bass'))
+    expect(r.name).toBe('discover')
+    expect(r.query).toEqual({ tags: 'drum & bass' })
   })
 })

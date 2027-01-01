@@ -36,6 +36,7 @@ export function filtreDeMix(
   query: QueryMixesDto,
   account?: { id: string } | null,
 ) {
+  const artist = query.artist?.trim();
   return {
     AND: [
       query.q
@@ -55,6 +56,28 @@ export function filtreDeMix(
               // égalité exacte — c'est ce que fait une pastille de tag, qu'on
               // clique ou qu'on recopie.
               { tags: { has: query.q.trim().toLowerCase() } },
+              // Les morceaux joués : c'est par eux qu'on retrouve un mix dont
+              // on n'a retenu qu'un nom entendu au passage.
+              {
+                tracklist: {
+                  some: {
+                    OR: [
+                      {
+                        artist: {
+                          contains: query.q,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                      {
+                        title: {
+                          contains: query.q,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
             ],
           }
         : {},
@@ -74,6 +97,11 @@ export function filtreDeMix(
       account === undefined
         ? {}
         : { userId: { in: account ? [account.id] : [] } },
+      // La même égalité que `listByArtist`, pour que la liste ouverte depuis un
+      // nom et la section « Aussi de … » désignent les mêmes mix.
+      artist
+        ? { artist: { equals: artist, mode: 'insensitive' as const } }
+        : {},
       // La fenêtre de fraîcheur. `Date.now()` est lu à chaque requête, donc
       // la borne glisse avec le temps plutôt que d'être figée au démarrage.
       query.sinceDays

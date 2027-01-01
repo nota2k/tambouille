@@ -5,7 +5,7 @@ import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayerStore } from '@/stores/player'
 import { coverSrc, feedUrl, mediaSrcset, mediaUrl } from '@/utils/media'
-import { mixRoute, playlistRoute } from '@/utils/routes'
+import { mixCreditRoute, mixRoute, playlistRoute, tagRoute } from '@/utils/routes'
 import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
 import ArrivalsList from '@/components/ArrivalsList.vue'
@@ -23,6 +23,8 @@ import FeedLink from '@/components/FeedLink.vue'
 import CoverImage from '@/components/CoverImage.vue'
 import { useFournee } from '@/composables/useFournee'
 import { mixCredit } from '@/composables/useMixCredit'
+import { taireLeProchainVoile } from '@/composables/useTransitionDePage'
+import { tagsPoses } from '@/utils/tags'
 import { useRandomMix } from '@/composables/useRandomMix'
 import { useSeo } from '@/composables/useSeo'
 import { reservedScroll } from '@/router/scroll'
@@ -36,6 +38,8 @@ const route = useRoute()
 const router = useRouter()
 
 const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
+/** L'artiste ou la radio dont on a suivi le nom : `/?artiste=…`. Vide sans filtre. */
+const artist = ref(typeof route.query.artiste === 'string' ? route.query.artiste : '')
 /** `menu` est l'accueil lui-même ; les deux autres ouvrent une liste paginée. */
 const sortBy = ref<'menu' | 'recent' | 'plays'>('menu')
 /**
@@ -46,9 +50,14 @@ const sortBy = ref<'menu' | 'recent' | 'plays'>('menu')
  */
 const loading = ref(true)
 const showTagsOverlay = ref(false)
-const selectedTags = ref<string[]>([])
+/** Les tags du filtre, lus dans l'adresse : `/?tags=dub,ambient`. Voir `applyTags`. */
+const selectedTags = ref(typeof route.query.tags === 'string' ? tagsPoses(route.query.tags) : [])
 const isSearching = computed(
-  () => search.value.trim().length > 0 || selectedTags.value.length > 0 || sortBy.value !== 'menu',
+  () =>
+    search.value.trim().length > 0 ||
+    artist.value.length > 0 ||
+    selectedTags.value.length > 0 ||
+    sortBy.value !== 'menu',
 )
 /** Une recherche faite depuis le menu rend ses résultats du plus récent au plus ancien. */
 const listSort = computed(() => (sortBy.value === 'menu' ? 'recent' : sortBy.value))
@@ -86,40 +95,46 @@ useSeo(() => ({
 }))
 
 /**
+ * Pose les tags du filtre, en passant par l'adresse.
+ *
+ * Elle est la seule source : les tags des mix y mènent par un lien, et un
+ * filtre retiré ici sans y toucher rendrait ce lien inerte — on serait déjà à
+ * son adresse. Le voile est tu, la page ne change pas : seule sa liste change.
+ */
+function applyTags(tags: string[]) {
+  taireLeProchainVoile()
+  void router.push({
+    name: 'discover',
+    query: { ...route.query, tags: tags.join(',') || undefined },
+  })
+}
+
+/**
  * Retire tous les tags d'un coup.
  *
  * Les enlever un par un demandait autant de clics qu'on en avait posés, et la
  * rangée se réorganisait à chaque fois — la cible suivante n'était plus là où
  * on venait de cliquer.
- *
- * Même suite que `toggleTag` : retour à la première page, puis rechargement.
- * S'il ne reste plus rien à chercher, c'est l'accueil qui se recharge.
  */
 function reinitialiserLesTags() {
-  if (!selectedTags.value.length) return
-  selectedTags.value = []
-  page.value = 1
-  refresh()
+  if (selectedTags.value.length) applyTags([])
 }
 
 function toggleTag(tag: string) {
-  const idx = selectedTags.value.indexOf(tag)
-  if (idx >= 0) {
-    selectedTags.value.splice(idx, 1)
-  } else {
-    selectedTags.value.push(tag)
-  }
-  page.value = 1
-  refresh()
+  applyTags(
+    selectedTags.value.includes(tag)
+      ? selectedTags.value.filter((selected) => selected !== tag)
+      : [...selectedTags.value, tag],
+  )
 }
 
 /** « Au menu » : l'accueil, débarrassé de ce qui était cherché ou filtré. */
 function goToMenu() {
   if (!isSearching.value) return
-  selectedTags.value = []
   sortBy.value = 'menu'
   page.value = 1
-  if (route.query.q) void router.push({ name: 'discover' })
+  // Une adresse qui filtre se vide, et l'accueil suit ; sinon seul le tri change.
+  if (isSearching.value) void router.push({ name: 'discover' })
   else refresh()
 }
 
@@ -231,6 +246,7 @@ async function loadSearchResults() {
     const mixesPromise = apiClient.get<MixListResponse>('/mixes', {
       params: {
         q: search.value || undefined,
+        artist: artist.value || undefined,
         tags: selectedTags.value.length ? selectedTags.value.join(',') : undefined,
         sort: listSort.value,
         page: page.value,
@@ -263,11 +279,23 @@ watch(search, () => {
 })
 
 watch(
-  () => route.query.q,
-  (q) => {
+  () => [route.query.q, route.query.artiste, route.query.tags],
+  ([q, name, tags]) => {
+    // En partant vers une autre page, l'adresse se vide avant que la vue ne
+    // soit démontée : sans cette garde, l'accueil réapparaîtrait sous le voile.
+    if (route.name !== 'discover') return
     search.value = typeof q === 'string' ? q : ''
+    artist.value = typeof name === 'string' ? name : ''
+    selectedTags.value = typeof tags === 'string' ? tagsPoses(tags) : []
   },
 )
+
+// `join` : le tableau est neuf à chaque changement d'adresse, son contenu pas forcément.
+watch([artist, () => selectedTags.value.join(',')], () => {
+  page.value = 1
+  if (!isSearching.value) userResults.value = []
+  refresh()
+})
 
 watch(page, () => {
   if (isSearching.value) loadSearchResults()
@@ -384,7 +412,21 @@ onMounted(refresh)
         </div>
       </div>
 
-      <div v-if="selectedTags.length" class="mt-4 flex flex-wrap items-center gap-2">
+      <div v-if="artist || selectedTags.length" class="mt-4 flex flex-wrap items-center gap-2">
+        <button
+          v-if="artist"
+          type="button"
+          class="tb-chip tb-chip-on"
+          :aria-label="`Ne plus filtrer sur ${artist}`"
+          @click="router.push({ name: 'discover', query: { ...route.query, artiste: undefined } })"
+        >
+          Mix de {{ artist }}
+          <svg viewBox="0 0 24 24" class="h-3 w-3 fill-current" aria-hidden="true">
+            <path
+              d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+            />
+          </svg>
+        </button>
         <button
           v-for="tag in selectedTags"
           :key="tag"
@@ -575,7 +617,10 @@ onMounted(refresh)
                     v-if="featuredCredit?.secondary"
                     class="pt-2 text-[17px] text-tambouille-muted"
                   >
-                    par {{ featuredCredit.primary }}
+                    par
+                    <RouterLink :to="mixCreditRoute(featuredMix)" class="hover:underline">{{
+                      featuredCredit.primary
+                    }}</RouterLink>
                   </p>
 
                   <p class="pb-1.5 pt-2.5 text-[17px] text-tambouille-muted">
@@ -607,9 +652,13 @@ onMounted(refresh)
                       >{{ featuredMix.tracklist.length }} morceaux</span
                     >
                     <span v-if="featuredMix.tracklist.length" class="text-tambouille-faint">·</span>
-                    <span v-for="tag in featuredMix.tags.slice(0, 3)" :key="tag" class="tb-tag">
-                      {{ tag }}
-                    </span>
+                    <RouterLink
+                      v-for="tag in featuredMix.tags.slice(0, 3)"
+                      :key="tag"
+                      :to="tagRoute(tag)"
+                      class="tb-tag"
+                      >{{ tag }}</RouterLink
+                    >
                   </p>
 
                   <div class="mt-auto flex flex-wrap items-center gap-4">

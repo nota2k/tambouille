@@ -21,7 +21,7 @@ import FavoriteButton from '@/components/FavoriteButton.vue'
 import { mixEmbedUrl, mixShareUrl } from '@/utils/share'
 import { HAUTEUR_EMBED_MIX } from '@/utils/embed'
 import { nomDeLaSource } from '@/utils/source'
-import { mixEditRoute, mixRoute, playlistRoute } from '@/utils/routes'
+import { mixCreditRoute, mixEditRoute, mixRoute, playlistRoute, tagRoute } from '@/utils/routes'
 import { taireLeProchainVoile } from '@/composables/useTransitionDePage'
 import { loadFailure, type LoadFailure } from '@/utils/apiError'
 import { useSeo } from '@/composables/useSeo'
@@ -344,7 +344,10 @@ watch(
                lirait « par Nelly Babillon » puis « Dégoté par Nelly Babillon »
                juste en dessous. -->
           <p v-if="credit?.secondary" class="pt-1 text-lg text-tambouille-muted">
-            par {{ credit.primary }}
+            par
+            <RouterLink :to="mixCreditRoute(mix)" class="hover:underline">{{
+              credit.primary
+            }}</RouterLink>
           </p>
 
           <p class="pb-2.5 pt-3.5 text-base text-tambouille-muted">
@@ -386,7 +389,9 @@ watch(
             </template>
             <b v-if="duration">{{ duration }}</b>
             <span v-if="duration && suiteApresLaDuree" class="text-tambouille-faint">·</span>
-            <span v-for="tag in mix.tags" :key="tag" class="tb-tag">{{ tag }}</span>
+            <RouterLink v-for="tag in mix.tags" :key="tag" :to="tagRoute(tag)" class="tb-tag">{{
+              tag
+            }}</RouterLink>
           </p>
 
           <!-- Pas de bouton « Écouter » ici : `WaveformPlayer`, juste en dessous,
