@@ -21,7 +21,7 @@
 - [x] 2.3 Ajouter l'accueil et ses statistiques
 - [x] 2.4 Ajouter la liste et la fiche des comptes
 - [x] 2.5 Partager le formulaire de mix, puis ajouter la liste et la fiche des mix
-- [ ] 2.6 Vérifier chaque écran au navigateur, sur ordinateur et téléphone, et au clavier
+- [x] 2.6 Vérifier chaque écran au navigateur, sur ordinateur et téléphone, et au clavier — Chromium seulement ; Safari, Firefox et vrai téléphone non essayés
 
 ## 3. Livraison et documentation
 

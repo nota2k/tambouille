@@ -56,11 +56,12 @@ push sur main ──▶ backend · frontend · e2e          les trois vérificat
                     │               remplace prisma, dist, generated
                     │               échange node_modules    (un mv)
                     │               remplace le front dans httpdocs
-│               puis le backoffice  (avertit, sans s'arrêter)
+                    │               puis le backoffice  (avertit, sans s'arrêter)
                     │               touch tmp/restart.txt
                     │◀──── code de sortie du script ─┘
                     │
      vérifie que l'API et le site répondent, et version.txt
+     puis le backoffice  (avertit, sans faire échouer)
 ```
 
 Le serveur est un Plesk mutualisé (pastis-hosting). Tambouille y a son propre
