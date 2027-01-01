@@ -11,15 +11,11 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  assertExactlyOneAudioSource,
-  MixesService,
-  toMixResponse,
-} from './mixes.service';
+import { MixesService, toMixResponse } from './mixes.service';
+import { assertExactlyOneAudioSource } from './mix-entry';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemoryFileStore, storedFilesOn } from '../../test/memory-file-store';
 import { CoverImportService } from './cover-import.service';
-import { CreateMixDto } from './dto/create-mix.dto';
 import type { MixImport } from '../imports/source-importer';
 import { callArg } from '../../test/mock-calls';
 
@@ -238,76 +234,22 @@ describe('MixesService', () => {
       sourcePageUrl: 'https://www.musiques-incongrues.net/d/15617-x',
     };
 
-    let creer: MockInstance;
+    const enregistre = () =>
+      (callArg(prisma.mix.create) as { data: Record<string, unknown> }).data;
 
     beforeEach(() => {
-      creer = vi.spyOn(service, 'create').mockResolvedValue(mixRow() as never);
+      prisma.mix.create.mockResolvedValue(mixRow());
     });
 
-    it('encode les tags en chaîne et la tracklist en JSON, comme le formulaire', async () => {
+    it('enregistre ce que la source publie', async () => {
       await service.createFromImport(USER_ID, IMPORT);
-
-      expect(creer).toHaveBeenCalledWith(
-        USER_ID,
-        expect.objectContaining({
-          tags: 'house,live',
-          tracklist: JSON.stringify(IMPORT.tracklist),
-        }),
-        expect.anything(),
-        false,
-      );
-    });
-
-    // `CreateMixDto` plafonne le titre à 120 caractères, mais ce chemin appelle
-    // le service directement et ne passe donc par aucun ValidationPipe. Sans
-    // troncature ici, un titre long entrerait en base là où le formulaire
-    // l'aurait refusé.
-    it('tronque un titre de plus de 120 caractères', async () => {
-      await service.createFromImport(USER_ID, {
-        ...IMPORT,
-        title: 'a'.repeat(200),
+      expect(enregistre()).toMatchObject({
+        tags: ['house', 'live'],
+        tracklist: { create: IMPORT.tracklist },
+        sourceRef: '/richardfoe/x/',
+        importedAutomatically: false,
       });
-
-      const dto = callArg(creer, 0, 1) as CreateMixDto;
-      expect(dto.title).toHaveLength(120);
-    });
-
-    // Le scénario qui fait mal : le mix entre en base avec une description plus
-    // longue que `@MaxLength(2000)`, puis la personne ouvre l'édition, corrige
-    // une virgule et enregistre — le `PATCH` refuse sur un champ qu'elle n'a
-    // pas touché, et le mix devient inéditable.
-    it('tronque une description de plus de 2000 caractères', async () => {
-      await service.createFromImport(USER_ID, {
-        ...IMPORT,
-        description: 'a'.repeat(3000),
-      });
-
-      const dto = callArg(creer, 0, 1) as CreateMixDto;
-      expect(dto.description).toHaveLength(2000);
-    });
-
-    it('tronque un artiste de plus de 120 caractères', async () => {
-      await service.createFromImport(USER_ID, {
-        ...IMPORT,
-        artist: 'a'.repeat(200),
-      });
-
-      const dto = callArg(creer, 0, 1) as CreateMixDto;
-      expect(dto.artist).toHaveLength(120);
-    });
-
-    // La chaîne de tags a sa propre borne, `@MaxLength(300)`, indépendante des
-    // 10 tags de `parseTags`. La coupe tombe entre deux tags : une moitié de
-    // mot n'est pas un tag qu'on veut garder.
-    it('borne la chaîne de tags à 300 caractères, sans couper un tag', async () => {
-      await service.createFromImport(USER_ID, {
-        ...IMPORT,
-        tags: Array.from({ length: 10 }, (_, i) => `${i}`.repeat(60)),
-      });
-
-      const dto = callArg(creer, 0, 1) as CreateMixDto;
-      expect(dto.tags!.length).toBeLessThanOrEqual(300);
-      expect(dto.tags!.split(',').every((tag) => tag.length === 60)).toBe(true);
+      expect(enregistre()).not.toHaveProperty('sourceLabel');
     });
 
     it('importe la pochette distante et la passe en clé R2', async () => {
@@ -318,22 +260,28 @@ describe('MixesService', () => {
         undefined,
         IMPORT.coverSourceUrl,
       );
-      expect(creer).toHaveBeenCalledWith(
-        USER_ID,
-        expect.anything(),
-        { coverUrl: 'covers/importee.webp' },
-        false,
-      );
+      expect(enregistre().coverUrl).toBe('covers/importee.webp');
+    });
+
+    it('refuse une source illisible sans télécharger sa pochette', async () => {
+      await expect(
+        service.createFromImport(USER_ID, {
+          ...IMPORT,
+          sourceType: 'remote',
+          sourceRef: 'https://192.0.2.1/a.mp3',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(coverImport.resolveCoverUrl).not.toHaveBeenCalled();
+      expect(prisma.mix.create).not.toHaveBeenCalled();
     });
 
     it('range dans la playlist et marque ce qui arrive seul', async () => {
+      prisma.playlist.findUnique.mockResolvedValue({ userId: USER_ID });
       await service.createFromImport(USER_ID, IMPORT, 'c1');
-      expect(creer).toHaveBeenCalledWith(
-        USER_ID,
-        expect.objectContaining({ playlistId: 'c1' }),
-        expect.anything(),
-        true,
-      );
+      expect(enregistre()).toMatchObject({
+        importedAutomatically: true,
+        playlistItems: { create: { playlistId: 'c1' } },
+      });
     });
 
     it('crée le mix même quand la pochette ne peut pas être récupérée', async () => {

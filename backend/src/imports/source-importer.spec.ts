@@ -3,7 +3,7 @@ import { withArtistTag } from './source-importer';
 
 describe('withArtistTag', () => {
   it('place le nom de l’artiste en tête, jamais à la suite', () => {
-    // `MixesService.parseTags` tronque à 10 tags : en queue, l'artiste serait
+    // `parseTags` tronque à 10 tags : en queue, l'artiste serait
     // le premier perdu sur les mix les mieux renseignés.
     expect(withArtistTag(['disco', 'italo'], 'Forss')).toEqual([
       'Forss',

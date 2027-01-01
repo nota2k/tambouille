@@ -23,11 +23,11 @@ import {
   FileInterceptor,
 } from '@nestjs/platform-express';
 import type { Request } from 'express';
+import { MixesService } from './mixes.service';
 import {
-  MixesService,
   assertExactlyOneAudioSource,
   assertSourcePageHasASource,
-} from './mixes.service';
+} from './mix-entry';
 import { StoredFilesService } from '../stored-files/stored-files.service';
 import { CoverImportService } from './cover-import.service';
 import { MixSourceService } from './mix-source.service';

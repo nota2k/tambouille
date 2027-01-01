@@ -22,7 +22,7 @@ vi.mock('../prisma/prisma.service', () => ({
 vi.mock('../common/upload.utils', () => r2);
 vi.mock('../mixes/mixes.service', () => ({
   MixesService: vi.fn(function () {
-    return { create: createMix };
+    return { add: createMix };
   }),
 }));
 vi.mock('../mixes/cover-import.service', () => ({
@@ -223,9 +223,11 @@ describe('import-archives', () => {
       expect.objectContaining({
         title: 'Le Secret 10.16',
         publishedAt: '2020-06-23',
-        playlistId: 'c2',
+        artist: 'Le Secret',
+        tags: ['radio'],
+        audioUrl: 'audio/k.mp3',
       }),
-      { audioUrl: 'audio/k.mp3' },
+      { playlistId: 'c2' },
     );
     expect(sortie).toContain('/mixes/Tristan/le-secret-10-16');
   });

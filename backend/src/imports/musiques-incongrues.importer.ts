@@ -132,7 +132,7 @@ export function forumMember(url: URL): string | null {
 }
 
 /** Les termes du forum passent **en tête**, comme `withArtistTag` place le nom
- *  de l'artiste : `MixesService.parseTags` tronque à 10 tags, donc ajoutés en
+ *  de l'artiste : `parseTags` tronque à 10 tags, donc ajoutés en
  *  queue ils seraient les premiers perdus sur un mix qui en porte déjà 10 — et
  *  « Radio » est précisément ce que la synchronisation apporte de neuf.
  *

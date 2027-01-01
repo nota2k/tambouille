@@ -31,7 +31,8 @@ vi.mock('../common/upload.utils', () => ({
 }));
 
 import { MixesController } from './mixes.controller';
-import { MixesService, assertExactlyOneAudioSource } from './mixes.service';
+import { MixesService } from './mixes.service';
+import { assertExactlyOneAudioSource } from './mix-entry';
 import { ForbiddenException } from '@nestjs/common';
 import { CoverImportService } from './cover-import.service';
 import { storedFilesOn } from '../../test/memory-file-store';
