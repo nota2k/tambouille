@@ -245,3 +245,20 @@ pipeline:
 - License (ontrack-engineering/ADR-0023-license)
 
 <!-- ontrack:end -->
+
+## Agent skills
+
+Configuration des [skills de Matt Pocock](https://github.com/mattpocock/skills). Chacun les installe
+chez soi : le dépôt n'en versionne aucun (ADR-0017, outillage des agents).
+
+### Issue tracker
+
+Les issues GitHub de `nota2k/tambouille`, jamais écrites sans accord. Voir `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Les cinq étiquettes par défaut. Voir `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Un seul contexte : `docs/glossary.md` et `docs/adr/`. Voir `docs/agents/domain.md`.
