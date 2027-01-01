@@ -68,21 +68,3 @@ export async function playlistCover(
   const covers = await mosaicCovers(prisma, [playlist.id]);
   return covers.get(playlist.id)?.[0] ?? null;
 }
-
-/**
- * L'adresse publique d'une playlist. Par identifiant quand son
- * compte n'a pas de nom : la page se lit des deux façons.
- */
-export function playlistPageUrl(
-  site: string,
-  playlist: {
-    id: string;
-    slug: string;
-    user: { username: string | null };
-  },
-): string {
-  const { id, slug, user } = playlist;
-  return user.username
-    ? `${site}/playlists/${encodeURIComponent(user.username)}/${encodeURIComponent(slug)}`
-    : `${site}/playlists/${id}`;
-}

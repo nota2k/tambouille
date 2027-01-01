@@ -3,13 +3,14 @@ import {
   publicMediaUrl,
   type MediaBases,
 } from '../common/audio-source';
+import { ADDRESS_SELECT, mixPageUrl } from '../common/public-address';
 import { stripHtml } from '../common/strip-html';
 import type { FeedContext } from './feed.context';
 import type { FeedItem } from './feed.types';
 
 /** Les colonnes qu'un item de flux consomme. Un seul `select` pour les quatre périmètres. */
 export const FEED_MIX_SELECT = {
-  id: true,
+  ...ADDRESS_SELECT,
   title: true,
   description: true,
   coverUrl: true,
@@ -22,6 +23,8 @@ export const FEED_MIX_SELECT = {
 
 export interface FeedMix {
   id: string;
+  slug: string;
+  user: { username: string | null };
   title: string;
   description: string | null;
   coverUrl: string | null;
@@ -43,10 +46,6 @@ export const NOTICE_LECTURE_SUR_LE_SITE =
 /** La même phrase, du point de vue de l'item concerné. */
 const NOTICE_ITEM = 'À écouter sur la page du mix.';
 
-function mixPageUrl(mix: FeedMix, site: string): string {
-  return `${site}/mixes/${mix.id}`;
-}
-
 function enclosureUrl(mix: FeedMix, bases: MediaBases): string {
   return `${bases.api}/api/mixes/${mix.id}/audio`;
 }
@@ -56,7 +55,7 @@ export function toFeedItem(
   context: FeedContext,
   publishedAt: Date = mix.createdAt,
 ): FeedItem {
-  const link = mixPageUrl(mix, context.site);
+  const link = mixPageUrl(context.site, mix);
   const source = audioSourceFor(mix, context.bases);
   // Les descriptions venues d'un import sont déjà nettoyées, mais celles saisies
   // au formulaire ne passent par aucun filtre : `Mix.description` est un champ

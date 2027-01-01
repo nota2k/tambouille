@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prisma, r2, createMix, createPlaylist, getPost } = vi.hoisted(() => {
   const prisma = {
-    user: { findFirst: vi.fn(), findMany: () => [] },
+    user: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: () => [] },
     playlist: { findFirst: vi.fn(), findMany: () => [] },
     mix: { findFirst: vi.fn(), findMany: () => [] },
     $disconnect: vi.fn(),
@@ -81,6 +81,7 @@ beforeEach(async () => {
   await writeFile(join(dossier, 'a.mp3'), 'aaaa');
   await writeFile(join(dossier, 'b.mp3'), 'bb');
   await manifeste(EPISODES);
+  prisma.user.findUnique.mockResolvedValue(null);
   prisma.user.findFirst.mockResolvedValue({ id: 'u1', username: 'Tristan' });
   prisma.playlist.findFirst.mockResolvedValue({ id: 'c1' });
   prisma.mix.findFirst.mockResolvedValue(null);

@@ -82,7 +82,11 @@ async function submitNewPlaylist() {
 const avatarInput = ref<HTMLInputElement | null>(null)
 const coverInput = ref<HTMLInputElement | null>(null)
 
-const isOwnProfile = computed(() => authStore.user?.username === route.params.username)
+// Le nom du compte chargé, pas celui de l'adresse : l'API ignore la casse, et
+// `/users/NELLY` ouvre le profil de `nelly`.
+const isOwnProfile = computed(
+  () => !!profile.value?.username && authStore.user?.username === profile.value.username,
+)
 
 async function loadProfile() {
   loading.value = true
@@ -115,7 +119,7 @@ async function loadProfile() {
     playlists.value = playlistsData.items
     totalPlaylists.value = playlistsData.total
 
-    await Promise.all([chargerLesMixes(username), chargerLesFavoris(username)])
+    await Promise.all([chargerLesMixes(username), chargerLesFavoris()])
   } catch (error) {
     // Le profil est là, seule une liste manque : la page se lit quand même.
     if (profile.value) throw error
@@ -140,8 +144,8 @@ async function chargerLesMixes(username: string) {
  * L'API ne rend que ceux du compte connecté : demandés depuis le profil de
  * quelqu'un d'autre, ils afficheraient les siens sous le nom d'un autre.
  */
-async function chargerLesFavoris(username: string) {
-  if (authStore.user?.username !== username) {
+async function chargerLesFavoris() {
+  if (!isOwnProfile.value) {
     favorites.value = []
     pagesFavoris.value = 1
     totalFavoris.value = 0
@@ -164,7 +168,7 @@ function allerAuxMixes(cible: number) {
 function allerAuxFavoris(cible: number) {
   pageFavoris.value = cible
   poserLaPage(0)
-  void chargerLesFavoris(String(route.params.username))
+  void chargerLesFavoris()
 }
 
 /**

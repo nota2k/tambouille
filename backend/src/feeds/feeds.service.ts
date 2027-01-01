@@ -4,12 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireAccount, sameName } from '../users/account-by-name';
+import { playlistPageUrl, profilePageUrl } from '../common/public-address';
 import { publicMediaUrl } from '../common/audio-source';
-import {
-  itemsOrderBy,
-  playlistCover,
-  playlistPageUrl,
-} from '../playlists/playlist-public';
+import { itemsOrderBy, playlistCover } from '../playlists/playlist-public';
 import type { FeedContext } from './feed.context';
 import {
   FEED_MIX_SELECT,
@@ -58,16 +56,15 @@ export class FeedsService {
   }
 
   async user(username: string, context: FeedContext): Promise<FeedChannel> {
-    const user = await this.prisma.user.findUnique({
-      where: { username },
-      select: { id: true, displayName: true, bio: true, avatarUrl: true },
+    const user = await requireAccount(this.prisma, username, {
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        bio: true,
+        avatarUrl: true,
+      },
     });
-    // Un compte créé par un fournisseur d'identité garde `username: null`
-    // jusqu'au choix d'un nom ; `findUnique` sur `username` ne peut de toute
-    // façon pas le trouver, et il n'a pas encore de page publique.
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
 
     const mixes = await this.prisma.mix.findMany({
       where: { userId: user.id },
@@ -79,7 +76,7 @@ export class FeedsService {
     return this.channel(context, mixes, {
       title: `${user.displayName} sur Tambouille`,
       description: user.bio?.trim() || `Les mix de ${user.displayName}.`,
-      link: `${context.site}/users/${username}`,
+      link: profilePageUrl(context.site, user.username ?? username),
       // L'avatar est une clé d'objet, comme toute colonne média : un flux
       // n'admet que des URL absolues.
       imageUrl: user.avatarUrl && publicMediaUrl(user.avatarUrl, context.bases),
@@ -150,14 +147,10 @@ export class FeedsService {
       where: {
         OR: refs.map((ref) => ({
           slug: ref.slug,
-          user: { username: { equals: ref.username, mode: 'insensitive' } },
+          user: { username: sameName(ref.username) },
         })),
       },
-      select: {
-        ...FEED_MIX_SELECT,
-        slug: true,
-        user: { select: { username: true } },
-      },
+      select: FEED_MIX_SELECT,
     });
 
     // `findMany` rend l'ordre de la base ; une fournée cite ses mix dans un

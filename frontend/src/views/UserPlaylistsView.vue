@@ -19,7 +19,9 @@ const totalPages = ref(1)
 const loading = ref(true)
 
 const username = computed(() => String(route.params.username))
-const isOwn = computed(() => useAuthStore().user?.username === username.value)
+const isOwn = computed(
+  () => useAuthStore().user?.username?.toLowerCase() === username.value.toLowerCase(),
+)
 
 async function load() {
   loading.value = true

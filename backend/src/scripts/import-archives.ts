@@ -22,6 +22,7 @@ import { stripHtml } from '../common/strip-html';
 import { putStreamToR2 } from '../common/upload.utils';
 import { FlarumClient, FORUM_ORIGIN } from '../imports/flarum.client';
 import { CoverImportService } from '../mixes/cover-import.service';
+import { findAccount } from '../users/account-by-name';
 import { MixesService } from '../mixes/mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { R2FileStore } from '../stored-files/r2-file-store';
@@ -184,8 +185,7 @@ async function importer(options: Options, episodes: Episode[]) {
   const storedFiles = new StoredFilesService(prisma, new R2FileStore());
   const bilan = { importes: 0, sautes: 0, echecs: 0 };
   try {
-    const user = await prisma.user.findFirst({
-      where: { username: { equals: options.user, mode: 'insensitive' } },
+    const user = await findAccount(prisma, options.user, {
       select: { id: true, username: true },
     });
     if (!user) throw new Error(`Aucun compte « ${options.user} »`);

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { findAccount } from '../users/account-by-name';
 import { StoredFilesService } from '../stored-files/stored-files.service';
 import { audioSourceFor, type MediaBases } from '../common/audio-source';
 import { slugUnique } from '../common/slug';
@@ -152,7 +153,10 @@ export function assertSourcePageHasASource(
  * Partagé par le catalogue et par les favoris, qui doivent répondre pareil : un
  * même terme cherché dans deux onglets voisins ne peut pas y avoir deux sens.
  */
-export function filtreDeMix(query: QueryMixesDto) {
+export function filtreDeMix(
+  query: QueryMixesDto,
+  account?: { id: string } | null,
+) {
   return {
     AND: [
       query.q
@@ -187,7 +191,10 @@ export function filtreDeMix(query: QueryMixesDto) {
         : query.tag
           ? { tags: { has: query.tag.toLowerCase() } }
           : {},
-      query.username ? { user: { username: query.username } } : {},
+      // Un nom qui ne désigne personne donne une liste vide, pas tout le site.
+      account === undefined
+        ? {}
+        : { userId: { in: account ? [account.id] : [] } },
       // La fenêtre de fraîcheur. `Date.now()` est lu à chaque requête, donc
       // la borne glisse avec le temps plutôt que d'être figée au démarrage.
       query.sinceDays
@@ -288,12 +295,13 @@ export class MixesService {
    * construire par concaténation ouvrirait une injection là où il n'y en a pas.
    */
   async findAllTags(username?: string): Promise<string[]> {
-    const rows = username
+    const account = await this.accountNamed(username);
+    if (account === null) return [];
+    const rows = account
       ? await this.prisma.$queryRaw<{ tag: string }[]>`
           SELECT DISTINCT unnest(m.tags) AS tag
           FROM "mixes" m
-          JOIN "users" u ON u.id = m."userId"
-          WHERE u.username = ${username}
+          WHERE m."userId" = ${account.id}
           ORDER BY tag
         `
       : await this.prisma.$queryRaw<{ tag: string }[]>`
@@ -427,11 +435,18 @@ export class MixesService {
     });
   }
 
+  /** `undefined` sans nom demandé, `null` quand le nom ne désigne personne. */
+  private async accountNamed(username?: string) {
+    return username
+      ? findAccount(this.prisma, username, { select: { id: true } })
+      : undefined;
+  }
+
   async findAll(query: QueryMixesDto, currentUserId?: string) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-    const where = filtreDeMix(query);
+    const where = filtreDeMix(query, await this.accountNamed(query.username));
 
     const orderBy = orderByPour(query.sort);
 
@@ -458,19 +473,17 @@ export class MixesService {
   /**
    * Un mix par son compte et son slug : la requête que sert chaque page de mix
    * depuis que l'adresse est `/mixes/<compte>/<slug>`.
-   *
-   * L'username est comparé sans égard à la casse, comme partout ailleurs où il
-   * est lu depuis une URL : une adresse recopiée à la main ne doit pas échouer
-   * sur une majuscule.
    */
   async findBySlug(username: string, slug: string, currentUserId?: string) {
-    const mix = await this.prisma.mix.findFirst({
-      where: {
-        slug,
-        user: { username: { equals: username, mode: 'insensitive' } },
-      },
-      ...buildMixInclude(currentUserId),
+    const account = await findAccount(this.prisma, username, {
+      select: { id: true },
     });
+    const mix =
+      account &&
+      (await this.prisma.mix.findUnique({
+        where: { userId_slug: { userId: account.id, slug } },
+        ...buildMixInclude(currentUserId),
+      }));
     if (!mix) {
       throw new NotFoundException('Mix not found');
     }
@@ -1066,7 +1079,8 @@ export class MixesService {
   async listFavorites(userId: string, query: QueryMixesDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
-    const where = { userId, mix: filtreDeMix(query) };
+    const account = await this.accountNamed(query.username);
+    const where = { userId, mix: filtreDeMix(query, account) };
 
     const [favorites, total] = await Promise.all([
       this.prisma.favorite.findMany({

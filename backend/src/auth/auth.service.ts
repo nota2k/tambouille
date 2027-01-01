@@ -6,6 +6,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
+import { sameName } from '../users/account-by-name';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { GoogleTokenVerifier } from './google-token-verifier';
@@ -191,10 +192,10 @@ export class AuthService {
     // race left open: `@unique` on `username` only catches an identical string,
     // so an exact check let `Nelly` register next to `nelly` — two profiles a
     // reader cannot tell apart, on a column that is also the profile URL.
-    // Lookups by username stay exact (`login`, `getPublicProfile`): once no two
-    // rows differ only in case, an exact lookup is unambiguous.
+    // `findAccount` tries the exact name first, so older rows that differ only
+    // in case each keep their own page. `login` stays exact.
     const usernameTaken = await this.prisma.user.findFirst({
-      where: { username: { equals: dto.username, mode: 'insensitive' } },
+      where: { username: sameName(dto.username) },
       select: { id: true },
     });
     if (usernameTaken) {
@@ -583,7 +584,7 @@ export class AuthService {
     // variant of a name that flow refuses. The P2002 fallback below still only
     // catches an identical string — see the note there.
     const taken = await this.prisma.user.findFirst({
-      where: { username: { equals: username, mode: 'insensitive' } },
+      where: { username: sameName(username) },
     });
     if (taken) {
       throw new ConflictException('Username already in use');
