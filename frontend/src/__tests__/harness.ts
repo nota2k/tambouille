@@ -5,10 +5,12 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import type { Component } from 'vue'
 import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-router'
 import { apiClient } from '@/api/client'
+import { forgetFournee } from '@/composables/useFournee'
 import { routes } from '@/router/routes'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayerStore } from '@/stores/player'
 import type {
+  AdminFournee,
   AuthorSummary,
   AuthUser,
   Comment,
@@ -189,6 +191,25 @@ export function aPlaylist(over: Partial<Playlist> = {}): Playlist {
   }
 }
 
+export function aFournee(over: Partial<AdminFournee> = {}): AdminFournee {
+  return {
+    id: 'fo1',
+    status: 'draft',
+    startsOn: '2027-01-04',
+    endsOn: '2027-01-31',
+    number: 21,
+    layout: 'tall',
+    title: 'Sous la neige',
+    period: "Tout l'hiver",
+    color: '#2D5FA8',
+    inverted: false,
+    curator: 'la rédaction',
+    intro: 'Une phrase.',
+    mixes: ['f1', 'f2', 'f3', 'f4', 'f5'].map((id) => aMix({ id, title: `Mix ${id}` })),
+    ...over,
+  }
+}
+
 export function aComment(over: Partial<Comment> = {}): Comment {
   return {
     id: 'c1',
@@ -234,6 +255,7 @@ export function anAccount(over: Partial<AuthUser> = {}): AuthUser {
     hasGoogle: false,
     hasKeycloak: false,
     incongruesUsername: null,
+    isAdmin: false,
     ...over,
   }
 }
@@ -346,6 +368,7 @@ export function setMatchMedia(matches: boolean) {
 export function useHarness() {
   beforeEach(() => {
     api.reset()
+    forgetFournee()
     setActivePinia(createPinia())
   })
   afterEach(() => {

@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  type ApiCall,
   aMix,
   anAccount,
   aPlaylist,
@@ -133,6 +134,23 @@ describe('les lecteurs intégrés', () => {
     expect(player).toMatchObject({ currentMix: { id: 'm1' }, isPlaying: false })
     await wrapper.findAll('li button')[1]!.trigger('click')
     expect(player).toMatchObject({ currentMix: { id: 'm2' }, isPlaying: true })
+  })
+
+  it('EmbedPlaylistView enchaîne ses pages, puis s’arrête', async () => {
+    api
+      .on('GET /playlists/p1', aPlaylist({ mixesCount: 2 }))
+      .on('GET /playlists/p1/mixes', ({ params }: ApiCall) =>
+        mixPage([[aMix()], [aMix({ id: 'm2' })]][Number(params!.page) - 1] ?? [], {
+          totalPages: 2,
+        }),
+      )
+    const { player } = await render(EmbedPlaylistView, { at: '/embed/playlists/p1' })
+    player.toggle()
+    await player.advance()
+    expect(player).toMatchObject({ currentMix: { id: 'm2' }, isPlaying: true })
+    await player.advance()
+    expect(player.isPlaying).toBe(false)
+    expect(api.to('GET /mixes/random')).toHaveLength(0)
   })
 
   it('EmbedPlaylistView charge la suite à la demande, sans doubler un mix', async () => {

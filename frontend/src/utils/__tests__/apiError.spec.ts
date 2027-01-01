@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
-import { apiErrorMessage, apiErrorStatus } from '../apiError'
+import { apiErrorMessage, apiErrorStatus, apiFieldErrors } from '../apiError'
 
 /** Une erreur telle qu'axios la lève, avec le corps que l'API a renvoyé. */
 function erreurApi(data: unknown): AxiosError {
@@ -65,5 +65,42 @@ describe('apiErrorStatus', () => {
   it('rend undefined quand il n’y a pas de réponse du tout', () => {
     expect(apiErrorStatus(new Error('réseau coupé'))).toBeUndefined()
     expect(apiErrorStatus('pas une erreur')).toBeUndefined()
+  })
+})
+
+describe('apiFieldErrors', () => {
+  it('range chaque ligne « champ : phrase » sous son champ', () => {
+    const erreur = erreurApi({
+      message: [
+        'title : à remplir',
+        'color : exemple : #2D5FA8',
+        'mixIds.3 : identifiant invalide',
+      ],
+    })
+    expect(apiFieldErrors(erreur)).toEqual({
+      title: 'à remplir',
+      color: 'exemple : #2D5FA8',
+      mixIds: 'identifiant invalide',
+    })
+  })
+
+  it('lit aussi un texte seul, comme celui d’un conflit', () => {
+    expect(apiFieldErrors(erreurApi({ message: 'number : ce numéro est déjà pris' }))).toEqual({
+      number: 'ce numéro est déjà pris',
+    })
+  })
+
+  it('garde la première phrase d’un champ cité deux fois', () => {
+    expect(apiFieldErrors(erreurApi({ message: ['title : un', 'title : deux'] }))).toEqual({
+      title: 'un',
+    })
+  })
+
+  it('ne rend rien quand aucun champ n’est nommé', () => {
+    expect(apiFieldErrors(erreurApi({ message: 'Seul un brouillon se supprime' }))).toEqual({})
+    expect(apiFieldErrors(erreurApi({ message: [null, 7] }))).toEqual({})
+    expect(apiFieldErrors(erreurApi(null))).toEqual({})
+    expect(apiFieldErrors(new AxiosError('Network Error'))).toEqual({})
+    expect(apiFieldErrors(new Error('autre'))).toEqual({})
   })
 })

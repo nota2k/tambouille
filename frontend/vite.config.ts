@@ -1,9 +1,34 @@
 import { fileURLToPath, URL } from 'node:url'
 
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
+
+/**
+ * Refuse de construire le site public si un module de `src/admin/` y entre, même
+ * par un import dynamique. Seuls comptent les modules livrés : un import que
+ * l'optimisation retire n'arrive pas chez les visiteurs.
+ */
+function forbidAdminModules(): Plugin {
+  const source = fileURLToPath(new URL('./src/', import.meta.url))
+
+  return {
+    name: 'tambouille:forbid-admin-modules',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const found = Object.values(bundle)
+        .flatMap((file) => (file.type === 'chunk' ? file.moduleIds : []))
+        .filter((id) => id.includes(`${source}admin/`))
+        // Un `.vue` donne plusieurs modules, distingués après le `?`.
+        .map((id) => `src/${id.split('?')[0]!.split(source)[1]}`)
+      if (found.length > 0) {
+        this.error(`Le site public contient du code du backoffice : ${[...new Set(found)].join(', ')}`)
+      }
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -11,6 +36,7 @@ export default defineConfig({
     vue(),
     vueDevTools(),
     tailwindcss(),
+    forbidAdminModules(),
   ],
   resolve: {
     alias: {
@@ -35,6 +61,7 @@ export default defineConfig({
       VITE_GOOGLE_CLIENT_ID: 'google-client-test',
       VITE_KEYCLOAK_ISSUER: 'https://realm.test/realms/club',
       VITE_KEYCLOAK_CLIENT_ID: 'tambouille-test',
+      VITE_SITE_URL: 'https://site.test',
     },
     environmentOptions: {
       // Aucun test ne doit sortir sur le réseau : ni script tiers, ni iframe.

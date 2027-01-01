@@ -7,10 +7,10 @@ import source from '@/content/elsewhere.md?raw'
 const playerStore = usePlayerStore()
 
 /**
- * Le fichier est embarqué au build, comme les fournées. Un fichier fautif est
- * écarté avec son chemin plutôt que de faire tomber toutes les pages : l'encart
- * vit sous chacune d'elles, une exception ici emporterait le site entier. La CI
- * est censée l'avoir arrêté avant (`elsewhere.spec.ts`).
+ * Le fichier est embarqué au build. Un fichier fautif est écarté avec son
+ * chemin plutôt que de faire tomber toutes les pages : l'encart vit sous chacune
+ * d'elles, une exception ici emporterait le site entier. La CI est censée
+ * l'avoir arrêté avant (`elsewhere.spec.ts`).
  */
 const list = computed<ElsewhereList | null>(() => {
   try {

@@ -9,7 +9,7 @@ const rule = computed(() => `color-mix(in srgb, ${props.zone.ink} 30%, transpare
 
 /**
  * Les blocs qui tiennent la place du texte. Assez visibles pour qu'on lise une
- * carte en train d'arriver, assez discrets pour ne pas passer pour du contenu.
+ * carte à remplir, assez discrets pour ne pas passer pour du contenu.
  *
  * 20 % et non 12 : sur l'aplat de saison, l'encre est blanche et douze pour
  * cent de blanc sur du bleu ne se distinguent pas du fond. Une bande vide se
@@ -19,12 +19,11 @@ const bloc = computed(() => `color-mix(in srgb, ${props.zone.ink} 20%, transpare
 </script>
 
 <template>
-  <!-- La carte avant ses données. Elle reprend au pixel la boîte de
-       `FourneeMixCard` — mêmes marges, même format de pochette, même bouton en
-       bas — parce que sa seule raison d'être est de réserver exactement la
-       hauteur que la vraie prendra. Deux lignes de titre et non une : c'est ce
-       que la plupart des titres occupent, et réserver au plus court rendrait le
-       saut qu'on cherche à supprimer.
+  <!-- L'emplacement d'un mix encore à choisir, dans l'aperçu de l'éditeur
+       seulement. Il reprend la boîte de `FourneeMixCard` — mêmes marges, même
+       format de pochette, même bouton en bas — pour que le bandeau ait déjà
+       l'allure qu'il aura complet. Deux lignes de titre et non une : c'est ce
+       que la plupart des titres occupent.
 
        `aria-hidden` : il n'y a rien à annoncer, et un lecteur d'écran qui
        énumérerait cinq cartes vides desservirait ce qu'il décrit. -->

@@ -2,7 +2,7 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { mixCredit } from '@/composables/useMixCredit'
 import { apiErrorMessage } from '@/utils/apiError'
-import { mediaUrl } from '@/utils/media'
+import { coverSrc } from '@/utils/media'
 import { fetchAllPlaylistMixes, moveMixInPlaylist } from '@/utils/playlists'
 import type { Mix } from '@/types'
 
@@ -133,15 +133,13 @@ onMounted(load)
           index + 1
         }}</span>
         <img
-          v-if="mix.coverUrl"
-          :src="mediaUrl(mix.coverUrl)"
+          :src="coverSrc(mix.coverUrl)"
           loading="lazy"
           decoding="async"
           draggable="false"
           class="h-11 w-11 shrink-0 object-cover max-sm:hidden"
           alt=""
         />
-        <span v-else class="h-11 w-11 shrink-0 bg-tambouille-surface-hover max-sm:hidden"></span>
         <span class="min-w-0 flex-1">
           <span class="block truncate font-bold">{{ mix.title }}</span>
           <span class="block truncate text-xs text-tambouille-muted">{{

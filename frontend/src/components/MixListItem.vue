@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { usePlayerStore } from '@/stores/player'
-import { mediaSrcset, mediaUrl } from '@/utils/media'
-import { mixRoute, playlistRoute } from '@/utils/routes'
+import { usePlayerStore, type MixList } from '@/stores/player'
+import { coverSrc, mediaSrcset } from '@/utils/media'
+import { mixCreditRoute, mixRoute, playlistRoute, tagRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
 import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
@@ -24,6 +24,8 @@ const props = defineProps<{
   showPublished?: boolean
   /** Dans « Chez tes abonnements » : la playlist suivie qui amène ce mix ici. */
   via?: PlaylistVia | null
+  /** La liste où la lecture continue après ce mix. */
+  list?: MixList
 }>()
 const playerStore = usePlayerStore()
 
@@ -64,19 +66,11 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
       <!-- `hover:` et non `group-hover:`, comme sur les cartes : chaque partie
            de la ligne répond à son propre survol. -->
       <CoverImage
-        :src="mediaUrl(mix.coverUrl)"
+        :src="coverSrc(mix.coverUrl)"
         :srcset="mediaSrcset(mix.coverUrl)"
         sizes="(min-width: 640px) 188px, 122px"
         img-class="transition duration-200 hover:brightness-110"
-      >
-        <template #vide>
-          <div class="flex h-full w-full items-center justify-center text-tambouille-faint">
-            <svg viewBox="0 0 24 24" class="h-7 w-7 fill-current">
-              <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z" />
-            </svg>
-          </div>
-        </template>
-      </CoverImage>
+      />
     </div>
 
     <div class="min-w-0 flex-1">
@@ -108,17 +102,12 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
       <!-- Auteur, durée, nombre de morceaux : la ligne que la maquette réclamait. -->
       <p class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-sm text-tambouille-muted">
         <span class="artiste">
-          <!-- Sans artiste distinct, `primary` EST le compte : c'est alors lui
-               qui mène au profil. Avec un artiste, `primary` est un champ libre
-               qui ne désigne aucun compte. -->
-          <RouterLink
-            v-if="!credit.secondary"
-            :to="profileRoute"
-            class="relative z-10 font-bold hover:underline"
-          >
+          <!-- Un artiste ou une radio mène à tous ses mix ; sans artiste
+               distinct, `primary` EST le compte et mène au profil — voir
+               `mixCreditRoute`. -->
+          <RouterLink :to="mixCreditRoute(mix)" class="relative z-10 font-bold hover:underline">
             {{ credit.primary }}
           </RouterLink>
-          <span v-else class="font-bold">{{ credit.primary }}</span>
           <span v-if="credit.secondary" class="text-tambouille-muted">
             — importé par
             <RouterLink :to="profileRoute" class="relative z-10 font-bold hover:underline">
@@ -162,7 +151,7 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
         </template>
       </p>
 
-      <WaveformPlayer :mix="mix" class="relative z-10 mt-2" />
+      <WaveformPlayer :mix="mix" :list="list" class="relative z-10 mt-2" />
       <!--
         Les trois mêmes commandes que sur la page d'un mix et sur les cartes,
         sous la forme d'onde et alignées à droite.
@@ -184,7 +173,9 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
              ce dernier n'est pas une classe Tailwind, et les tags ne
              revenaient donc jamais à la ligne. -->
         <div class="flex min-w-0 flex-wrap gap-1">
-          <span v-for="tag in visibleTags" :key="tag" class="tb-tag">{{ tag }}</span>
+          <RouterLink v-for="tag in visibleTags" :key="tag" :to="tagRoute(tag)" class="tb-tag">{{
+            tag
+          }}</RouterLink>
         </div>
         <div class="flex shrink-0 items-center gap-2">
           <FavoriteButton :mix="mix" />

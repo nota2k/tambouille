@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "run-p type-check \"build-only {@}\" --",
+    "dev:admin": "vite --config vite.admin.config.ts",
+    "build": "run-p type-check build-only build-admin && node scripts/check-builds.mjs",
     "preview": "vite preview",
     "build-only": "vite build",
+    "build-admin": "vite build --config vite.admin.config.ts",
     "type-check": "vue-tsc --build",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",

@@ -87,7 +87,7 @@ function fitPage(page?: string): string | null {
 }
 
 /** Une durée absurde vaut une durée inconnue, que le site sait afficher. */
-function fitDuration(seconds?: number): number | null {
+export function fitDuration(seconds?: number): number | null {
   const rounded = Math.round(seconds ?? 0);
   return rounded >= 1 && rounded <= MIX_LIMITS.durationSec ? rounded : null;
 }
@@ -128,6 +128,14 @@ export function parseTracklist(tracklist?: string): TracklistEntryInput[] {
     throw new BadRequestException('tracklist must be valid JSON');
   }
   return cleanTracklist(raw);
+}
+
+/**
+ * Le rang de chaque morceau, à écrire avec lui. Sans lui, la base rend dans un
+ * ordre quelconque les morceaux qui partagent un minutage.
+ */
+export function withPositions(tracklist: TracklistEntryInput[]) {
+  return tracklist.map((entry, position) => ({ ...entry, position }));
 }
 
 function cleanTracklist(raw: unknown): TracklistEntryInput[] {

@@ -13,6 +13,8 @@ import { SeoModule } from './seo/seo.module';
 import { VeilleModule } from './veille/veille.module';
 import { IncongruesModule } from './incongrues/incongrues.module';
 import { StoredFilesModule } from './stored-files/stored-files.module';
+import { FourneesModule } from './fournees/fournees.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { StoredFilesModule } from './stored-files/stored-files.module';
     SeoModule,
     VeilleModule,
     IncongruesModule,
+    FourneesModule,
+    AdminModule,
   ],
 })
 export class AppModule {}

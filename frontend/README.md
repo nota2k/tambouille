@@ -35,6 +35,18 @@ npm install
 npm run dev
 ```
 
+### Le backoffice
+
+Un second site, dont le code vit dans `src/admin/` et la page d'entrée dans `admin/`.
+Ses réglages sont dans le [README racine](../README.md#backoffice).
+
+```sh
+npm run dev:admin
+```
+
+Il partage avec le site des composants, des stores et le client d'API. Le site public ne
+doit rien importer de `src/admin/` : la construction s'arrête sinon.
+
 ### Type-Check, Compile and Minify for Production
 
 ```sh

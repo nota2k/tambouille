@@ -11,7 +11,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { MixesService, toMixResponse } from './mixes.service';
+import { MixesService, filtreDeMix, toMixResponse } from './mixes.service';
 import { assertExactlyOneAudioSource } from './mix-entry';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemoryFileStore, storedFilesOn } from '../../test/memory-file-store';
@@ -252,6 +252,21 @@ describe('MixesService', () => {
       expect(enregistre()).not.toHaveProperty('sourceLabel');
     });
 
+    it('garde le rang des morceaux sans minutage', async () => {
+      const sansMinutage = ['C', 'A', 'B'].map((title) => ({
+        artist: '',
+        title,
+        timecodeSec: 0,
+      }));
+      await service.createFromImport(USER_ID, {
+        ...IMPORT,
+        tracklist: sansMinutage,
+      });
+      expect(enregistre().tracklist).toEqual({
+        create: sansMinutage.map((entry, position) => ({ ...entry, position })),
+      });
+    });
+
     it('importe la pochette distante et la passe en clé R2', async () => {
       coverImport.resolveCoverUrl.mockResolvedValue('covers/importee.webp');
       await service.createFromImport(USER_ID, IMPORT);
@@ -403,8 +418,18 @@ describe('MixesService', () => {
           data: expect.objectContaining({
             tracklist: {
               create: [
-                { artist: '', title: 'Jingle Ouïedire', timecodeSec: 0 },
-                { artist: 'Los Chichos', title: '', timecodeSec: 40 },
+                {
+                  artist: '',
+                  title: 'Jingle Ouïedire',
+                  timecodeSec: 0,
+                  position: 0,
+                },
+                {
+                  artist: 'Los Chichos',
+                  title: '',
+                  timecodeSec: 40,
+                  position: 1,
+                },
               ],
             },
           }) as unknown,
@@ -1298,6 +1323,30 @@ describe('MixesService', () => {
       );
     });
 
+    it('cherche aussi dans la tracklist, nom ou titre du morceau', () => {
+      const [search] = filtreDeMix({ q: 'kraftwerk', page: 1, limit: 20 })
+        .AND as { OR: unknown[] }[];
+
+      const match = { contains: 'kraftwerk', mode: 'insensitive' };
+      expect(search.OR).toContainEqual({
+        tracklist: { some: { OR: [{ artist: match }, { title: match }] } },
+      });
+    });
+
+    it('ne garde que les mix d’un artiste, au nom exact et sans la casse', () => {
+      // Égalité et non `contains` : suivre le lien « Dub » ne doit pas ramener
+      // « Dubstep Radio ».
+      const query = { artist: ' The Brain Radioshow ', page: 1, limit: 20 };
+      expect(filtreDeMix(query).AND).toContainEqual({
+        artist: { equals: 'The Brain Radioshow', mode: 'insensitive' },
+      });
+    });
+
+    it('un artiste réduit à des espaces ne filtre rien', () => {
+      const { AND } = filtreDeMix({ artist: '   ', page: 1, limit: 20 });
+      expect(AND.some((clause) => 'artist' in clause)).toBe(false);
+    });
+
     it('cherche aussi dans l’artiste, sans tenir compte de la casse', async () => {
       prisma.mix.findMany.mockResolvedValue([]);
       prisma.mix.count.mockResolvedValue(0);
@@ -1839,5 +1888,91 @@ describe('MixesService — favoris, écoutes récentes, adresses et tags', () =>
     ];
     expect(sql.join('')).not.toContain(USER_ID);
     expect(valeurs).toEqual([USER_ID]);
+  });
+});
+
+describe('les gestes d’un administrateur', () => {
+  const PAGE = 'https://www.musiques-incongrues.net/d/15653-badd-block-mix-2';
+  const owned = {
+    id: MIX_ID,
+    userId: 'owner',
+    audioUrl: AUDIO_KEY,
+    coverUrl: 'covers/abcd.jpg',
+    sourceType: null,
+    sourceRef: null,
+    sourcePageUrl: PAGE,
+  };
+  let prisma: ReturnType<typeof createPrismaMock>;
+  let store: MemoryFileStore;
+  let service: MixesService;
+
+  beforeEach(() => {
+    prisma = createPrismaMock();
+    prisma.mix.findUnique.mockResolvedValue(owned);
+    prisma.mix.update.mockResolvedValue(mixRow({ userId: 'owner' }));
+    store = new MemoryFileStore();
+    service = new MixesService(
+      prisma as unknown as PrismaService,
+      createCoverImportMock() as unknown as CoverImportService,
+      storedFilesOn(prisma, store),
+    );
+  });
+
+  it('updateAsAdmin modifie le mix d’un autre', async () => {
+    await service.updateAsAdmin(MIX_ID, USER_ID, { title: 'Corrigé' });
+
+    // Ni `userId` ni `slug` : le mix garde son titulaire et son adresse.
+    expect(callArg(prisma.mix.update)).toMatchObject({
+      where: { id: MIX_ID },
+      data: { title: 'Corrigé' },
+    });
+    expect(
+      Object.keys((callArg(prisma.mix.update) as { data: object }).data),
+    ).toEqual(['title']);
+  });
+
+  it('removeAsAdmin garde la trace au nom du titulaire', async () => {
+    await expect(service.removeAsAdmin(MIX_ID)).resolves.toEqual({
+      id: MIX_ID,
+      userId: 'owner',
+    });
+
+    expect(prisma.deletedSource.upsert).toHaveBeenCalledWith({
+      where: { userId_sourcePageUrl: { userId: 'owner', sourcePageUrl: PAGE } },
+      create: { userId: 'owner', sourcePageUrl: PAGE },
+      update: {},
+    });
+  });
+
+  it('removeAsAdmin efface l’audio et la pochette, après la suppression', async () => {
+    const erase = vi.spyOn(store, 'delete');
+
+    await service.removeAsAdmin(MIX_ID);
+
+    expect(erase).toHaveBeenCalledWith([AUDIO_KEY, 'covers/abcd.jpg']);
+    expect(erase.mock.invocationCallOrder[0]).toBeGreaterThan(
+      prisma.mix.delete.mock.invocationCallOrder[0],
+    );
+  });
+
+  it.each([
+    ['updateAsAdmin', () => service.updateAsAdmin(MIX_ID, USER_ID, {})],
+    ['removeAsAdmin', () => service.removeAsAdmin(MIX_ID)],
+    ['assertExists', () => service.assertExists(MIX_ID)],
+  ])('%s répond 404 pour un mix absent', async (_name, call) => {
+    prisma.mix.findUnique.mockResolvedValue(null);
+
+    await expect(call()).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.mix.update).not.toHaveBeenCalled();
+    expect(prisma.mix.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['update', () => service.update(MIX_ID, USER_ID, { title: 'x' })],
+    ['remove', () => service.remove(MIX_ID, USER_ID)],
+  ])('%s refuse toujours un autre compte', async (_name, call) => {
+    await expect(call()).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.mix.update).not.toHaveBeenCalled();
+    expect(prisma.mix.delete).not.toHaveBeenCalled();
   });
 });

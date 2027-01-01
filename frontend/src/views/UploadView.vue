@@ -3,9 +3,9 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiClient } from '@/api/client'
 import { formatDuration, formatTime } from '@/utils/time'
-import { buildTracklist, type TrackRow } from '@/utils/tracklist'
+import { buildTracklist, toRows, type TrackRow } from '@/utils/tracklist'
 import { mixRoute } from '@/utils/routes'
-import { mediaUrl } from '@/utils/media'
+import { coverSrc } from '@/utils/media'
 import TracklistEditor from '@/components/TracklistEditor.vue'
 import MixAudioPreview from '@/components/MixAudioPreview.vue'
 import TagsField from '@/components/TagsField.vue'
@@ -132,14 +132,7 @@ function applyImport(mix: MixImport) {
   artist.value = mix.artist ?? ''
   description.value = mix.description
   tags.value = mix.tags.join(', ')
-  trackRows.value =
-    mix.tracklist.length > 0
-      ? mix.tracklist.map((entry) => ({
-          timecode: formatTime(entry.timecodeSec),
-          artist: entry.artist,
-          title: entry.title,
-        }))
-      : [{ timecode: '', artist: '', title: '' }]
+  trackRows.value = toRows(mix.tracklist)
   coverSourceUrl.value = mix.coverSourceUrl ?? null
   importedDurationSec.value = mix.durationSec ?? null
   importedPublishedAt.value = mix.publishedAt ?? null
@@ -595,8 +588,7 @@ async function onSubmit() {
               class="mt-6 flex max-w-prose items-start gap-4 border-2 border-tambouille-accent bg-tambouille-accent-wash p-5"
             >
               <img
-                v-if="doublon.coverUrl"
-                :src="mediaUrl(doublon.coverUrl)"
+                :src="coverSrc(doublon.coverUrl)"
                 alt=""
                 class="h-20 w-20 shrink-0 object-cover"
               />

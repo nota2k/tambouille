@@ -9,16 +9,18 @@ migrations Prisma.
 
 ## Comment une version arrive en production
 
-Fusionner sur `main` ne met rien en ligne. **La production est une version, plus
-les fournées de `main`** ([ADR-0002 locale, livraison par version](../docs/adr/local/ADR-0002-livraison-par-version.md)).
+Fusionner sur `main` ne met rien en ligne. **La production est une version, et rien
+ne s'y ajoute** ([ADR-0003 locale, livraison par version seule](../docs/adr/local/ADR-0003-livraison-par-version-seule.md),
+proposée, qui remplacerait l'[ADR-0002, livraison par version](../docs/adr/local/ADR-0002-livraison-par-version.md)).
+Un déclenchement manuel peut toutefois y mettre une autre référence.
 
 | Pour                          | Faire                                                                                                                       |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | publier ce qui attend         | fusionner la proposition « version X.Y.Z », que release-please tient à jour                                                 |
-| publier une fournée           | la pousser sur `main` : elle part seule, sur la version en ligne                                                            |
+| publier une fournée           | Réglages → « Fournées », avec un compte administrateur : aucun déploiement                                                  |
 | corriger en urgence           | fusionner le correctif, puis la proposition de version                                                                      |
 | corriger sans le reste        | tirer une branche de l'étiquette en ligne, corriger, la donner à `ref`, puis fusionner aussi le correctif dans `main`       |
-| revenir en arrière            | _Actions › CI › Run workflow_, avec l'étiquette précédente dans `ref`                                                       |
+| revenir en arrière            | _Actions › CI › Run workflow_, depuis `main`, avec l'étiquette précédente dans `ref`                                        |
 | savoir ce qui tourne en ligne | ouvrir <https://tambouille.pantagruweb.club/version.txt>                                                                    |
 
 Un correctif parti par une branche et pas encore dans `main` disparaît à la
@@ -30,15 +32,16 @@ chaque mise à jour. Il faut le droit d'écriture sur le dépôt.
 
 ```
 push sur main ──▶ backend · frontend · e2e          les trois vérifications
-                    │
+                  construire                        en même temps, pour une version :
+                    │                                 assemble (deploy/version.sh), construit
+                    │                                 les deux paquets, garde l'archive
                     ▼  needs
               release              tient la proposition de version,
                     │              crée l'étiquette si elle est fusionnée
-                    ▼  si une version est créée, ou une fournée touchée
+                    ▼  si une version est créée, ou par Run workflow
               deploy
                     │
-     assemble la version et les fournées de main (deploy/version.sh)
-     construit les deux paquets sur le runner
+     reprend l'archive de `construire`, y écrit version.txt
                     │
      tar czf - (artefacts + deploy/plesk-deploy.sh)
                     │
@@ -50,13 +53,15 @@ push sur main ──▶ backend · frontend · e2e          les trois vérificat
                     │               npm ci --omit=dev DANS l'archive (si le verrou a changé)
                     │               vérifie le .env du serveur  (s'arrête s'il est refusé)
                     │               prisma migrate deploy   (s'arrête s'il échoue)
-                    │               remplace dist, generated, fournees
+                    │               remplace prisma, dist, generated
                     │               échange node_modules    (un mv)
                     │               remplace le front dans httpdocs
+                    │               puis le backoffice  (avertit, sans s'arrêter)
                     │               touch tmp/restart.txt
                     │◀──── code de sortie du script ─┘
                     │
      vérifie que l'API et le site répondent, et version.txt
+     puis le backoffice  (avertit, sans faire échouer)
 ```
 
 Le serveur est un Plesk mutualisé (pastis-hosting). Tambouille y a son propre
@@ -103,13 +108,26 @@ recopier en `~/bin/tambouille-deploy-entry.sh` (mode 700).
 | ------ | --------------------------------------------------------------------------------------------------------------------------- |
 | `ref`  | Déploie une étiquette, une branche ou un commit. **C'est le retour arrière**. Vide, redéploie la dernière version           |
 
-Les trois vérifications testent la même référence que celle déployée, et les
-fournées de `main` y sont posées. Deux limites au retour arrière :
+Les trois vérifications testent la même référence que celle déployée.
+
+**Toujours lancer depuis `main`, et choisir la version dans `ref`.** Deux autres
+gestes semblent équivalents, et ne marchent pas pour la v0.6.0 et les versions d'avant :
+
+- choisir l'ancienne étiquette dans le sélecteur de branche de GitHub ;
+- relancer l'ancienne exécution qui avait publié cette version.
+
+Tous deux emploient l'ancien workflow, qui prend les fournées dans les fichiers de
+`main`, où elles ne sont plus. S'il envoie une archive, elle est incomplète et le
+serveur la refuse : la production ne bouge pas.
+
+Trois limites au retour arrière :
 
 - **Les migrations ne reviennent pas.** Redéployer un ancien commit remet
   l'ancien code sur le schéma actuel. Sûr tant que les migrations ne font
   qu'ajouter ; pour une migration qui retire ou renomme, prévoir le retour à
   la main.
+- **Les fournées récentes disparaissent de l'affichage** en revenant à la v0.6.0 ou
+  avant : ces versions lisent leurs propres fichiers. Rien n'est perdu en base.
 - **Un commit antérieur au passage à Plesk ne se déploie pas** : il ne contient
   pas `deploy/plesk-deploy.sh`. Le point d'entrée le refuse sans rien toucher.
 
@@ -284,28 +302,69 @@ source sans créer deux fois le même mix. Un mix supprimé ne revient pas, puis
 Un mix arrivé par ce chemin porte `importedAutomatically`. Il ne bloque pas les autres
 comptes : l'auteur de l'émission peut toujours publier son épisode.
 
-## Les fournées, côté backend
+## Les fournées et leurs administrateurs
 
-Le flux `/api/fournees/:numero/rss` lit les fichiers markdown de fournée. Ils
-vivent dans `frontend/src/content/fournees/`, où le frontend les embarque à son
-build ; le déploiement en dépose une copie dans `backend/fournees/`, puisque
-`frontend/dist` ne les contient pas sous forme de fichiers.
+Les fournées vivent en base. Un administrateur les compose et les publie dans
+Réglages → « Fournées ». Les autres comptes ne voient pas cette section, et l'API
+leur refuse ses routes. Une publication ou une correction se voit à la visite
+suivante, sans déploiement.
 
-`FOURNEES_DIR` dit au backend où les chercher. Sans elle, il cherche à côté du
-dépôt (`../frontend/src/content/fournees`), ce qui est juste en local et faux en
-production, où il faut donc renseigner :
+**La base est la seule copie des fournées : il faut donc la sauvegarder.** Ce dépôt
+ne décrit aucune sauvegarde. Vérifier qu'il en existe une avant de compter dessus.
+
+| État      | Accueil            | Flux `/api/fournees/:numero/rss` |
+| --------- | ------------------ | -------------------------------- |
+| Brouillon | non                | 404                              |
+| Publiée   | pendant ses dates  | oui, même hors dates             |
+| En veille | non                | oui                              |
+
+Le droit d'administrer se donne sur le serveur, et par aucune route. En root, depuis
+le dossier de l'API :
 
 ```
-FOURNEES_DIR=/home/bane2718/tambouille/backend/fournees
+sudo -u tambouille /opt/plesk/node/22/bin/node dist/src/scripts/set-admin.js <compte>
 ```
 
-Un dossier absent ne fait pas tomber l'API : `readFournees` rend une liste vide,
-seul le flux de fournée répond alors 404, et les trois autres continuent de
-servir.
+Ajouter `--revoke` pour le retirer. L'API relit ce droit à chaque appel : le retrait
+vaut aussitôt. En local, la commande est `npm run admin:set -- <compte>`.
 
-`R2_PUBLIC_URL` est l'autre variable neuve : le backend ne stocke que des clés
-d'objet, et c'est elle qui les rend absolues dans les `enclosure`. Sa valeur est
-celle de `VITE_R2_PUBLIC_URL` côté frontend.
+**Garder `FOURNEES_DIR` dans le `.env` du serveur** tant qu'un retour à la v0.6.0 ou
+avant reste possible. La version actuelle l'ignore, mais l'ancien flux RSS la lit.
+
+## Le backoffice
+
+Le droit d'administrer ouvre les fournées et le [backoffice](../README.md#backoffice).
+Il se donne avec la commande ci-dessus. Les routes `/api/admin/*` permettent :
+
+| Sur | Ce qu'un administrateur peut faire |
+| --- | --- |
+| un compte | corriger le nom affiché et la bio, retirer la photo ou la bannière, le supprimer |
+| un mix | le corriger comme son titulaire, relire sa source, le supprimer |
+| le site | lire les statistiques |
+
+Un compte administrateur ne se supprime pas par ces routes. Aucune ne modifie le droit
+d'administrer, l'adresse mail ou le nom d'utilisateur.
+
+Une suppression est définitive. Elle laisse une ligne au journal de l'API, sur la sortie
+standard du processus, sans adresse mail :
+
+```
+suppression admin=<identifiant> nature=<mix|compte> id=<identifiant> titulaire=<nom d'utilisateur>
+```
+
+Le titulaire sans nom d'utilisateur est désigné par son identifiant. Pour retrouver une
+suppression, chercher `suppression admin=` dans ce journal. Ce dépôt ne dit pas où
+Passenger le range : le vérifier sur le serveur avant d'en avoir besoin.
+
+`ADMIN_URL`, dans le `.env` du serveur, autorise le sous-domaine à appeler l'API. Son
+dossier, `admin-tambouille.pantagruweb.club`, reçoit `frontend/dist-admin`. S'il manque ou
+ne s'écrit pas, le déploiement avertit et continue. Les réglages à faire une fois sont
+dans le [README racine](../README.md#à-faire-une-fois-sur-le-serveur).
+
+## L'adresse publique des fichiers
+
+Le backend ne stocke que des clés d'objet. C'est `R2_PUBLIC_URL` qui les rend
+absolues dans les `enclosure`. Sa valeur est celle de `VITE_R2_PUBLIC_URL` côté frontend.
 
 ## Images : tout entre, du WebP sort
 
@@ -400,6 +459,42 @@ Relancé, le script saute les épisodes de même titre et de même date déjà d
 Il affiche l'adresse de chaque mix créé. S'il crée la playlist, elle est rangée par date.
 `--channel` reste accepté à la place de `--playlist`.
 
+### Importer toute une source
+
+`src/scripts/import-source.ts` crée un mix par épisode que liste une adresse : un site, une
+émission, un flux. L'audio reste chez la source, sauf avec `--copy-audio`, qui le
+copie sur R2. L'adresse de la page passe alors dans la description. **Il ne fait rien sans
+`--apply`** : à blanc, il lit chaque épisode et affiche ce qu'il créerait. En root sur le serveur, depuis le
+dossier de l'API :
+
+```
+sudo -u tambouille /opt/plesk/node/22/bin/node dist/src/scripts/import-source.js \
+  --url=https://emissionzero.be/ \
+  --user=compte --playlist="Emission Zéro" --copy-audio --limit=3 \
+  --cover=https://tambouille.pantagruweb.club/pochette-emission-zero.png
+```
+
+`--cover`, un fichier ou une adresse https, habille la playlist créée et les épisodes sans
+pochette.
+
+Relancé, il ne recrée pas un mix que le compte a déjà : il le range dans la playlist, et
+son audio reste où il est.
+
+### Retrouver les durées manquantes
+
+`src/scripts/backfill-durations.ts` remplit la durée des mix qui n'en ont pas. Mixcloud la
+donne par son API. Un mp3 l'annonce dans son en-tête, ou se mesure si son débit est
+constant. **Il n'écrit rien sans `--apply`.** En root sur le serveur, depuis le dossier de
+l'API :
+
+```
+sudo -u tambouille /opt/plesk/node/22/bin/node dist/src/scripts/backfill-durations.js
+sudo -u tambouille /opt/plesk/node/22/bin/node dist/src/scripts/backfill-durations.js --apply
+```
+
+Il finit par la liste des mix sans durée retrouvée, dont tous ceux de SoundCloud. Un mp3
+déposé à la main arrive sans durée : relancer le script la pose.
+
 ### Reprendre les images déjà stockées
 
 `src/scripts/backfill-webp.ts` convertit l'existant : les pochettes de mix, les
@@ -440,6 +535,8 @@ binaire de la plateforme au déploiement, comme pour toute autre dépendance.
 ## Ce qui reste manuel
 
 - Ajouter une variable d'environnement en production.
+- Donner ou retirer le droit d'administrer.
+- Sauvegarder la base.
 - Tout ce qui touche à Plesk : la clé bridée et son point d'entrée, les droits
   du dossier, la version de Node de l'appli.
 - Générer `INCONGRUES_WEBHOOK_SECRET` et déclarer le webhook côté Flarum, voir

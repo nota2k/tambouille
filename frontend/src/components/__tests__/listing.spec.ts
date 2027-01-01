@@ -11,13 +11,11 @@ import {
   render,
   useHarness,
 } from '@/__tests__/harness'
-import type { Fournee } from '@/types'
 import { reinitialiserPourTest } from '@/composables/useTransitionDePage'
 import AvatarStack from '../AvatarStack.vue'
 import CoverImage from '../CoverImage.vue'
 import EcoutezAilleurs from '../EcoutezAilleurs.vue'
 import FeedLink from '../FeedLink.vue'
-import FourneeBanner from '../FourneeBanner.vue'
 import MixAudioPreview from '../MixAudioPreview.vue'
 import MixGrid from '../MixGrid.vue'
 import MixListItem from '../MixListItem.vue'
@@ -83,56 +81,24 @@ describe('les cartes de mix', () => {
 })
 
 describe('CoverImage', () => {
-  it('montre l’emplacement vide sans image, puis charge celle qui arrive', async () => {
-    const { wrapper } = await render(CoverImage, { slots: { vide: 'rien' } })
-    expect(wrapper.text()).toBe('rien')
-
-    await wrapper.setProps({ src: 'https://media.test/a.webp', priority: true })
+  it('charge l’image tout de suite quand elle est prioritaire, et suit celle qui la remplace', async () => {
+    const { wrapper } = await render(CoverImage, {
+      props: { src: 'https://media.test/a.webp', priority: true },
+    })
     const img = wrapper.get('img')
     expect(img.attributes('loading')).toBe('eager')
     await img.trigger('load')
     await img.trigger('error')
-    expect(wrapper.text()).toBe('')
+    await wrapper.setProps({ src: 'https://media.test/b.webp' })
+    expect(img.attributes('src')).toBe('https://media.test/b.webp')
   })
-})
 
-describe('la fournée', () => {
-  const fournee: Fournee = {
-    layout: 'large',
-    number: 3,
-    period: "TOUT L'HIVER",
-    title: 'Trois mots max',
-    intro: 'Une phrase.',
-    color: '#2D5FA8',
-    curator: 'la rédaction',
-    mixes: [mix, imported],
-  }
-
-  it.each([{ layout: 'large' }, { layout: 'tall' }, { layout: 'tall', inverted: true }] as const)(
-    'enfourne le premier mix (%o)',
-    async (over) => {
-      const { wrapper, player, click } = await render(FourneeBanner, {
-        props: { fournee: { ...fournee, ...over } },
-      })
-      expect(wrapper.get('section').attributes('aria-label')).toContain('La fournée n°3')
-      await click('Tout enfourner — 2 h')
-      expect(player.currentMix?.id).toBe('m1')
-      await click('Lire')
-      expect(player.currentMix?.id).toBe('m2')
-    },
-  )
-
-  it.each(['large', 'tall'] as const)(
-    'garde la place des mix pas encore là (%s)',
-    async (layout) => {
-      const { wrapper, player, click } = await render(FourneeBanner, {
-        props: { fournee: { ...fournee, layout, mixes: [] } },
-      })
-      expect(wrapper.findAll('li').length).toBeGreaterThan(0)
-      await click('Tout enfourner')
-      expect(player.currentMix).toBeNull()
-    },
-  )
+  it('une carte sans pochette montre l’image de remplacement, sans srcset', async () => {
+    const { wrapper } = await render(MixGrid, { props: { mixes: [aMix({ coverUrl: null })] } })
+    const img = wrapper.get('img')
+    expect(img.attributes('src')).toContain('placeholder')
+    expect(img.attributes('srcset')).toBeUndefined()
+  })
 })
 
 describe('les comptes et les playlists', () => {
@@ -313,6 +279,12 @@ describe('les champs du formulaire de dépôt', () => {
   })
 })
 
+/** jsdom ne met rien en page : la largeur utile y vaut toujours zéro. */
+function setWindowWidth(width: number) {
+  vi.stubGlobal('innerWidth', width)
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
+}
+
 describe('le décor', () => {
   it('EcoutezAilleurs coupe la lecture avant de partir ailleurs', async () => {
     const { wrapper, player } = await render(EcoutezAilleurs)
@@ -336,6 +308,7 @@ describe('le décor', () => {
 
   it('TraitsLateraux suit le défilement, sauf si le mouvement est réduit', async () => {
     const media = setMatchMedia(false)
+    setWindowWidth(1456)
     vi.stubGlobal('scrollY', 100)
     const { wrapper } = await render(TraitsLateraux)
     const shift = () => wrapper.get('img').element.parentElement!.parentElement!.style.transform
@@ -346,5 +319,17 @@ describe('le décor', () => {
     onPreference({ matches: true })
     await flushPromises()
     expect(shift()).not.toContain('-35px')
+  })
+
+  it('TraitsLateraux s’efface quand la marge est trop étroite', async () => {
+    setMatchMedia(false)
+    setWindowWidth(1456)
+    const { wrapper } = await render(TraitsLateraux)
+    expect(wrapper.findAll('img')).toHaveLength(20)
+
+    setWindowWidth(1300)
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(wrapper.findAll('img')).toHaveLength(0)
   })
 })

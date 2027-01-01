@@ -90,6 +90,7 @@ import {
   fileFilterByField,
   fileFilterFor,
   getBufferFromR2,
+  getRangeFromR2,
 } from './upload.utils';
 
 describe('deleteFromR2', () => {
@@ -434,6 +435,30 @@ describe('la lecture d’un objet', () => {
     send.mockResolvedValue({});
     await expect(getBufferFromR2('covers/a.webp')).rejects.toThrow(
       'covers/a.webp',
+    );
+  });
+
+  it('ne redescend que l’extrait demandé, et dit le poids du fichier', async () => {
+    send.mockResolvedValue({
+      ContentRange: 'bytes 10-11/5000',
+      Body: {
+        transformToByteArray: () => Promise.resolve(new Uint8Array([1, 2])),
+      },
+    });
+    await expect(getRangeFromR2('audio/a.mp3', 10, 2)).resolves.toEqual({
+      bytes: Buffer.from([1, 2]),
+      size: 5000,
+    });
+    expect((callArg(send) as { input: unknown }).input).toMatchObject({
+      Key: 'audio/a.mp3',
+      Range: 'bytes=10-11',
+    });
+  });
+
+  it('refuse un extrait dont le poids total est inconnu', async () => {
+    send.mockResolvedValue({});
+    await expect(getRangeFromR2('audio/a.mp3', 0, 2)).rejects.toThrow(
+      'audio/a.mp3',
     );
   });
 

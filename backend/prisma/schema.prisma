@@ -55,6 +55,9 @@ model User {
   bio                  String?
   avatarUrl            String?
   coverUrl             String?
+  /// Ouvre les écrans et les routes d'administration. Se donne et se retire par
+  /// une commande sur le serveur, jamais par une route.
+  isAdmin              Boolean   @default(false)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
@@ -156,6 +159,7 @@ model Mix {
   playlistItems PlaylistItem[]
   comments      Comment[]
   menuItems     MenuItem[]
+  fourneeMixes  FourneeMix[]
 
   @@unique([userId, slug])
   @@index([userId])
@@ -180,6 +184,42 @@ model MenuItem {
   @@id([day, position])
   @@unique([mixId, day])
   @@map("menu_items")
+}
+
+/// Une sélection éditoriale de mix, mise en avant sur l'accueil à ses dates.
+model Fournee {
+  id        String    @id @default(uuid())
+  number    Int       @unique
+  /// 'large' | 'tall'. Un texte et non un enum, comme `Mix.sourceType`.
+  layout    String    @default("large")
+  title     String    @default("")
+  period    String    @default("")
+  color     String    @default("#ff2d6f")
+  inverted  Boolean   @default(false)
+  curator   String    @default("")
+  intro     String    @default("")
+  startsOn  DateTime? @db.Date
+  endsOn    DateTime? @db.Date
+  /// 'draft' | 'published' | 'paused'
+  status    String    @default("draft")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  mixes     FourneeMix[]
+
+  @@map("fournees")
+}
+
+model FourneeMix {
+  fourneeId String
+  mixId     String
+  position  Int
+  fournee   Fournee @relation(fields: [fourneeId], references: [id], onDelete: Cascade)
+  mix       Mix     @relation(fields: [mixId], references: [id], onDelete: Cascade)
+
+  @@id([fourneeId, mixId])
+  @@unique([fourneeId, position])
+  @@index([mixId])
+  @@map("fournee_mixes")
 }
 
 /// Une sélection de mix, ceux de son titulaire ou d'autres comptes.
@@ -362,6 +402,9 @@ model TracklistEntry {
   artist      String
   title       String
   timecodeSec Int
+  /// Le rang dans la tracklist. Départage les morceaux de même minutage : une
+  /// source qui n'en donne aucun les met tous à zéro.
+  position    Int    @default(0)
 
   mixId String
   mix   Mix    @relation(fields: [mixId], references: [id], onDelete: Cascade)

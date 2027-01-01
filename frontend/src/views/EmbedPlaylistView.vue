@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { usePlayerStore } from '@/stores/player'
-import { fetchPlaylist, fetchPlaylistMixes, MIX_PAR_REQUETE } from '@/utils/playlists'
+import { usePlayerStore, type MixList } from '@/stores/player'
+import {
+  fetchPlaylist,
+  fetchPlaylistMixes,
+  MIX_PAR_REQUETE,
+  playlistAsList,
+} from '@/utils/playlists'
 import { mixCredit } from '@/composables/useMixCredit'
 import { mediaUrl } from '@/utils/media'
 import { playlistRoute } from '@/utils/routes'
@@ -46,7 +51,7 @@ async function charger() {
     // Le premier mix est posé sans être lancé : le lecteur s'affiche prêt,
     // et le clic choisit ensuite. Voir `load` dans le magasin.
     const premier = premiers.items[0]
-    if (premier) playerStore.load(premier)
+    if (premier) playerStore.load(premier, currentList())
   } catch {
     introuvable.value = true
   } finally {
@@ -75,8 +80,14 @@ async function chargerLaSuite() {
 
 watch(() => route.params.id, charger, { immediate: true })
 
+/** Sans fin sur le site, mais pas chez un hôte : il a intégré cette playlist, rien d'autre. */
+function currentList(): MixList {
+  const id = String(route.params.id)
+  return { ...playlistAsList(id, mixes.value, page.value, MIX_PAR_REQUETE), endless: false }
+}
+
 function lire(mix: Mix) {
-  playerStore.play(mix)
+  playerStore.play(mix, currentList())
 }
 
 // Voir `EmbedMixView` : l'intégration ne doit pas concurrencer dans l'index la

@@ -5,10 +5,11 @@ import { apiClient } from '@/api/client'
 import { usePlayerStore } from '@/stores/player'
 import { useAuthStore } from '@/stores/auth'
 import { mixCredit } from '@/composables/useMixCredit'
-import { mediaSrcset, mediaUrl } from '@/utils/media'
+import { coverSrc, mediaSrcset, mediaUrl } from '@/utils/media'
 import CoverImage from '@/components/CoverImage.vue'
 import { formatTime, formatDuration, isoDuration } from '@/utils/time'
 import { formatDate } from '@/utils/date'
+import { isTimed } from '@/utils/tracklist'
 import PageNotice from '@/components/PageNotice.vue'
 import UploaderCard from '@/components/UploaderCard.vue'
 import CommentsSection from '@/components/CommentsSection.vue'
@@ -21,7 +22,7 @@ import FavoriteButton from '@/components/FavoriteButton.vue'
 import { mixEmbedUrl, mixShareUrl } from '@/utils/share'
 import { HAUTEUR_EMBED_MIX } from '@/utils/embed'
 import { nomDeLaSource } from '@/utils/source'
-import { mixEditRoute, mixRoute, playlistRoute } from '@/utils/routes'
+import { mixCreditRoute, mixEditRoute, mixRoute, playlistRoute, tagRoute } from '@/utils/routes'
 import { taireLeProchainVoile } from '@/composables/useTransitionDePage'
 import { loadFailure, type LoadFailure } from '@/utils/apiError'
 import { useSeo } from '@/composables/useSeo'
@@ -191,31 +192,42 @@ const duration = computed(() => formatDuration(mix.value?.durationSec))
  * Ce qui suit, dans la ligne d'infos, chacun des membres qu'un point médian
  * peut précéder.
  *
- * La ligne énumère quatre choses — source, durée, nombre de morceaux, tags — et
- * chacune peut manquer. Un séparateur écrit sans condition sépare alors du
- * vide : « The Brain Radioshow · 1 h · 22 morceaux · » sur un mix sans tag,
+ * La ligne énumère trois choses — source, durée, tags — et chacune peut
+ * manquer. Un séparateur écrit sans condition sépare alors du
+ * vide : « The Brain Radioshow · 1 h · » sur un mix sans tag,
  * avec en prime la classe `tb-tag` qui l'affiche encadré, comme un tag nommé
  * « · ». Un point médian ne sort donc que s'il a quelque chose des deux côtés.
  */
 const suiteApresLaSource = computed(() => {
   const current = mix.value
   if (!current) return false
-  return Boolean(duration.value) || current.tracklist.length > 0 || current.tags.length > 0
+  return Boolean(duration.value) || current.tags.length > 0
 })
 
 const suiteApresLaDuree = computed(() => {
   const current = mix.value
   if (!current) return false
-  return current.tracklist.length > 0 || current.tags.length > 0
+  return current.tags.length > 0
 })
 const isCurrent = computed(() => mix.value != null && playerStore.currentMix?.id === mix.value.id)
+
+/** Sans minutage, un morceau ne se lance pas : rien ne dit où il commence. */
+const timed = computed(() => mix.value != null && isTimed(mix.value.tracklist))
+
+/** La date de parution chez la source, ou celle du dépôt quand c'est la même. */
+const dateLabel = computed(() => {
+  if (!mix.value) return ''
+  const published = formatDate(mix.value.publishedAt)
+  const added = formatDate(mix.value.createdAt)
+  return published === added ? added : `paru le ${published}`
+})
 
 /**
  * Le morceau en cours, d'après la position de lecture : c'est ce qui rend la
  * tracklist vivante au lieu d'être une liste morte saisie à l'upload.
  */
 const currentTrackId = computed(() => {
-  if (!isCurrent.value || !mix.value) return null
+  if (!isCurrent.value || !mix.value || !timed.value) return null
   let active: string | null = null
   for (const entry of mix.value.tracklist) {
     if (entry.timecodeSec <= playerStore.currentTime) active = entry.id
@@ -328,19 +340,11 @@ watch(
                largeur qu'en dessous, où `100vw` surestime des 32 px de marge —
                dans le bon sens, celui d'une image un cran trop grande. -->
           <CoverImage
-            :src="mediaUrl(mix.coverUrl)"
+            :src="coverSrc(mix.coverUrl)"
             :srcset="mediaSrcset(mix.coverUrl)"
             sizes="(min-width: 640px) 360px, 100vw"
             priority
-          >
-            <template #vide>
-              <div class="flex h-full w-full items-center justify-center text-tambouille-faint">
-                <svg viewBox="0 0 24 24" class="h-16 w-16 fill-current">
-                  <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z" />
-                </svg>
-              </div>
-            </template>
-          </CoverImage>
+          />
         </div>
 
         <div class="min-w-0 flex-1 flex flex-col">
@@ -352,7 +356,10 @@ watch(
                lirait « par Nelly Babillon » puis « Dégoté par Nelly Babillon »
                juste en dessous. -->
           <p v-if="credit?.secondary" class="pt-1 text-lg text-tambouille-muted">
-            par {{ credit.primary }}
+            par
+            <RouterLink :to="mixCreditRoute(mix)" class="hover:underline">{{
+              credit.primary
+            }}</RouterLink>
           </p>
 
           <p class="pb-2.5 pt-3.5 text-base text-tambouille-muted">
@@ -363,7 +370,7 @@ watch(
             >
               {{ mix.user.displayName }}
             </RouterLink>
-            · {{ formatDate(mix.createdAt) }}
+            · {{ dateLabel }}
             <template v-if="mix.playlist">
               · dans la playlist
               <RouterLink
@@ -394,7 +401,9 @@ watch(
             </template>
             <b v-if="duration">{{ duration }}</b>
             <span v-if="duration && suiteApresLaDuree" class="text-tambouille-faint">·</span>
-            <span v-for="tag in mix.tags" :key="tag" class="tb-tag">{{ tag }}</span>
+            <RouterLink v-for="tag in mix.tags" :key="tag" :to="tagRoute(tag)" class="tb-tag">{{
+              tag
+            }}</RouterLink>
           </p>
 
           <!-- Pas de bouton « Écouter » ici : `WaveformPlayer`, juste en dessous,
@@ -452,16 +461,19 @@ watch(
           <p class="tb-eyebrow">Tracklist — {{ mix.tracklist.length }} morceaux</p>
           <ol>
             <li v-for="entry in mix.tracklist" :key="entry.id">
-              <button
-                class="grid w-full cursor-pointer grid-cols-[4.5rem_1fr] items-baseline gap-x-4 border-b border-black/10 px-2 py-3 text-left transition"
-                :class="
+              <component
+                :is="timed ? 'button' : 'div'"
+                class="grid w-full items-baseline gap-x-4 border-b border-black/10 px-2 py-3 text-left transition"
+                :class="[
+                  timed && 'cursor-pointer grid-cols-[4.5rem_1fr]',
                   entry.id === currentTrackId
                     ? 'bg-tambouille-accent-wash'
-                    : 'hover:bg-tambouille-surface-hover'
-                "
-                @click="playFromTrack(entry)"
+                    : timed && 'hover:bg-tambouille-surface-hover',
+                ]"
+                @click="timed && playFromTrack(entry)"
               >
                 <span
+                  v-if="timed"
                   class="text-sm tabular-nums"
                   :class="
                     entry.id === currentTrackId
@@ -491,7 +503,7 @@ watch(
                     >{{ entry.title || entry.artist || 'Sans titre' }}</span
                   >
                 </span>
-              </button>
+              </component>
             </li>
           </ol>
         </div>

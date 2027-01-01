@@ -32,6 +32,7 @@ describe('MixcloudImporter.resolve', () => {
       artist: { name: 'Nota', username: 'Notamusic' },
       coverSourceUrl: 'https://thumbnailer.mixcloud.com/x.jpg',
       tracklist: [],
+      audioLengthSec: 2889,
       createdAt: '2022-05-26T01:41:02Z',
     });
     const importer = importerWith({ getCloudcast });
@@ -50,6 +51,7 @@ describe('MixcloudImporter.resolve', () => {
       sourceLabel: 'Mixcloud',
       sourcePageUrl: 'https://www.mixcloud.com/Notamusic/antimythes/',
       publishedAt: '2022-05-26T01:41:02Z',
+      durationSec: 2889,
     });
   });
 

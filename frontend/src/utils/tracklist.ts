@@ -1,4 +1,4 @@
-import { parseTimecode } from './time'
+import { formatTime, parseTimecode } from './time'
 
 export interface TrackRow {
   timecode: string
@@ -10,6 +10,25 @@ export interface TracklistEntryPayload {
   artist: string
   title: string
   timecodeSec: number
+}
+
+/**
+ * Certaines sources listent leurs morceaux sans dire quand ils passent. Tous
+ * sont alors enregistrés à zéro, ce qui ne veut pas dire « au début ».
+ */
+export function isTimed(tracklist: { timecodeSec: number }[]): boolean {
+  return tracklist.some((entry) => entry.timecodeSec > 0)
+}
+
+/** Les lignes du formulaire. Un minutage absent reste un champ vide. */
+export function toRows(tracklist: TracklistEntryPayload[]): TrackRow[] {
+  if (tracklist.length === 0) return [{ timecode: '', artist: '', title: '' }]
+  const timed = isTimed(tracklist)
+  return tracklist.map((entry) => ({
+    timecode: timed ? formatTime(entry.timecodeSec) : '',
+    artist: entry.artist,
+    title: entry.title,
+  }))
 }
 
 export type BuildTracklistResult =

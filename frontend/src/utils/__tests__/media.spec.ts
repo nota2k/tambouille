@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mediaSrcset, mediaUrl } from '../media'
+import { coverSrc, mediaSrcset, mediaUrl } from '../media'
 
 /**
  * Les attentes se construisent à partir de `mediaUrl` plutôt que d'un hôte
@@ -49,5 +49,15 @@ describe('mediaSrcset', () => {
 
   it('ne se laisse pas tromper par un point dans le nom', () => {
     expect(mediaSrcset('covers/a.b.webp')).toContain('covers/a.b-400.webp')
+  })
+})
+
+describe('coverSrc', () => {
+  it('rend la pochette du mix quand il en a une', () => {
+    expect(coverSrc('covers/abc.webp')).toBe(mediaUrl('covers/abc.webp'))
+  })
+
+  it.each([null, undefined, ''])('rend l’image de remplacement pour %s', (chemin) => {
+    expect(coverSrc(chemin)).toContain('placeholder')
   })
 })

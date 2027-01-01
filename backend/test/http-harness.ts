@@ -8,6 +8,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { SessionAccounts } from '../src/auth/session-accounts';
 import { JwtStrategy } from '../src/auth/strategies/jwt.strategy';
 import { ZodValidationPipe } from '../src/common/zod-validation.pipe';
 
@@ -38,7 +39,16 @@ export async function monterControleurs(
       JwtModule.register({ secret: SECRET }),
     ],
     controllers,
-    providers: [JwtStrategy, ...providers],
+    providers: [
+      JwtStrategy,
+      // Tout jeton signé ici désigne un compte présent. Avant `...providers`,
+      // pour qu'un test puisse dire le contraire.
+      {
+        provide: SessionAccounts,
+        useValue: { exists: () => Promise.resolve(true) },
+      },
+      ...providers,
+    ],
   }).compile();
 
   const app = module.createNestApplication();

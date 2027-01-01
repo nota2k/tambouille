@@ -4,8 +4,9 @@ import { useRoute } from 'vue-router'
 import { usePlayerStore } from '@/stores/player'
 import { mixRoute } from '@/utils/routes'
 import { apiClient } from '@/api/client'
-import { mediaUrl } from '@/utils/media'
+import { coverSrc, mediaUrl } from '@/utils/media'
 import { formatTime } from '@/utils/time'
+import { isTimed } from '@/utils/tracklist'
 import { loadMixcloudWidgetApi, mixcloudIframeSrc, type MixcloudWidget } from '@/utils/mixcloud'
 import {
   createSoundcloudWidget,
@@ -17,6 +18,11 @@ import { mixCredit } from '@/composables/useMixCredit'
 
 /** A cloudcast that was removed or made private never answers `ready`; fail loudly instead of hanging. */
 const WIDGET_READY_TIMEOUT_MS = 15000
+/** Passé ce délai sans un son, un départ sans clic est tenu pour refusé par le navigateur. */
+const CHAINED_START_TIMEOUT_MS = 30000
+/** Au-delà, c'est le réseau qui manque, pas les mix. */
+const MAX_SKIPS = 5
+const SKIP_NOTICE_MS = 10000
 
 const route = useRoute()
 const playerStore = usePlayerStore()
@@ -93,7 +99,7 @@ const credit = computed(() =>
 
 const currentTrack = computed(() => {
   const tracklist = playerStore.currentMix?.tracklist
-  if (!tracklist || tracklist.length === 0) return null
+  if (!tracklist || !isTimed(tracklist)) return null
 
   let active = null
   for (const entry of tracklist) {
@@ -128,6 +134,10 @@ let widgetHasPlayed = false
  * the click's own call stack, the mix-change one on the scheduler tick just after.
  */
 let playWhenLoaded = false
+/** Les mix illisibles passés depuis le dernier son entendu. */
+let skips = 0
+let startTimer: ReturnType<typeof setTimeout> | undefined
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
 /**
  * Ce que `PlayerBar` demande à un moteur, et que les deux savent faire. Ni les
@@ -160,6 +170,32 @@ function hasUserActivation(): boolean {
   return activation ? activation.isActive : true
 }
 
+/** Un mix qui s'enchaîne n'a pas de clic à montrer : c'est celui du premier mix qui vaut pour lui. */
+function mayStart(): boolean {
+  return playerStore.chained || hasUserActivation()
+}
+
+function onSound() {
+  skips = 0
+  clearTimeout(startTimer)
+}
+
+/**
+ * Un mix qui jouait et que rien ne peut lire : on passe au suivant, sans quoi
+ * le son s'arrêterait là. L'erreur reste à l'écran si aucun autre ne prend le
+ * relais, ou si personne n'avait demandé à écouter.
+ */
+function onUnreadable() {
+  widgetLoading.value = false
+  const mix = playerStore.currentMix
+  if (!mix || !playerStore.isPlaying || skips >= MAX_SKIPS) {
+    playerStore.pause()
+    return
+  }
+  skips += 1
+  void playerStore.advance(mix.title)
+}
+
 function onWidgetProgress(position: number, total: number) {
   if (total && total !== duration.value) {
     duration.value = total
@@ -170,6 +206,7 @@ function onWidgetProgress(position: number, total: number) {
 
 function onWidgetPlay() {
   widgetHasPlayed = true
+  onSound()
   widgetLoading.value = false
   widgetError.value = ''
 }
@@ -180,14 +217,9 @@ function onWidgetPause() {
   if (widgetHasPlayed) playerStore.pause()
 }
 
-function onWidgetEnded() {
-  playerStore.pause()
-}
-
 function onWidgetError() {
   widgetError.value = "La lecture Mixcloud a échoué — le mix n'y est peut-être plus disponible."
-  widgetLoading.value = false
-  playerStore.pause()
+  onUnreadable()
 }
 
 function teardownWidget() {
@@ -196,7 +228,7 @@ function teardownWidget() {
     widget.events.progress.off(onWidgetProgress)
     widget.events.play.off(onWidgetPlay)
     widget.events.pause.off(onWidgetPause)
-    widget.events.ended.off(onWidgetEnded)
+    widget.events.ended.off(onEnded)
     widget.events.error.off(onWidgetError)
     widget = null
   }
@@ -258,8 +290,7 @@ async function awaitCloudcast(owner: MixcloudWidget) {
 
   if (widget !== owner) return
   widgetError.value = "Ce mix n'a pas pu être chargé depuis Mixcloud — il y a peut-être été retiré."
-  widgetLoading.value = false
-  playerStore.pause()
+  onUnreadable()
 }
 
 /**
@@ -322,8 +353,7 @@ async function setupWidget(mixId: string, key: string) {
   } catch {
     if (!isCurrentMix(mixId)) return
     widgetError.value = "Le lecteur Mixcloud n'a pas pu être chargé."
-    widgetLoading.value = false
-    playerStore.pause()
+    onUnreadable()
     return
   }
   if (!isCurrentMix(mixId)) return
@@ -340,8 +370,7 @@ async function setupWidget(mixId: string, key: string) {
   if (!ready) {
     if (!isCurrentMix(mixId)) return
     widgetError.value = 'Ce mix est introuvable sur Mixcloud — il a peut-être été retiré.'
-    widgetLoading.value = false
-    playerStore.pause()
+    onUnreadable()
     return
   }
   if (!isCurrentMix(mixId)) return
@@ -350,10 +379,16 @@ async function setupWidget(mixId: string, key: string) {
   created.events.progress.on(onWidgetProgress)
   created.events.play.on(onWidgetPlay)
   created.events.pause.on(onWidgetPause)
-  created.events.ended.on(onWidgetEnded)
+  created.events.ended.on(onEnded)
   created.events.error.on(onWidgetError)
 
   await awaitCloudcast(created)
+}
+
+function onSoundcloudRefusal() {
+  widgetError.value =
+    'Ce mix ne peut pas être lu ici — SoundCloud en interdit peut-être l’intégration.'
+  onUnreadable()
 }
 
 /** Le pendant SoundCloud de `setupWidget`. Même forme, mêmes gardes. */
@@ -371,8 +406,7 @@ async function setupSoundcloud(mixId: string, pageUrl: string) {
   } catch {
     if (!isCurrentMix(mixId)) return
     widgetError.value = "Le lecteur SoundCloud n'a pas pu être chargé."
-    widgetLoading.value = false
-    playerStore.pause()
+    onUnreadable()
     return
   }
   if (!isCurrentMix(mixId)) return
@@ -390,10 +424,7 @@ async function setupSoundcloud(mixId: string, pageUrl: string) {
     if (!isCurrentMix(mixId)) return
     // Une piste dont l'ayant droit a désactivé l'intégration n'annonce jamais
     // `ready` : c'est le seul échec qui survient après un import réussi.
-    widgetError.value =
-      'Ce mix ne peut pas être lu ici — SoundCloud en interdit peut-être l’intégration.'
-    widgetLoading.value = false
-    playerStore.pause()
+    onSoundcloudRefusal()
     return
   }
   // Un changement de mix pendant l'attente de `ready` a pu réveiller cette exécution
@@ -406,6 +437,7 @@ async function setupSoundcloud(mixId: string, pageUrl: string) {
   widgetLoading.value = false
 
   created.bindEnded(() => onEnded())
+  created.bindError(onSoundcloudRefusal)
   created.bindProgress((position) => playerStore.setCurrentTime(position))
   // Éteint le chargement au départ effectif du son, y compris après une pause
   // puis une relance — `bindEnded`/`bindProgress` n'y suffisent pas seuls.
@@ -440,7 +472,7 @@ function onAudioError() {
     playerStore.currentMix?.sourceType === 'remote'
       ? 'La source de ce mix ne répond plus — elle a peut-être été retirée.'
       : 'Ce fichier audio est illisible.'
-  playerStore.pause()
+  onUnreadable()
 }
 
 function applyPendingSeek() {
@@ -468,7 +500,17 @@ watch(
     audioError.value = ''
     teardownWidget()
 
+    clearTimeout(startTimer)
+    clearTimeout(noticeTimer)
+    if (playerStore.skipped.length) {
+      noticeTimer = setTimeout(() => playerStore.clearSkipped(), SKIP_NOTICE_MS)
+    }
+    if (playerStore.chained) {
+      startTimer = setTimeout(() => playerStore.pause(), CHAINED_START_TIMEOUT_MS)
+    }
+
     if (playerStore.currentMix) {
+      void playerStore.prepareNext()
       apiClient.post(`/mixes/${playerStore.currentMix.id}/play`).catch(() => {})
     }
 
@@ -476,13 +518,14 @@ watch(
     // gesture that asked for the new mix is recorded here instead. This watcher runs on the
     // scheduler tick that follows the click, well inside the browser's transient activation
     // window, so `hasUserActivation()` is still a truthful reading.
-    playWhenLoaded = playerStore.isPlaying && hasUserActivation()
+    playWhenLoaded = playerStore.isPlaying && mayStart()
 
     // First use of a Mixcloud-hosted mix is what pulls the widget script down.
     const mix = playerStore.currentMix
     if (mix?.sourceType === 'mixcloud' && mix.sourceRef) void setupWidget(mix.id, mix.sourceRef)
     if (mix?.sourceType === 'soundcloud' && mix.sourceRef)
       void setupSoundcloud(mix.id, mix.sourceRef)
+    if (hasNoSource.value) onUnreadable()
   },
 )
 
@@ -517,9 +560,9 @@ watch(
         if (engine) void Promise.resolve(engine.pause()).catch(() => {})
         return
       }
-      // Only a real gesture may record an intent to play. The call this eventually leads
-      // to is not itself in-gesture — `awaitCloudcast` explains why it lands anyway.
-      if (!hasUserActivation()) return
+      // Only a real gesture, or the mix before this one, may record an intent to play. The
+      // call this eventually leads to is not itself in-gesture — `awaitCloudcast` explains why it lands anyway.
+      if (!mayStart()) return
       const engine = activeWidget()
       if (engine && widgetLoaded) void Promise.resolve(engine.play()).catch(() => {})
       else playWhenLoaded = true
@@ -540,7 +583,11 @@ watch(
   { flush: 'sync' },
 )
 
-onBeforeUnmount(teardownWidget)
+onBeforeUnmount(() => {
+  clearTimeout(startTimer)
+  clearTimeout(noticeTimer)
+  teardownWidget()
+})
 
 function onTimeUpdate() {
   if (audioEl.value) playerStore.setCurrentTime(audioEl.value.currentTime)
@@ -566,7 +613,7 @@ function onSeek(event: Event) {
 }
 
 function onEnded() {
-  playerStore.pause()
+  void playerStore.advance()
 }
 </script>
 
@@ -635,6 +682,7 @@ function onEnded() {
       :autoplay="playerStore.isPlaying"
       @timeupdate="onTimeUpdate"
       @loadedmetadata="onLoadedMetadata"
+      @playing="onSound"
       @ended="onEnded"
       @error="onAudioError"
     />
@@ -646,6 +694,13 @@ function onEnded() {
     >
       {{ playbackError }}
     </p>
+    <p
+      v-else-if="playerStore.skipped.length"
+      role="status"
+      class="bg-tambouille-accent px-4 py-2 text-sm text-tambouille-ink-on-accent"
+    >
+      Illisible, donc passé : {{ playerStore.skipped.join(', ') }}
+    </p>
 
     <div class="mx-auto flex max-w-7xl items-center gap-5 px-4 py-3">
       <!-- Pas de vignette dans une intégration : le lecteur intégré montre déjà
@@ -653,14 +708,12 @@ function onEnded() {
            ferait que prendre la largeur qui manque au titre. -->
       <template v-if="!enCadre">
         <img
-          v-if="playerStore.currentMix.coverUrl"
-          :src="mediaUrl(playerStore.currentMix.coverUrl)"
+          :src="coverSrc(playerStore.currentMix.coverUrl)"
           loading="lazy"
           decoding="async"
           class="h-12 w-12 shrink-0 rounded-none object-cover"
           alt=""
         />
-        <div v-else class="h-12 w-12 shrink-0 rounded-none bg-neutral-700"></div>
       </template>
 
       <!--
@@ -711,6 +764,19 @@ function onEnded() {
         </svg>
       </button>
 
+      <button
+        v-if="playerStore.nextMix"
+        type="button"
+        class="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center text-white hover:bg-white/15"
+        :aria-label="`Mix suivant : ${playerStore.nextMix.title}`"
+        title="Mix suivant"
+        @click="playerStore.advance()"
+      >
+        <svg viewBox="0 0 24 24" class="h-6 w-6 fill-current" aria-hidden="true">
+          <path d="M6 18l8.5-6L6 6zM16 6h2v12h-2z" />
+        </svg>
+      </button>
+
       <div class="min-w-0 flex-1">
         <div class="flex items-baseline justify-between gap-3">
           <RouterLink
@@ -753,6 +819,14 @@ function onEnded() {
             </span>
           </template>
         </div>
+
+        <p
+          v-if="playerStore.nextMix"
+          class="hidden truncate text-xs text-neutral-400 sm:block"
+          data-test="a-suivre"
+        >
+          À suivre : {{ playerStore.nextMix.title }}
+        </p>
 
         <input
           type="range"

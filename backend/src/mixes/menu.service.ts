@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { parisDay } from '../common/paris-day';
 import { type Candidate, drawMixes } from './draw';
 import { buildMixInclude, toMixResponse } from './mixes.service';
 
@@ -14,15 +15,6 @@ const SHOW_OF_MIX = Prisma.sql`LEFT JOIN LATERAL (
   WHERE i."mixId" = m."id" AND i."byOwner" AND p."order" = 'date'
   ORDER BY i."addedAt" LIMIT 1
 ) show ON true`;
-
-/** Le jour qu'il est à Paris, à minuit en temps universel comme le rend une colonne `date`. */
-export function parisDay(now: Date): Date {
-  // `sv-SE` écrit les dates en AAAA-MM-JJ.
-  const day = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Europe/Paris',
-  }).format(now);
-  return new Date(`${day}T00:00:00.000Z`);
-}
 
 function isUniqueViolation(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === 'P2002';

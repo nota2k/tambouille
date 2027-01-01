@@ -18,7 +18,8 @@ import { signalerImage } from '@/composables/useTransitionDePage'
  */
 const props = withDefaults(
   defineProps<{
-    src?: string
+    /** Construite par `coverSrc`, qui fournit l'image de remplacement d'un mix sans pochette. */
+    src: string
     alt?: string
     /**
      * Vrai pour ce qui est visible dès l'arrivée : l'image part sans attendre
@@ -77,7 +78,7 @@ onMounted(() => {
   // Annoncé avant la vérification du cache : une pochette déjà en cache passe
   // alors immédiatement de « attendue » à « arrivée », ce qui est vrai, plutôt
   // que de n'être jamais comptée.
-  if (props.src) signalerImage.attendue()
+  signalerImage.attendue()
   verifierLeCache()
 })
 
@@ -87,7 +88,7 @@ watch(
   () => props.src,
   () => {
     chargee.value = false
-    if (props.src) signalerImage.attendue()
+    signalerImage.attendue()
     // Le `src` de l'élément n'est à jour qu'après le rendu.
     requestAnimationFrame(verifierLeCache)
   },
@@ -119,7 +120,6 @@ function surEchec() {
       voit pendant le chargement est le gris du conteneur, comme avant.
     -->
     <img
-      v-if="src"
       ref="image"
       :src="src"
       :srcset="srcset"
@@ -133,8 +133,5 @@ function surEchec() {
       @load="marquerArrivee"
       @error="surEchec"
     />
-
-    <!-- Sans pochette, ce que le composant appelant veut mettre à la place. -->
-    <slot v-if="!src" name="vide" />
   </div>
 </template>

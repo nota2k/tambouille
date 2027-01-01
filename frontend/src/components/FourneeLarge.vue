@@ -5,12 +5,12 @@ import { formatDuration } from '@/utils/time'
 import { useFourneeTheme, type FourneeZone } from '@/composables/useFourneeTheme'
 import FourneeMixCard from './FourneeMixCard.vue'
 import FourneeMixSkeleton from './FourneeMixSkeleton.vue'
-import { NOMBRE_DE_MIX } from '@/content/fournees'
+import { fourneeBand } from '@/utils/fournee'
 import type { Fournee } from '@/types'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import 'swiper/swiper.css'
 
-const props = defineProps<{ fournee: Fournee }>()
+const props = defineProps<{ fournee: Fournee; preview?: boolean }>()
 
 const playerStore = usePlayerStore()
 const { season, inkOnSeason, paper, inkOnPaper, seasonOnPaper, wash } = useFourneeTheme(
@@ -34,13 +34,10 @@ const totalDuration = computed(() =>
   formatDuration(props.fournee.mixes.reduce((sum, mix) => sum + (mix.durationSec ?? 0), 0)),
 )
 
-/**
- * Ne lance que le premier mix : le store de lecture n'a pas de file d'attente,
- * `play(mix)` remplace la piste courante.
- */
+/** Lance le premier mix ; les autres suivent. */
 function playAll() {
   const first = props.fournee.mixes[0]
-  if (first) playerStore.play(first)
+  if (first) playerStore.play(first, { mixes: props.fournee.mixes })
 }
 
 /**
@@ -50,19 +47,21 @@ function playAll() {
 const CARTES_PRIORITAIRES = 2
 
 /**
- * Les cartes fantômes, tant que les mix ne sont pas revenus de l'API. Sans
- * elles la colonne de droite restait vide puis s'installait d'un coup, et
- * poussait toute la page vers le bas. Voir `FourneeTall` pour le détail.
+ * Le fond de la section, seulement quand il diffère de celui de la page.
+ *
+ * Sur une fournée claire, le papier est le blanc de la page. Le peindre ne se
+ * verrait pas, sauf dans les marges, où il couperait les traits décoratifs qui
+ * passent derrière le contenu (voir `TraitsLateraux`).
  */
-const cartesFantomes = computed(() =>
-  props.fournee.mixes.length ? 0 : NOMBRE_DE_MIX.large.attendu,
-)
+const background = computed(() => (props.fournee.inverted ? paper.value : undefined))
+
+const band = computed(() => fourneeBand('large', props.fournee.mixes.length, props.preview))
 </script>
 
 <template>
   <section
     class="w-full my-15"
-    :style="{ backgroundColor: paper, color: inkOnPaper }"
+    :style="{ backgroundColor: background, color: inkOnPaper }"
     :aria-label="`La fournée n°${fournee.number} — ${fournee.title}`"
   >
     <div
@@ -116,16 +115,18 @@ const cartesFantomes = computed(() =>
         <Swiper
           wrapper-tag="ul"
           class="fournee-swiper fournee-swiper--large h-full w-full"
+          :style="{ '--fournee-columns': band.columns }"
           :slides-per-view="1"
           :space-between="0"
           :breakpoints="{
             450: { slidesPerView: 2 },
             800: { slidesPerView: 3 },
-            1024: { slidesPerView: 4 },
+            1024: { slidesPerView: band.columns },
           }"
         >
           <SwiperSlide v-for="(mix, index) in fournee.mixes" :key="mix.id" tag="li">
             <FourneeMixCard
+              :list="{ mixes: fournee.mixes }"
               :mix="mix"
               :zone="zone"
               layout="large"
@@ -133,7 +134,7 @@ const cartesFantomes = computed(() =>
               class="h-full"
             />
           </SwiperSlide>
-          <SwiperSlide v-for="n in cartesFantomes" :key="`fantome-${n}`" tag="li">
+          <SwiperSlide v-for="n in band.emptySlots" :key="`vide-${n}`" tag="li">
             <FourneeMixSkeleton :zone="zone" layout="large" class="h-full" />
           </SwiperSlide>
         </Swiper>

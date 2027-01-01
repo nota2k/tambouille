@@ -7,5 +7,6 @@ import { IncongruesModule } from '../incongrues/incongrues.module';
   imports: [IncongruesModule],
   controllers: [UsersController],
   providers: [UsersService],
+  exports: [UsersService],
 })
 export class UsersModule {}

@@ -294,6 +294,29 @@ export async function getBufferFromR2(key: string): Promise<Buffer> {
   return Buffer.from(await result.Body.transformToByteArray());
 }
 
+/** Un extrait d'un objet, et le poids de l'objet entier. */
+export async function getRangeFromR2(
+  key: string,
+  start: number,
+  length: number,
+): Promise<{ bytes: Buffer; size: number }> {
+  const result = await r2Client.send(
+    new GetObjectCommand({
+      Bucket: R2_BUCKET_NAME,
+      Key: key,
+      Range: `bytes=${start}-${start + length - 1}`,
+    }),
+  );
+  const size = Number(result.ContentRange?.split('/')[1]);
+  if (!result.Body || !size) {
+    throw new Error(`Extrait R2 illisible : ${key}`);
+  }
+  return {
+    bytes: Buffer.from(await result.Body.transformToByteArray()),
+    size,
+  };
+}
+
 /**
  * Les clés du bucket sous un préfixe, page par page.
  *

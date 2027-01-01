@@ -346,6 +346,28 @@ describe('safeFetch — via MockAgent (offline, no socket, no DNS)', () => {
 
   const ORIGIN = 'https://example.test';
 
+  it('asks for a byte range and reports the full size', async () => {
+    mockAgent
+      .get(ORIGIN)
+      .intercept({
+        path: '/mix.mp3',
+        method: 'GET',
+        headers: { range: 'bytes=10-13' },
+      })
+      .reply(206, Buffer.from('abcd'), {
+        headers: { 'content-range': 'bytes 10-13/5000' },
+      });
+
+    const result = await safeFetch(`${ORIGIN}/mix.mp3`, {
+      maxBytes: 4,
+      timeoutMs: 1000,
+      range: { start: 10, length: 4 },
+    });
+
+    expect(result.body.toString()).toBe('abcd');
+    expect(result.totalBytes).toBe(5000);
+  });
+
   it('fetches successfully through the guarded dispatcher shape (undici-to-undici compatibility)', async () => {
     mockAgent
       .get(ORIGIN)

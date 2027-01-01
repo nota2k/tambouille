@@ -21,20 +21,25 @@ on se connecte comme d'habitude et elle s'y rattache ensuite.
 
 **Déposer** — envoi d'un fichier audio, ou import depuis un lien. Les sources
 branchées vivent dans `backend/src/imports/` : Mixcloud, SoundCloud,
-Archive.org, Ouïedire, LYL Radio, The Brain, et tout flux RSS de podcast.
+Archive.org, Ouïedire, LYL Radio, The Brain, Emission Zéro, et tout flux RSS de podcast.
 L'import rapporte titre, description, pochette, tags, tracklist et durée quand
 la source les donne, et laisse le choix de copier l'audio ou de le laisser chez
 elle. Une source déjà importée est refusée, avec un lien vers le mix existant.
 
 **Écouter** — lecteur persistant en bas de page, qui survit aux navigations.
+Le son ne s'arrête pas entre deux mix : la lecture continue dans le menu, la
+playlist ou la fournée, puis avec des mix tirés au hasard. Chez un hôte, elle
+s'arrête à la fin de la playlist ou du mix intégré.
 Trois moteurs derrière la même barre : `<audio>` pour les fichiers adressables,
 les widgets Mixcloud et SoundCloud pour le reste. Forme d'onde cliquable,
 tracklist minutée, et commentaires accrochés à un instant du mix — le minutage
 est obligatoire sur un commentaire de premier niveau, seules les réponses s'en
 passent.
 
-**Parcourir** — recherche plein texte sur les titres, descriptions et artistes,
-et sur les comptes. Filtres par tags cumulables, tri par date ou par écoutes.
+**Parcourir** — recherche plein texte sur les titres, descriptions, artistes et
+tracklists, et sur les comptes. Filtres par tags cumulables, tri par date ou par écoutes.
+Le nom d'un artiste ou d'une radio mène à tous ses mix (`/?artiste=…`), un tag à tous
+ceux qui le portent (`/?tags=…`).
 
 **Proposer** — l'accueil sert un menu du jour : six mix tirés au sort dans tout le
 catalogue, les mêmes pour tout le monde jusqu'à minuit. Le premier est à la une. Les
@@ -65,8 +70,15 @@ Bandcamp ne datant pas sa grille de sorties, la date est lue sur la page de
 l'album — une requête de plus par source, pas une par sortie. Une précommande
 pas encore parue ne prend pas la place : elle n'est pas une sortie.
 
-**Fournées** — sélections éditoriales numérotées, écrites en fichiers dans
-`frontend/src/content/fournees/` et non en base : voir le README de ce dossier.
+**Fournées** — sélections éditoriales numérotées, montrées sur l'accueil à des
+dates choisies. Elles vivent en base. Un administrateur les compose et les publie
+dans Réglages → « Fournées », une section que les autres comptes ne voient pas.
+Donner ce droit est décrit dans
+[`backend/README.md`](backend/README.md#les-fournées-et-leurs-administrateurs).
+
+**Administrer** — le backoffice est un second site, réservé aux administrateurs.
+On y corrige et supprime des comptes et des mix, et son accueil montre les
+statistiques du site. Voir [Backoffice](#backoffice).
 
 **Diffuser** — quatre flux RSS podcast, lecteurs intégrables sous `/embed`,
 aperçus de partage servis aux robots. Les trois sections plus bas les détaillent.
@@ -85,23 +97,27 @@ tambouille/
 │       ├── comments/     # commentaires, avec leur minutage
 │       ├── imports/      # un importeur par source (voir Fonctionnalités)
 │       ├── veille/       # sources suivies et leur dernier instantané
+│       ├── fournees/     # fournées : celle du jour, et leur gestion
+│       ├── admin/        # routes du backoffice : comptes, mix, statistiques
 │       ├── feeds/        # les cinq flux RSS
 │       ├── seo/          # plan de site et aperçus de partage
 │       ├── mail/         # envois transactionnels
 │       ├── mixcloud/     # accès à l'API Mixcloud
 │       ├── stored-files/ # fichiers déposés : rangement, remplacement, effacement
-│       ├── scripts/      # reprises ponctuelles (`npm run backfill:*`)
+│       ├── scripts/      # reprises ponctuelles (`npm run backfill:*`), droit d'administrer
 │       ├── prisma/       # service Prisma partagé
 │       └── common/       # upload R2/S3, images, slugs, garde-fous réseau
-├── frontend/           # application Vue 3
+├── frontend/           # application Vue 3 : le site et le backoffice
+│   ├── admin/           # page d'entrée et fichiers statiques du backoffice
 │   └── src/
+│       ├── admin/        # le backoffice : écrans, routes, session
 │       ├── api/          # client axios
 │       ├── stores/       # Pinia (auth, player)
 │       ├── router/       # table des routes, isolée pour être testable
 │       ├── views/        # une par écran, y compris les lecteurs `/embed`
 │       ├── components/   # barre de lecture, cartes, boutons d'action…
 │       ├── composables/  # SEO, défilement, transitions, fournées
-│       ├── content/      # les fournées, en fichiers
+│       ├── content/      # l'encart « Écoutez ailleurs », en fichier
 │       └── utils/        # logique pure, testée sans DOM
 ├── deploy/             # script exécuté sur le serveur
 ├── openspec/           # specs et changements en cours (voir OpenSpec)
@@ -152,16 +168,16 @@ npm run start:dev
 
 L'API tourne sur `http://localhost:3000`, préfixée en `/api`.
 
-Variables d'environnement (`backend/.env`) : `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `FRONTEND_URL`.
+Variables d'environnement (`backend/.env`) : `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `FRONTEND_URL`. `ADMIN_URL` est facultative : elle donne l'adresse du backoffice, que l'API accepte alors aussi.
 
 L'API refuse de démarrer si `DATABASE_URL` ou `JWT_SECRET` manque, ou si `JWT_SECRET` garde la valeur de `backend/.env.example`. La commande pour en générer un est dans ce fichier.
 
 Le déploiement en production est décrit dans [`backend/README.md`](backend/README.md) :
 fusionner sur `main` ne suffit pas. La production sert une version, que l'on
-publie en fusionnant la proposition tenue par release-please. Une fournée
-poussée sur `main`, elle, part aussitôt. Le déclenchement manuel reste
-disponible depuis *Actions › CI › Run workflow* : son entrée `ref` est le retour
-arrière. Les migrations partent avec le déploiement,
+publie en fusionnant la proposition tenue par release-please. Une fournée, elle,
+se publie en base, sans déploiement. Le déclenchement manuel reste
+disponible depuis *Actions › CI › Run workflow*, lancé depuis `main` : son entrée
+`ref` est le retour arrière. Les migrations partent avec le déploiement,
 avant le code : si elles échouent, l'ancien code reste en ligne.
 
 ### 3. Frontend
@@ -173,6 +189,47 @@ npm run dev
 ```
 
 L'app tourne sur `http://localhost:5173`. En dev, Vite proxy `/api` vers le backend (voir `vite.config.ts`), donc pas besoin de configurer CORS côté frontend. En revanche, l'URL publique R2 doit être configurée explicitement : voir `frontend/.env.example` et renseigner `VITE_R2_PUBLIC_URL` avec l'URL publique du bucket R2.
+
+## Backoffice
+
+Le backoffice se sert à part du site, en local sur `http://localhost:5174` :
+
+```bash
+cd frontend
+npm run dev:admin
+```
+
+Deux réglages le concernent en local :
+
+| Fichier | Variable | Rôle |
+|---|---|---|
+| `frontend/.env` | `VITE_SITE_URL` | l'adresse du site public, pour les liens « Voir sur le site » et « Fournées » |
+| `backend/.env` | `ADMIN_URL="http://localhost:5174"` | nécessaire si `VITE_API_BASE_URL` désigne l'API directement |
+
+On s'y connecte avec l'adresse mail ou le nom d'utilisateur, et le mot de passe, d'un
+[compte administrateur](backend/README.md#le-backoffice). Google et la carte de membre n'y
+donnent pas accès.
+
+`npm run build` construit les deux sites, `frontend/dist` et `frontend/dist-admin`. Il
+vérifie ensuite que le site public ne contient rien du backoffice.
+
+En production, le backoffice vit sur `https://admin-tambouille.pantagruweb.club`. Chaque
+version le déploie avec le site.
+
+### À faire une fois sur le serveur
+
+Avant le premier déploiement :
+
+1. Créer l'entrée DNS `A admin-tambouille` vers `167.86.109.6`.
+2. Déclarer le sous-domaine dans Plesk, dans l’abonnement de Tambouille. Son dossier porte le nom `admin-tambouille.pantagruweb.club`. Créer ensuite son certificat Let’s Encrypt.
+3. Donner au groupe le droit d'écriture sur le dossier du sous-domaine, pour que `nellybabtb`, le compte du déploiement, puisse y écrire.
+4. Ajouter `ADMIN_URL=https://admin-tambouille.pantagruweb.club` au `.env` du serveur.
+
+Il est aussi recommandé de sauvegarder la base régulièrement : une suppression du
+backoffice ne se rattrape pas.
+
+Sans ces réglages, le site public se met à jour normalement, mais le backoffice reste
+inaccessible.
 
 ## OpenSpec
 
@@ -235,7 +292,7 @@ Quatre flux RSS podcast, publics, servis par l'API :
 | `/api/rss` | les mix les plus récents du site |
 | `/api/users/:username/rss` | les mix d'un curateur |
 | `/api/playlists/:id/rss` | une playlist, dans son ordre : ses derniers épisodes parus, ou ses derniers ajouts |
-| `/api/fournees/:numero/rss` | une fournée, dans l'ordre du fichier |
+| `/api/fournees/:numero/rss` | une fournée publiée ou en veille, dans l'ordre choisi |
 
 `/api/channels/:id/rss` rend le même document qu'une playlist. C'est l'adresse des
 anciennes chaînes, devenues des playlists, et leurs abonnés la lisent toujours.
@@ -254,8 +311,8 @@ ou vers la source distante, jamais vers l'hébergement directement : ces URL
 vivent des années dans la base locale de chaque abonné, et le stockage du projet
 a déjà changé une fois.
 
-Deux variables les concernent, décrites dans [`backend/.env.example`](backend/.env.example) :
-`R2_PUBLIC_URL` et `FOURNEES_DIR`.
+Une variable les concerne, décrite dans [`backend/.env.example`](backend/.env.example) :
+`R2_PUBLIC_URL`.
 
 ## Référencement
 

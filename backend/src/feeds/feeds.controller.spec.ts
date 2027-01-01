@@ -13,9 +13,9 @@ import { XMLParser } from 'fast-xml-parser';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { PrismaService } from '../prisma/prisma.service';
-import * as fournees from './fournees.reader';
 import { FeedsController } from './feeds.controller';
 import { FeedsService } from './feeds.service';
+import { FEED_MIX_SELECT } from './feed.items';
 import type { ParsedItem, ParsedRss } from '../../test/parsed-rss';
 
 const parser = new XMLParser({
@@ -27,6 +27,7 @@ const parser = new XMLParser({
 function createPrismaMock() {
   return {
     mix: { findMany: vi.fn().mockResolvedValue([]) },
+    fournee: { findFirst: vi.fn().mockResolvedValue(null) },
     user: { findUnique: vi.fn(), findFirst: vi.fn() },
   };
 }
@@ -304,124 +305,115 @@ describe('FeedsController', () => {
   });
 
   describe('flux de fournée', () => {
-    /** Un mix cité comme dans son adresse, `compte/titre`. */
-    function ref(slug: string, username = 'djnelly') {
-      return { username, slug };
-    }
-
-    /** Ce que la base rend pour un tel mix : son titre d'URL et son compte. */
-    function fourneeMix(slug: string, username = 'djnelly') {
-      return { ...hosted(`${username}-${slug}`), slug, user: { username } };
-    }
-
     const FOURNEE = {
       number: 1,
       title: 'Nuit de quinze heures',
       period: 'Tout l’hiver',
       intro: 'Il fait noir à 16 h et ça nous va.',
-      mixRefs: [ref('c'), ref('a')],
+      status: 'published',
+      endsOn: new Date('2099-01-01'),
+      // Déjà dans l'ordre des positions : c'est la requête qui trie.
+      mixes: [{ mix: hosted('c') }, { mix: hosted('a') }],
     };
 
-    function fourneesDisponibles(...liste: (typeof FOURNEE)[]) {
-      vi.spyOn(fournees, 'readFournees').mockReturnValue(liste);
+    /** La base : elle filtre sur le numéro et l'état demandés. */
+    function fourneesEnBase(...liste: (typeof FOURNEE)[]) {
+      prisma.fournee.findFirst.mockImplementation(
+        ({ where }: { where: { number: number; status: { not: string } } }) =>
+          Promise.resolve(
+            liste.find(
+              (fournee) =>
+                fournee.number === where.number &&
+                fournee.status !== where.status.not,
+            ) ?? null,
+          ),
+      );
     }
 
-    it("suit l'ordre du fichier, et titre le flux avec son numéro", async () => {
-      fourneesDisponibles(FOURNEE);
-      // La base rend l'ordre qu'elle veut ; le fichier décide.
-      prisma.mix.findMany.mockResolvedValue([fourneeMix('a'), fourneeMix('c')]);
+    it("garde l'ordre des mix, et titre le flux avec son numéro", async () => {
+      fourneesEnBase(FOURNEE);
 
       const body = (await request(server()).get('/api/fournees/1/rss')).text;
 
       expect(itemsOf(body).map((item) => item.guid['#text'])).toEqual([
-        'djnelly-c',
-        'djnelly-a',
+        'c',
+        'a',
       ]);
       expect(channelOf(body).title).toContain('n°1');
       expect(channelOf(body).description).toContain('Il fait noir');
     });
 
-    it('sert une fournée dont la période est révolue', async () => {
+    it('publie le même canal et les mêmes dates que les abonnés ont reçus', async () => {
+      fourneesEnBase(FOURNEE);
+
+      const body = (await request(server()).get('/api/fournees/1/rss')).text;
+      const channel = channelOf(body);
+
+      expect(channel.title).toBe('La fournée n°1 — Nuit de quinze heures');
+      expect(channel.link).toBe('https://tambouille.example/');
+      expect(channel.description).toContain(
+        'Tout l’hiver\n\nIl fait noir à 16 h et ça nous va.\n\n',
+      );
+      // La date d'un épisode est celle du dépôt du mix, pas de la fournée.
+      expect(itemsOf(body)[0].pubDate).toBe('Wed, 19 Aug 2026 05:00:00 GMT');
+    });
+
+    it('demande en une requête les mix par position, hors brouillons', async () => {
+      fourneesEnBase(FOURNEE);
+
+      await request(server()).get('/api/fournees/1/rss').expect(200);
+
+      expect(prisma.fournee.findFirst).toHaveBeenCalledWith({
+        where: { number: 1, status: { not: 'draft' } },
+        select: {
+          number: true,
+          title: true,
+          period: true,
+          intro: true,
+          mixes: {
+            orderBy: { position: 'asc' },
+            take: 50,
+            select: { mix: { select: FEED_MIX_SELECT } },
+          },
+        },
+      });
+      expect(prisma.mix.findMany).not.toHaveBeenCalled();
+    });
+
+    it('sert une fournée terminée', async () => {
       // Le bandeau disparaît à ses dates ; le flux, non. Des abonnés le
       // détiennent.
-      fourneesDisponibles(FOURNEE);
-      prisma.mix.findMany.mockResolvedValue([fourneeMix('c')]);
+      fourneesEnBase({ ...FOURNEE, endsOn: new Date('2000-01-01') });
 
       await request(server()).get('/api/fournees/1/rss').expect(200);
     });
 
-    it('laisse tomber un mix qui ne résout plus', async () => {
-      fourneesDisponibles(FOURNEE);
-      prisma.mix.findMany.mockResolvedValue([fourneeMix('c')]);
+    it('sert une fournée en veille', async () => {
+      fourneesEnBase({ ...FOURNEE, status: 'paused' });
 
-      const items = itemsOf(
-        (await request(server()).get('/api/fournees/1/rss')).text,
-      );
-      expect(items).toHaveLength(1);
+      await request(server()).get('/api/fournees/1/rss').expect(200);
     });
 
-    it('distingue deux mix de même titre déposés par deux comptes', async () => {
-      // Un titre d'URL n'est unique que par compte : sans le compte, ces
-      // deux-là se confondraient et le flux perdrait un item.
-      fourneesDisponibles({
-        ...FOURNEE,
-        mixRefs: [ref('mix-57', 'Lenta-po'), ref('mix-57')],
-      });
-      prisma.mix.findMany.mockResolvedValue([
-        fourneeMix('mix-57'),
-        fourneeMix('mix-57', 'Lenta-po'),
-      ]);
+    it("répond 404 sur un brouillon, qui n'a jamais été publié", async () => {
+      fourneesEnBase({ ...FOURNEE, status: 'draft' });
 
-      const items = itemsOf(
-        (await request(server()).get('/api/fournees/1/rss')).text,
-      );
-      expect(items.map((item) => item.guid['#text'])).toEqual([
-        'Lenta-po-mix-57',
-        'djnelly-mix-57',
-      ]);
-    });
-
-    it('retrouve un mix dont le fichier écrit le compte autrement', async () => {
-      // L'API compare l'username sans égard à la casse ; le rapprochement du
-      // fichier avec la réponse de la base doit en faire autant.
-      fourneesDisponibles({ ...FOURNEE, mixRefs: [ref('c', 'DJNelly')] });
-      prisma.mix.findMany.mockResolvedValue([fourneeMix('c')]);
-
-      const items = itemsOf(
-        (await request(server()).get('/api/fournees/1/rss')).text,
-      );
-      expect(items).toHaveLength(1);
+      await request(server()).get('/api/fournees/1/rss').expect(404);
     });
 
     it('répond 404 sur un numéro inconnu', async () => {
-      fourneesDisponibles(FOURNEE);
+      fourneesEnBase(FOURNEE);
+
       await request(server()).get('/api/fournees/7/rss').expect(404);
     });
 
-    it('répond par une erreur serveur nommant le fichier illisible', async () => {
-      vi.spyOn(fournees, 'readFournees').mockImplementation(() => {
-        throw new fournees.FourneeParseError(
-          '2026-hiver.md',
-          'frontmatter absent',
-        );
-      });
+    // Au-delà d'un entier de 32 bits, Prisma échoue au lieu de ne rien trouver.
+    it.each([-1, 0, 10000, 3000000000])(
+      'répond 404 sans lire la base sur un numéro impossible : %s',
+      async (numero) => {
+        await request(server()).get(`/api/fournees/${numero}/rss`).expect(404);
 
-      const response = await request(server())
-        .get('/api/fournees/1/rss')
-        .expect(500);
-      expect(JSON.stringify(response.body)).toContain('2026-hiver.md');
-    });
-
-    it("n'empêche pas les autres flux de servir", async () => {
-      vi.spyOn(fournees, 'readFournees').mockImplementation(() => {
-        throw new fournees.FourneeParseError(
-          '2026-hiver.md',
-          'frontmatter absent',
-        );
-      });
-      prisma.mix.findMany.mockResolvedValue([hosted('a')]);
-
-      await request(server()).get('/api/rss').expect(200);
-    });
+        expect(prisma.fournee.findFirst).not.toHaveBeenCalled();
+      },
+    );
   });
 });
