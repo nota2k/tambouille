@@ -204,7 +204,7 @@ describe('DiscoverView, la recherche', () => {
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
     expect(search()).toMatchObject({ q: 'ne' })
-    expect(wrapper.text()).toContain('Contributeurs')
+    expect(wrapper.text()).toContain('Comptes')
     expect(wrapper.text()).toContain('3 mix')
 
     mixes.mockImplementation(() => mixPage([]))

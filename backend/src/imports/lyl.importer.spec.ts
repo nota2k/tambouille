@@ -232,7 +232,7 @@ describe('LylImporter.resolve on an episode', () => {
 
     await expect(
       new LylImporter().resolve(new URL('https://lyl.live/episode/pas-la')),
-    ).rejects.toThrow(/aucune émission/i);
+    ).rejects.toThrow(/aucun épisode/i);
   });
 
   it('refuses an episode LYL does not host the audio of', async () => {

@@ -175,7 +175,7 @@ export class LylImporter implements SourceImporter {
     const episode = episodes[0];
     if (!episode) {
       throw new NotFoundException(
-        'Cette adresse ne correspond à aucune émission LYL Radio',
+        'Cette adresse ne correspond à aucun épisode LYL Radio',
       );
     }
 
@@ -184,7 +184,7 @@ export class LylImporter implements SourceImporter {
       // Some episodes exist only as a Mixcloud or SoundCloud mirror. Those
       // links are on the page; the person can paste one of them instead.
       throw new BadRequestException(
-        'Cette émission LYL Radio ne propose aucun fichier audio lisible. Essaie son lien Mixcloud ou SoundCloud.',
+        'Cet épisode LYL Radio ne propose aucun fichier audio lisible. Essaie son lien Mixcloud ou SoundCloud.',
       );
     }
 

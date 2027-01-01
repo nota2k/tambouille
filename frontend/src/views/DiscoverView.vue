@@ -410,7 +410,7 @@ onMounted(refresh)
       </div>
 
       <section v-if="userResults.length > 0" class="mt-9">
-        <p class="tb-eyebrow">Contributeurs</p>
+        <p class="tb-eyebrow">Comptes</p>
         <div class="flex flex-wrap gap-6 pt-4">
           <RouterLink
             v-for="user in userResults"
