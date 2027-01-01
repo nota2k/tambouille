@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiClient } from '@/api/client'
 import FormField from '@/components/FormField.vue'
@@ -53,11 +53,25 @@ const changes = computed<AdminUserChanges>(() => {
 /** Le compte n'est plus là : il n'y a plus de saisie à garder. */
 const gone = ref(false)
 const dirty = computed(() => !gone.value && Object.keys(changes.value).length > 0)
-const { asking, leave, stay } = useUnsavedGuard(dirty)
+const deleting = ref(false)
+const { asking, leave, stay } = useUnsavedGuard(
+  dirty,
+  computed(() => deleting.value && !gone.value),
+)
 
 function vanish() {
   gone.value = true
   failure.value = 'missing'
+}
+
+const noAvatar = ref<HTMLElement | null>(null)
+const noCover = ref<HTMLElement | null>(null)
+
+/** Le bouton cliqué disparaît avec l'image : le focus passe au texte qui la remplace. */
+async function removeImage(field: 'removeAvatar' | 'removeCover') {
+  form.value[field] = true
+  await nextTick()
+  ;(field === 'removeAvatar' ? noAvatar : noCover).value?.focus()
 }
 
 // --- L'enregistrement ---
@@ -66,6 +80,12 @@ const nameInput = ref<HTMLInputElement | null>(null)
 const nameError = ref('')
 const saveError = ref('')
 const saving = ref(false)
+watch(
+  () => form.value.displayName,
+  (name) => {
+    if (name.trim()) nameError.value = ''
+  },
+)
 
 async function save() {
   if (saving.value || !dirty.value) return
@@ -103,12 +123,7 @@ async function save() {
 // --- La suppression ---
 
 const confirming = ref(false)
-const deleting = ref(false)
 const deleteError = ref('')
-let mounted = true
-onBeforeUnmount(() => {
-  mounted = false
-})
 
 function askDeletion() {
   deleteError.value = ''
@@ -124,7 +139,7 @@ async function remove() {
     gone.value = true
     showToast('Compte supprimé.')
     // À la place de la fiche : « Précédent » ne doit pas y ramener.
-    if (mounted) await router.replace(listAddress.value)
+    await router.replace(listAddress.value)
   } catch (error) {
     if (apiErrorStatus(error) === 404) {
       confirming.value = false
@@ -230,11 +245,11 @@ const fournees = computed(() => {
               class="flex flex-wrap items-center gap-3.5"
             >
               <UserAvatar :name="user.displayName" :url="user.avatarUrl" />
-              <button type="button" class="tb-admin-btn" @click="form.removeAvatar = true">
+              <button type="button" class="tb-admin-btn" @click="removeImage('removeAvatar')">
                 Retirer la photo
               </button>
             </div>
-            <p v-else class="text-tambouille-muted">Aucune photo</p>
+            <p v-else ref="noAvatar" tabindex="-1" class="text-tambouille-muted">Aucune photo</p>
           </div>
 
           <div role="group" aria-labelledby="user-cover" class="mb-[18px]">
@@ -248,11 +263,11 @@ const fournees = computed(() => {
                 alt=""
                 class="h-[60px] w-[200px] max-w-full object-cover"
               />
-              <button type="button" class="tb-admin-btn" @click="form.removeCover = true">
+              <button type="button" class="tb-admin-btn" @click="removeImage('removeCover')">
                 Retirer la bannière
               </button>
             </div>
-            <p v-else class="text-tambouille-muted">Aucune bannière</p>
+            <p v-else ref="noCover" tabindex="-1" class="text-tambouille-muted">Aucune bannière</p>
           </div>
 
           <p role="alert" class="font-bold text-[#b3123f]">{{ saveError }}</p>

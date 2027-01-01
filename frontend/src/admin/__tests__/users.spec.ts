@@ -193,9 +193,11 @@ describe('La fiche d’un compte', () => {
 
   it('retire la photo et la bannière à l’enregistrement', async () => {
     const { wrapper, click, submit } = await mountUser()
+    // Le bouton disparaît : le focus passe au texte qui remplace l'image.
     await click('Retirer la photo')
+    expect(document.activeElement?.textContent).toBe('Aucune photo')
     await click('Retirer la bannière')
-    expect(wrapper.get('main').text()).toContain('Aucune photo')
+    expect(document.activeElement?.textContent).toBe('Aucune bannière')
     expect(api.to(SAVE)).toHaveLength(0)
     await wrapper.get('textarea').setValue('')
     api.on(SAVE, aUser({ avatarUrl: null, coverUrl: null, bio: '' }))
@@ -218,13 +220,16 @@ describe('La fiche d’un compte', () => {
     expect(save().element.disabled).toBe(false)
   })
 
-  it('refuse un nom vide sans rien envoyer', async () => {
+  it('refuse un nom vide sans rien envoyer, jusqu’à sa correction', async () => {
+    const refusal = 'Le nom affiché ne peut pas être vide.'
     const { wrapper, name, submit } = await mountUser()
     await name().setValue('   ')
     await submit()
-    expect(wrapper.get('main form').text()).toContain('Le nom affiché ne peut pas être vide.')
+    expect(wrapper.get('main form').text()).toContain(refusal)
     expect(document.activeElement).toBe(name().element)
     expect(api.to(SAVE)).toHaveLength(0)
+    await name().setValue('P')
+    expect(wrapper.get('main form').text()).not.toContain(refusal)
   })
 
   it.each([
@@ -410,6 +415,40 @@ describe('La suppression d’un compte', () => {
   })
 })
 
+describe('Pendant la suppression d’un compte', () => {
+  it('ne quitte pas la fiche, et y dit l’échec', async () => {
+    const reply = deferred<unknown>()
+    const { send, box, router, route } = await askDeletion(aUser(), 'pierrot')
+    api.on(ERASE, () => reply.promise)
+    await send()
+    await router.push('/utilisateurs')
+    expect(route().path).toBe('/utilisateurs/u1')
+    reply.resolve(failure(500))
+    await flushPromises()
+    expect(box()!.get('[role="alert"]').text()).toBe('La suppression a échoué. Réessaie.')
+    await router.push('/utilisateurs')
+    expect(route().path).toBe('/utilisateurs')
+  })
+
+  it('garde la fenêtre quand la session se ferme, puis suit le second essai', async () => {
+    const { wrapper, send, box, login, signIn } = await askDeletion(aUser(), 'pierrot')
+    api.on(ERASE, failure(401))
+    await send()
+    expect(login().exists()).toBe(true)
+
+    api.on(LOGIN, { accessToken: 'neuf', user: anAdmin() })
+    await signIn()
+    expect(box()!.get('[role="alert"]').text()).toContain("La session s'est fermée")
+    expect(wrapper.text()).not.toContain('Compte supprimé.')
+
+    // La première demande avait abouti.
+    api.on(ERASE, failure(404, 'Compte introuvable'))
+    await send()
+    expect(api.to(ERASE)).toHaveLength(2)
+    expect(wrapper.get('h1').text()).toBe("Ce compte n'existe plus.")
+  })
+})
+
 describe('Quitter une saisie en cours', () => {
   async function typeThenLeave() {
     const admin = await mountUser()
@@ -438,6 +477,20 @@ describe('Quitter une saisie en cours', () => {
     const { route, press } = await typeThenLeave()
     await press('Quitter sans enregistrer', 'Quitter')
     expect(route().path).toBe('/utilisateurs')
+  })
+
+  it('part de lui-même si l’enregistrement aboutit entre-temps', async () => {
+    const reply = deferred<unknown>()
+    const { wrapper, name, submit, click, dialog, route } = await mountUser()
+    api.on(SAVE, () => reply.promise)
+    await name().setValue('Pierrot')
+    await submit()
+    await click('← Utilisateurs')
+    expect(dialog('Quitter sans enregistrer')).toBeDefined()
+    reply.resolve(aUser({ displayName: 'Pierrot' }))
+    await flushPromises()
+    expect(route().path).toBe('/utilisateurs')
+    expect(wrapper.text()).toContain('Compte enregistré.')
   })
 
   it('le demande aussi pour une autre fiche, qui s’ouvre neuve', async () => {

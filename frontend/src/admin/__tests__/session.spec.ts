@@ -211,13 +211,14 @@ describe('Une session fermée pendant la visite', () => {
   })
 
   it.each([
-    ['401', failure(401)],
-    ['retrait du droit', adminRequired()],
-  ])('ne ferme pas la suivante sur un %s en retard', async (_case, refusal) => {
+    ['401', '/admin/stats', failure(401)],
+    ['retrait du droit', '/admin/stats', adminRequired()],
+    ['401 du reste de l’API', '/mixes/tags', failure(401)],
+  ])('ne ferme pas la suivante sur un %s en retard', async (_case, url, refusal) => {
     const { login, signIn, auth } = await mountAdmin('/')
     const late = deferred<unknown>()
-    api.on('GET /admin/stats', () => late.promise).on('GET /admin/users', failure(401))
-    const slow = apiClient.get('/admin/stats').catch((error: unknown) => error)
+    api.on(`GET ${url}`, () => late.promise).on('GET /admin/users', failure(401))
+    const slow = apiClient.get(url).catch((error: unknown) => error)
     await apiClient.get('/admin/users').catch(() => {})
     await nextTick()
     api.on(LOGIN, sessionOf())
@@ -230,17 +231,20 @@ describe('Une session fermée pendant la visite', () => {
     expect(auth.accessToken).toBe('neuf')
   })
 
-  it('ne laisse partir aucune demande d’administration avant la reconnexion', async () => {
-    const { signIn } = await typeThenFail(failure(401))
-    api.on('GET /admin/stats', { ok: true })
-    const refused = await apiClient.get('/admin/stats').catch((error: unknown) => error)
-    expect(isCancel(refused)).toBe(true)
-    expect(api.to('GET /admin/stats')).toHaveLength(0)
+  it.each(['/admin/stats', '/mixes/tags'])(
+    'ne laisse pas partir de demande à %s avant la reconnexion',
+    async (url) => {
+      const { signIn } = await typeThenFail(failure(401))
+      api.on(`GET ${url}`, { ok: true })
+      const refused = await apiClient.get(url).catch((error: unknown) => error)
+      expect(isCancel(refused)).toBe(true)
+      expect(api.to(`GET ${url}`)).toHaveLength(0)
 
-    api.on(LOGIN, sessionOf())
-    await signIn()
-    expect((await apiClient.get('/admin/stats')).data).toEqual({ ok: true })
-  })
+      api.on(LOGIN, sessionOf())
+      await signIn()
+      expect((await apiClient.get(url)).data).toEqual({ ok: true })
+    },
+  )
 
   it('suit le retrait du droit', async () => {
     const { login, auth } = await typeThenFail(adminRequired())

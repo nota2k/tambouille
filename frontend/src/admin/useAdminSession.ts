@@ -24,7 +24,7 @@ const useSessionStore = defineStore('admin-session', () => {
    * elle : c'est ce qui garde la saisie, et la retire à une autre personne.
    */
   const visitor = ref<string | null>(null)
-  /** De quoi annuler les demandes d'administration de la session ouverte. */
+  /** De quoi annuler les demandes de la session ouverte. */
   let requests = new AbortController()
 
   function close(reason: string) {
@@ -83,16 +83,17 @@ export function useAdminSession() {
 /**
  * Suit les refus de l'API pendant la visite. À appeler une fois, au démarrage.
  *
- * Les demandes d'administration suivent leur session : annulées quand elle se
- * ferme, et retenues tant qu'aucune n'est ouverte. Une écriture annulée a pu
- * aboutir : son écran doit laisser réessayer, sans annoncer de succès.
+ * Les demandes suivent leur session : annulées quand elle se ferme, et retenues
+ * tant qu'aucune n'est ouverte. Celles de `/auth/` y échappent : elles l'ouvrent.
+ * Une écriture annulée a pu aboutir : son écran doit laisser réessayer, sans
+ * annoncer de succès.
  *
  * Le client commun a déjà oublié la session sur un 401. Sans session ouverte il
  * n'y a rien à fermer : un mauvais mot de passe rend aussi un 401.
  */
 export function watchRefusals() {
   apiClient.interceptors.request.use((config) => {
-    if (!config.url?.startsWith('/admin/')) return config
+    if (config.url?.startsWith('/auth/')) return config
     const session = useSessionStore()
     if (!session.open) throw new CanceledError('Session fermée', config)
     const signals = [session.signal(), config.signal as AbortSignal | undefined]

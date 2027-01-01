@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { useAdminSession } from './useAdminSession'
 
@@ -13,8 +13,11 @@ export function confirmLeaving(): Promise<boolean> {
 /**
  * Demande confirmation avant de perdre une saisie. La page montre sa fenêtre tant
  * que `asking` est vrai, et y répond par `leave` ou `stay`.
+ *
+ * `held` retient la page sans rien demander : une suppression est partie, et son
+ * échec ne se dirait nulle part ailleurs.
  */
-export function useUnsavedGuard(dirty: Ref<boolean>) {
+export function useUnsavedGuard(dirty: Ref<boolean>, held: Ref<boolean>) {
   const { open } = useAdminSession()
   const asking = ref(false)
   let answer: ((leaving: boolean) => void) | null = null
@@ -26,6 +29,7 @@ export function useUnsavedGuard(dirty: Ref<boolean>) {
   }
 
   async function ask(): Promise<boolean> {
+    if (held.value) return false
     if (!dirty.value) return true
     // Un second départ remplace le premier.
     settle(false)
@@ -34,6 +38,11 @@ export function useUnsavedGuard(dirty: Ref<boolean>) {
       answer = resolve
     })
   }
+
+  // L'enregistrement a pu aboutir pendant la question : plus rien à perdre.
+  watch(dirty, (isDirty) => {
+    if (!isDirty) settle(true)
+  })
 
   // Cette garde passe avant celle du routeur : sous l'écran de connexion, la
   // fenêtre s'ouvrirait sans qu'on la voie.
