@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/nota2k/tambouille/compare/v0.11.0...v0.11.1) (2027-01-01)
+
+
+### Corrections
+
+* **imports:** retrouver la durée des mix ([#144](https://github.com/nota2k/tambouille/issues/144)) ([696aa64](https://github.com/nota2k/tambouille/commit/696aa6475c910451efa139542d3aede548d10cf3))
+
 ## [0.11.0](https://github.com/nota2k/tambouille/compare/v0.10.3...v0.11.0) (2027-01-01)
 
 
