@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.0](https://github.com/nota2k/tambouille/compare/v0.8.0...v0.9.0) (2027-01-01)
+
+
+### Nouveautés
+
+* **users:** administrer les comptes et les mix depuis un backoffice ([#132](https://github.com/nota2k/tambouille/issues/132)) ([a8f3f45](https://github.com/nota2k/tambouille/commit/a8f3f451b55b9ba8770da8eb464c72002b1dd598))
+
+
+### Performances
+
+* **ci:** construire la version pendant les tests, pas après ([#130](https://github.com/nota2k/tambouille/issues/130)) ([8d8741e](https://github.com/nota2k/tambouille/commit/8d8741e3b67b4f52bfa105e9e1e8ee5aac83a88f))
+
 ## [0.8.0](https://github.com/nota2k/tambouille/compare/v0.7.0...v0.8.0) (2027-01-01)
 
 
