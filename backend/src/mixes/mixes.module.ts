@@ -23,6 +23,6 @@ import { MenuService } from './menu.service';
   // Le menu d'abord : `GET /mixes/:id` prendrait `menu` pour un identifiant.
   controllers: [MenuController, MixesController],
   providers: [MixesService, CoverImportService, MixSourceService, MenuService],
-  exports: [MixesService, CoverImportService],
+  exports: [MixesService, CoverImportService, MixSourceService],
 })
 export class MixesModule {}

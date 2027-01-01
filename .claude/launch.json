@@ -13,6 +13,13 @@
       "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
       "url": "http://localhost:5173",
       "port": 5173
+    },
+    {
+      "name": "tambouille-admin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev:admin"],
+      "url": "http://localhost:5174",
+      "port": 5174
     }
   ]
 }

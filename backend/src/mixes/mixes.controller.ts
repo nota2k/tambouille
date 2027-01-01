@@ -18,10 +18,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import {
-  FileFieldsInterceptor,
-  FileInterceptor,
-} from '@nestjs/platform-express';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import { MixesService } from './mixes.service';
 import {
@@ -31,6 +28,7 @@ import {
 import { StoredFilesService } from '../stored-files/stored-files.service';
 import { CoverImportService } from './cover-import.service';
 import { MixSourceService } from './mix-source.service';
+import { CoverUploadInterceptor, saveWithCover } from './save-with-cover';
 import { IncongruesSyncService } from '../incongrues/incongrues.sync.service';
 import { PlaylistSyncService } from '../playlists/playlist-sync.service';
 import { CreateMixDto } from './dto/create-mix.dto';
@@ -46,11 +44,8 @@ import {
 } from '../auth/decorators/current-user.decorator';
 import {
   AUDIO_MIME_TYPES,
-  COVER_MAX_BYTES,
   r2StorageByField,
-  r2StorageFor,
   fileFilterByField,
-  fileFilterFor,
   IMAGE_MIME_TYPES,
   type UploadedFile as R2File,
 } from '../common/upload.utils';
@@ -311,13 +306,7 @@ export class MixesController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard)
-  @UseInterceptors(
-    FileInterceptor('cover', {
-      storage: r2StorageFor('covers'),
-      fileFilter: fileFilterFor(IMAGE_MIME_TYPES),
-      limits: { fileSize: COVER_MAX_BYTES },
-    }),
-  )
+  @UseInterceptors(CoverUploadInterceptor)
   async update(
     @Param('id') id: string,
     @CurrentUserId() userId: string,
@@ -327,20 +316,15 @@ export class MixesController {
     // Le propriétaire d'abord, la pochette ensuite : voir `assertCanEdit`.
     await this.mixesService.assertCanEdit(id, userId);
 
-    // Un import raté rend `undefined` : la pochette actuelle reste.
-    const coverUrl = await this.coverImportService.resolveCoverUrl(
-      file?.key,
-      dto.coverSourceUrl,
+    return saveWithCover(
+      {
+        coverImport: this.coverImportService,
+        storedFiles: this.storedFiles,
+      },
+      dto,
+      file,
+      (coverUrl) => this.mixesService.update(id, userId, dto, coverUrl),
     );
-    const mix = await this.storedFiles.eraseOnFailure([coverUrl], () =>
-      this.mixesService.update(id, userId, dto, coverUrl),
-    );
-    // Dit au formulaire que la pochette qu'il montrait en aperçu n'a pas été
-    // prise : sans ça, l'ancienne reste en silence alors que l'écran
-    // promettait la nouvelle.
-    const pochetteNonImportee =
-      !file && Boolean(dto.coverSourceUrl) && coverUrl === undefined;
-    return { ...mix, pochetteNonImportee };
   }
 
   /**

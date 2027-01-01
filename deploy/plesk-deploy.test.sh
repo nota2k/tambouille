@@ -15,6 +15,7 @@ SCRIPT="$RACINE/deploy/plesk-deploy.sh"
 ENTREE="$RACINE/deploy/plesk-entry.sh"
 VERSION="$RACINE/deploy/version.sh"
 API_NOM=api.tambouille.pantagruweb.club
+ADMIN_NOM=admin-tambouille.pantagruweb.club
 echecs=0
 
 echouer() { echo "  ÉCHEC : $*"; echecs=$((echecs + 1)); }
@@ -32,6 +33,10 @@ preparer() {
   echo ancien > "$api/package-lock.json.deployed"
   mkdir -p "$api/node_modules" && echo ancien > "$api/node_modules/marqueur"
   echo ancien > "$T/home/httpdocs/assets/ancien.js"
+  mkdir -p "$T/home/$ADMIN_NOM/assets"
+  echo ancien > "$T/home/$ADMIN_NOM/assets/ancien.js"
+  echo ancien > "$T/home/$ADMIN_NOM/index.html"
+  echo garde > "$T/home/$ADMIN_NOM/garde.txt"
   # Laissées par une version d'avant les fournées en base.
   mkdir -p "$api/fournees" && echo '# n1' > "$api/fournees/1.md"
 
@@ -53,6 +58,11 @@ EOF
   echo police > "$s/frontend/dist/fonts/police.woff2"
   echo '<html>' > "$s/frontend/dist/index.html"
   echo 'RewriteEngine On' > "$s/frontend/dist/.htaccess"
+  mkdir -p "$s/frontend/dist-admin/assets" "$s/frontend/dist-admin/fonts"
+  echo nouveau > "$s/frontend/dist-admin/assets/nouveau.js"
+  echo police > "$s/frontend/dist-admin/fonts/police.woff2"
+  echo '<html>' > "$s/frontend/dist-admin/index.html"
+  echo 'RewriteEngine On' > "$s/frontend/dist-admin/.htaccess"
   cp "$SCRIPT" "$s/deploy/plesk-deploy.sh"
   cp "$RACINE/deploy/prisma.deploy.config.mjs" "$s/deploy/"
 
@@ -87,6 +97,17 @@ lancer() {
 NPM_VERSION=$(sed -n 's/^NPM_VERSION=//p' "$SCRIPT")
 
 API() { echo "$T/home/$API_NOM"; }
+ADMIN() { echo "$T/home/$ADMIN_NOM"; }
+
+# Le backoffice n'est pas passé : on est averti, et tout le reste est en ligne.
+verifier_sans_backoffice() {
+  verifier 'grep -q "^AVERTISSEMENT" "$T/sortie"' "aucun avertissement"
+  verifier '! grep -q "backoffice en ligne" "$T/sortie"' "backoffice annoncé en ligne malgré l'échec"
+  verifier '[ -f "$T/home/httpdocs/assets/nouveau.js" ]' "site public non mis à jour"
+  verifier '[ "$(cat "$T/home/httpdocs/index.html")" = "<html>" ]' "index.html du site non mis à jour"
+  verifier '[ -f "$(API)/dist/nouveau.txt" ]' "API non mise à jour"
+  verifier '[ -f "$(API)/tmp/restart.txt" ]' "redémarrage non demandé"
+}
 
 echo "cas : même npm dans la CI et sur le serveur"
 verifier '[ -n "$NPM_VERSION" ] && grep -qxF "  NPM_VERSION: $NPM_VERSION" "$RACINE/.github/workflows/ci.yml"' \
@@ -115,9 +136,97 @@ if lancer; then
   verifier '! grep -q "^npm du serveur" "$T/journal"' "le npm du serveur a été utilisé"
   verifier '[ "$(cat "$(API)/node_modules/marqueur")" = nouveau ]' "node_modules non échangé"
   verifier '[ ! -e "$(API)/node_modules.ancien" ]' "node_modules.ancien laissé en place"
+  verifier '[ "$(cat "$(ADMIN)/index.html")" = "<html>" ]' "index.html du backoffice non copié"
+  verifier '[ -f "$(ADMIN)/.htaccess" ]' ".htaccess du backoffice non copié"
+  verifier '[ -f "$(ADMIN)/assets/nouveau.js" ]' "assets du backoffice absents"
+  verifier '[ -f "$(ADMIN)/fonts/police.woff2" ]' "fonts du backoffice absentes"
+  verifier '[ ! -e "$(ADMIN)/assets/ancien.js" ]' "anciens assets du backoffice toujours là"
+  verifier '[ "$(cat "$(ADMIN)/garde.txt")" = garde ]' "fichier étranger au backoffice touché"
+  verifier '! grep -q AVERTISSEMENT "$T/sortie"' "avertissement sans raison"
 else
   echouer "sortie non nulle : $(tail -3 "$T/sortie")"
 fi
+
+echo "cas : dossier du backoffice absent"
+preparer
+rm -rf "$(ADMIN)"
+lancer || echouer "sortie non nulle : $(tail -3 "$T/sortie")"
+verifier_sans_backoffice
+verifier '[ ! -e "$(ADMIN)" ]' "dossier du backoffice créé"
+
+echo "cas : dossier du backoffice en lecture seule"
+# `root` écrit partout : le cas n'aurait pas lieu.
+if [ "$(id -u)" = 0 ]; then
+  echo "  sauté : lancé en root"
+else
+  preparer
+  chmod 555 "$(ADMIN)"
+  lancer || echouer "sortie non nulle : $(tail -3 "$T/sortie")"
+  verifier_sans_backoffice
+  # `assets/` reste accessible en écriture : rien ne doit y être effacé pour autant.
+  verifier '[ -f "$(ADMIN)/assets/ancien.js" ]' "l'ancien backoffice a été entamé"
+  chmod 755 "$(ADMIN)"
+fi
+
+echo "cas : backoffice lisible par le serveur web"
+# Le dossier du sous-domaine donne des fichiers illisibles aux autres comptes, que
+# `umask 077` imite ici. La page posée par Plesk appartient à un autre compte : elle
+# doit être remplacée, pas réécrite, ce qu'un second lien sur elle révèle.
+preparer
+chmod 770 "$(ADMIN)/index.html"
+ln "$(ADMIN)/index.html" "$T/page-plesk"
+(umask 077; lancer) || echouer "sortie non nulle : $(tail -3 "$T/sortie")"
+for element in index.html .htaccess assets/nouveau.js fonts/police.woff2; do
+  verifier '[ -n "$(find "$(ADMIN)/$element" -perm -o=r)" ]' "$element illisible"
+done
+for dossier in assets fonts; do
+  verifier '[ -n "$(find "$(ADMIN)/$dossier" -maxdepth 0 -perm -o=rx)" ]' "$dossier/ fermé"
+done
+verifier '[ "$(cat "$T/page-plesk")" = ancien ]' "page de Plesk réécrite au lieu d'être remplacée"
+verifier '! grep -q AVERTISSEMENT "$T/sortie"' "avertissement sans raison"
+
+echo "cas : copie du backoffice en échec"
+# Chaque commande échoue à son tour. Des deux fichiers de premier niveau, un au
+# moins n'est pas le dernier copié : son échec ne doit pas se perdre en route.
+for panne in "rm assets" "cp assets" "cp fonts" "cp index.html" "cp .htaccess" "find dist-admin" \
+  "rm index.html" "chmod assets" "chmod index.html"; do
+  preparer
+  commande=${panne% *}
+  cat > "$T/bin/$commande" <<EOF
+#!/usr/bin/env bash
+case "\$*" in
+  *dist-admin/${panne#* }* | *"$ADMIN_NOM/${panne#* }" | *"/dist-admin -maxdepth"*)
+    echo "$commande : panne simulée" >&2
+    exit 1 ;;
+esac
+exec "$(command -v "$commande")" "\$@"
+EOF
+  chmod +x "$T/bin/$commande"
+  lancer || echouer "$panne : sortie non nulle : $(tail -3 "$T/sortie")"
+  verifier 'grep -q "panne simulée" "$T/sortie"' "$panne : la panne n'a pas eu lieu"
+  verifier_sans_backoffice
+  verifier '[ "$(cat "$(ADMIN)/garde.txt")" = garde ]' "$panne : fichier étranger au backoffice touché"
+done
+
+echo "cas : copie du site public en échec"
+preparer
+cat > "$T/bin/cp" <<EOF
+#!/usr/bin/env bash
+case "\$*" in *frontend/dist/index.html*) exit 1 ;; esac
+exec "$(command -v cp)" "\$@"
+EOF
+chmod +x "$T/bin/cp"
+if lancer; then echouer "sortie 0 malgré un site public incomplet"; fi
+verifier '[ ! -e "$(API)/tmp/restart.txt" ]' "redémarrage demandé malgré un site public incomplet"
+
+echo "cas : version sans backoffice"
+preparer
+rm -rf "$T/source/frontend/dist-admin"
+lancer || echouer "sortie non nulle : $(tail -3 "$T/sortie")"
+verifier '! grep -q AVERTISSEMENT "$T/sortie"' "avertissement pour une version sans backoffice"
+verifier '[ -f "$(ADMIN)/assets/ancien.js" ] && [ "$(cat "$(ADMIN)/index.html")" = ancien ]' \
+  "dossier du backoffice touché par une version qui n'en a pas"
+verifier '[ -f "$(API)/tmp/restart.txt" ]' "redémarrage non demandé"
 
 echo "cas : migration en échec"
 preparer
@@ -180,6 +289,7 @@ if tar czf - -C "$T/source" -T "$T/contenu" |
     bash "$ENTREE" > "$T/sortie" 2>&1; then
   verifier '[ ! -e "$T/travail/transit/vieux.txt" ]' "le transit précédent n'a pas été vidé"
   verifier '[ -f "$(API)/dist/nouveau.txt" ]' "le déploiement par le point d'entrée n'a rien posé"
+  verifier '[ -f "$(ADMIN)/assets/nouveau.js" ]' "l'archive n'a pas emporté le backoffice"
 else
   echouer "sortie non nulle : $(tail -3 "$T/sortie")"
 fi

@@ -1,0 +1,34 @@
+# Le backoffice, pour Apache/LiteSpeed. Recopié tel quel dans dist-admin/ à la
+# construction, comme celui du site (`frontend/public/.htaccess`), dont il reprend
+# le repli et la durée de vie du cache. Les aperçus de partage n'ont rien à faire ici.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  # Un fichier manquant sous /assets/ doit rester un 404, et non du HTML servi
+  # sous une extension .js ou .css.
+  RewriteCond %{REQUEST_URI} !^/assets/
+  RewriteRule . /index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Hors des moteurs de recherche, hors de toute iframe, et sans donner aux
+  # autres sites l'adresse de la page quittée. `always` : sur les erreurs aussi.
+  Header always set X-Robots-Tag "noindex"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "same-origin"
+
+  <FilesMatch "\.(js|css|woff2?|eot|ttf|otf)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+
+  <FilesMatch "\.(ico|png|jpe?g|webp|svg)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+
+  <FilesMatch "^(index\.html|robots\.txt)$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+</IfModule>

@@ -1,3 +1,5 @@
 # La liste des radios est saisie à la main : son corps a un format à trois
 # signes (`##`, une URL, `## Nom` puis une URL) que Prettier réécrirait.
 src/content/elsewhere.md
+
+dist-admin

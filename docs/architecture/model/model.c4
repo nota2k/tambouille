@@ -21,6 +21,11 @@ model {
       description "Application monopage, en fichiers statiques"
     }
 
+    backoffice = container "Backoffice" {
+      technology "Vue 3, Vite, Pinia"
+      description "Second site, réservé aux administrateurs, en fichiers statiques"
+    }
+
     api = container "API" {
       technology "NestJS"
       description "Toutes les routes sont sous /api"
@@ -55,6 +60,9 @@ model {
       fournees = module "fournees" {
         description "Fournées : composition par les administrateurs, et celle du jour"
       }
+      admin = module "admin" {
+        description "Routes du backoffice : comptes, mix, statistiques"
+      }
       feeds = module "feeds" {
         description "Les quatre flux RSS"
       }
@@ -65,6 +73,9 @@ model {
         description "Envois transactionnels"
       }
 
+      admin -> auth "protège ses routes avec"
+      admin -> mixes "liste, corrige et supprime les mix par"
+      admin -> users "supprime les comptes par"
       auth -> mail "envoie les liens par"
       comments -> auth "protège ses routes avec"
       comments -> users "importe"
@@ -123,11 +134,14 @@ model {
   }
 
   visitor -> tambouille.web "utilise"
+  visitor -> tambouille.backoffice "administre avec"
   podcastClient -> tambouille.api.feeds "s'abonne à"
   previewBot -> tambouille.web "demande une page à"
   previewBot -> tambouille.api.seo "est redirigé vers"
 
   tambouille.web -> tambouille.api "appelle en HTTP"
+  tambouille.backoffice -> tambouille.api "appelle en HTTP"
+  tambouille.backoffice -> r2 "lit les images de"
   tambouille.web -> r2 "lit l'audio et les images de"
   tambouille.web -> sources "joue par widget ou en direct"
   tambouille.web -> keycloak "ouvre la connexion de"

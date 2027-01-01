@@ -3,11 +3,17 @@
 deployment {
   browser = machine "Navigateur" {
     page = instanceOf tambouille.web
+    adminPage = instanceOf tambouille.backoffice
   }
   plesk = machine "Serveur Plesk mutualisé" {
     httpdocs = runtime "Apache, httpdocs/" {
       files = instanceOf tambouille.web {
         title "Fichiers du site"
+      }
+    }
+    adminRoot = runtime "Apache, sous-domaine admin" {
+      adminFiles = instanceOf tambouille.backoffice {
+        title "Fichiers du backoffice"
       }
     }
     passenger = runtime "Passenger, Node 22" {

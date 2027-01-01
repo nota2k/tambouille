@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { PasswordResetService } from './password-reset.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { SessionAccounts } from './session-accounts';
 import { GoogleTokenVerifier } from './google-token-verifier';
 import { OidcTokenVerifier } from './oidc-token-verifier';
 import { MailModule } from '../mail/mail.module';
@@ -31,6 +32,7 @@ import { MailModule } from '../mail/mail.module';
     AuthService,
     PasswordResetService,
     JwtStrategy,
+    SessionAccounts,
     GoogleTokenVerifier,
     OidcTokenVerifier,
   ],

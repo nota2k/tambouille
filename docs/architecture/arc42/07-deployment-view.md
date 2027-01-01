@@ -6,6 +6,7 @@ Vue du modèle : `production`. Pour la voir, suivre la [section 5](05-building-b
 | --- | --- |
 | Navigateur | Le site, chargé depuis `httpdocs/` |
 | Serveur Plesk, Apache | Les fichiers du site et `.htaccess`, qui redirige les robots d'aperçu |
+| Serveur Plesk, sous-domaine `admin` | Les fichiers du backoffice et leur `.htaccess` |
 | Serveur Plesk, Passenger | L'API, avec Node 22 |
 | Serveur Plesk, PostgreSQL | La base |
 | Cloudflare R2 | L'audio et les images |

@@ -56,10 +56,12 @@ push sur main ──▶ backend · frontend · e2e          les trois vérificat
                     │               remplace prisma, dist, generated
                     │               échange node_modules    (un mv)
                     │               remplace le front dans httpdocs
+                    │               puis le backoffice  (avertit, sans s'arrêter)
                     │               touch tmp/restart.txt
                     │◀──── code de sortie du script ─┘
                     │
      vérifie que l'API et le site répondent, et version.txt
+     puis le backoffice  (avertit, sans faire échouer)
 ```
 
 Le serveur est un Plesk mutualisé (pastis-hosting). Tambouille y a son propre
@@ -329,6 +331,36 @@ vaut aussitôt. En local, la commande est `npm run admin:set -- <compte>`.
 **Garder `FOURNEES_DIR` dans le `.env` du serveur** tant qu'un retour à la v0.6.0 ou
 avant reste possible. La version actuelle l'ignore, mais l'ancien flux RSS la lit.
 
+## Le backoffice
+
+Le droit d'administrer ouvre les fournées et le [backoffice](../README.md#backoffice).
+Il se donne avec la commande ci-dessus. Les routes `/api/admin/*` permettent :
+
+| Sur | Ce qu'un administrateur peut faire |
+| --- | --- |
+| un compte | corriger le nom affiché et la bio, retirer la photo ou la bannière, le supprimer |
+| un mix | le corriger comme son titulaire, relire sa source, le supprimer |
+| le site | lire les statistiques |
+
+Un compte administrateur ne se supprime pas par ces routes. Aucune ne modifie le droit
+d'administrer, l'adresse mail ou le nom d'utilisateur.
+
+Une suppression est définitive. Elle laisse une ligne au journal de l'API, sur la sortie
+standard du processus, sans adresse mail :
+
+```
+suppression admin=<identifiant> nature=<mix|compte> id=<identifiant> titulaire=<nom d'utilisateur>
+```
+
+Le titulaire sans nom d'utilisateur est désigné par son identifiant. Pour retrouver une
+suppression, chercher `suppression admin=` dans ce journal. Ce dépôt ne dit pas où
+Passenger le range : le vérifier sur le serveur avant d'en avoir besoin.
+
+`ADMIN_URL`, dans le `.env` du serveur, autorise le sous-domaine à appeler l'API. Son
+dossier, `admin-tambouille.pantagruweb.club`, reçoit `frontend/dist-admin`. S'il manque ou
+ne s'écrit pas, le déploiement avertit et continue. Les réglages à faire une fois sont
+dans le [README racine](../README.md#à-faire-une-fois-sur-le-serveur).
+
 ## L'adresse publique des fichiers
 
 Le backend ne stocke que des clés d'objet. C'est `R2_PUBLIC_URL` qui les rend
@@ -451,6 +483,7 @@ binaire de la plateforme au déploiement, comme pour toute autre dépendance.
 
 - Ajouter une variable d'environnement en production.
 - Donner ou retirer le droit d'administrer.
+- Sauvegarder la base.
 - Tout ce qui touche à Plesk : la clé bridée et son point d'entrée, les droits
   du dossier, la version de Node de l'appli.
 - Générer `INCONGRUES_WEBHOOK_SECRET` et déclarer le webhook côté Flarum, voir
