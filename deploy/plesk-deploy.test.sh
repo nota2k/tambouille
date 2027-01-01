@@ -13,6 +13,7 @@ set -euo pipefail
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$RACINE/deploy/plesk-deploy.sh"
 ENTREE="$RACINE/deploy/plesk-entry.sh"
+VERSION="$RACINE/deploy/version.sh"
 API_NOM=api.tambouille.pantagruweb.club
 echecs=0
 
@@ -31,11 +32,12 @@ preparer() {
   echo ancien > "$api/package-lock.json.deployed"
   mkdir -p "$api/node_modules" && echo ancien > "$api/node_modules/marqueur"
   echo ancien > "$T/home/httpdocs/assets/ancien.js"
+  # Laissées par une version d'avant les fournées en base.
+  mkdir -p "$api/fournees" && echo '# n1' > "$api/fournees/1.md"
 
   local s="$T/source"
   mkdir -p "$s/backend/dist" "$s/backend/generated" "$s/backend/prisma/migrations" \
-    "$s/frontend/dist/assets" "$s/frontend/dist/fonts" \
-    "$s/frontend/src/content/fournees" "$s/deploy"
+    "$s/frontend/dist/assets" "$s/frontend/dist/fonts" "$s/deploy"
   echo nouveau > "$s/backend/dist/nouveau.txt"
   mkdir -p "$s/backend/dist/src/scripts"
   # Doublure du contrôle : le vrai est testé avec le backend.
@@ -51,7 +53,6 @@ EOF
   echo police > "$s/frontend/dist/fonts/police.woff2"
   echo '<html>' > "$s/frontend/dist/index.html"
   echo 'RewriteEngine On' > "$s/frontend/dist/.htaccess"
-  echo '# n1' > "$s/frontend/src/content/fournees/1.md"
   cp "$SCRIPT" "$s/deploy/plesk-deploy.sh"
   cp "$RACINE/deploy/prisma.deploy.config.mjs" "$s/deploy/"
 
@@ -99,7 +100,7 @@ if lancer; then
   verifier '[ "$(cat "$(API)/uploads/garde.txt")" = garde ]' "uploads modifié"
   verifier 'grep -q "^DATABASE_URL=" "$(API)/.env"' ".env modifié"
   verifier '[ -f "$(API)/generated/client.js" ]' "generated non remplacé"
-  verifier '[ -f "$(API)/fournees/1.md" ]' "fournées non copiées"
+  verifier '[ -f "$(API)/fournees/1.md" ]' "les fournées du serveur ont été touchées"
   verifier '[ -f "$T/home/httpdocs/assets/nouveau.js" ]' "assets/nouveau.js absent"
   verifier '[ ! -e "$T/home/httpdocs/assets/ancien.js" ]' "assets/ancien.js toujours là"
   verifier '[ -f "$T/home/httpdocs/.htaccess" ]' ".htaccess non copié"
@@ -172,7 +173,9 @@ echo "cas : transit déjà présent"
 preparer
 mkdir -p "$T/travail/transit"
 echo vieux > "$T/travail/transit/vieux.txt"
-if (cd "$T/source" && tar czf - .) |
+# L'archive est faite comme dans la CI : ce que `contenu` liste doit suffire.
+bash "$VERSION" contenu "$T/source" > "$T/contenu" || echouer "contenu de l'archive illisible"
+if tar czf - -C "$T/source" -T "$T/contenu" |
   DEPLOY_WORK="$T/travail" TAMBOUILLE_HOME="$T/home" NODE_BIN="$T/bin" \
     bash "$ENTREE" > "$T/sortie" 2>&1; then
   verifier '[ ! -e "$T/travail/transit/vieux.txt" ]' "le transit précédent n'a pas été vidé"

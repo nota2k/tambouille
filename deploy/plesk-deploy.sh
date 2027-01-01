@@ -59,7 +59,7 @@ echo "destination : $HOME_TAMBOUILLE"
 # ── 1. L'archive est-elle complète ? ──────────────────────────────────────────
 for attendu in backend/dist backend/generated backend/prisma \
   backend/package.json backend/package-lock.json \
-  frontend/dist frontend/src/content/fournees \
+  frontend/dist \
   deploy/prisma.deploy.config.mjs; do
   [ -e "$SOURCE/$attendu" ] || {
     echo "ERREUR : $attendu absent de l'archive — rien n'a été modifié" >&2
@@ -128,9 +128,6 @@ echo "migrations (prisma@$PRISMA_VERSION)"
 remplacer "$SOURCE/backend/prisma" "$API/prisma"
 remplacer "$SOURCE/backend/dist" "$API/dist"
 remplacer "$SOURCE/backend/generated" "$API/generated"
-# Lu par le flux RSS des fournées (`FOURNEES_DIR`), qui n'existe pas sous
-# `dist/` : sans cette copie, la route répond 404 en production.
-remplacer "$SOURCE/frontend/src/content/fournees" "$API/fournees"
 cp -f "$SOURCE/backend/package.json" "$SOURCE/backend/package-lock.json" "$API/"
 echo "  copiés   : package.json, package-lock.json"
 
