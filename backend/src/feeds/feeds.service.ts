@@ -1,10 +1,6 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { requireAccount, sameName } from '../users/account-by-name';
+import { requireAccount } from '../users/account-by-name';
 import { playlistPageUrl, profilePageUrl } from '../common/public-address';
 import { publicMediaUrl } from '../common/audio-source';
 import { itemsOrderBy, playlistCover } from '../playlists/playlist-public';
@@ -16,7 +12,6 @@ import {
   type FeedMix,
 } from './feed.items';
 import type { FeedChannel } from './feed.types';
-import { readFournees, type Fournee } from './fournees.reader';
 
 /**
  * Un flux de podcast n'est pas une archive : passé quelques dizaines
@@ -24,18 +19,6 @@ import { readFournees, type Fournee } from './fournees.reader';
  * personne. Le site en compte des milliers.
  */
 export const FEED_MAX_ITEMS = 50;
-
-/**
- * De quoi rapprocher une ligne de fichier d'une ligne de base. La casse du
- * compte n'entre pas dans la clé : l'API la compare sans y prendre garde, un
- * fichier qui écrit `DJNelly` doit désigner le mix de `djnelly`.
- */
-function cleDeRef(username: string | null, slug: string): string {
-  // Un compte sans username n'a pas d'adresse publique, donc pas de mix
-  // citable : sa clé est volontairement une que nulle référence ne produit,
-  // l'analyseur refusant une moitié vide.
-  return `${(username ?? '').toLowerCase()}/${slug}`;
-}
 
 @Injectable()
 export class FeedsService {
@@ -137,62 +120,37 @@ export class FeedsService {
     };
   }
 
+  /**
+   * Une fournée publiée est servie quelles que soient ses dates, et même en
+   * veille : des abonnés détiennent son adresse. Seul un brouillon n'existe pas
+   * pour eux.
+   */
   async fournee(numero: number, context: FeedContext): Promise<FeedChannel> {
-    const fournee = this.findFournee(numero);
-
-    // Une fournée cite ses mix par compte et titre, comme leur adresse : un
-    // identifiant est propre à la base qui l'a émis, pas ce couple-là.
-    const refs = fournee.mixRefs.slice(0, FEED_MAX_ITEMS);
-    const mixes = await this.prisma.mix.findMany({
-      where: {
-        OR: refs.map((ref) => ({
-          slug: ref.slug,
-          user: { username: sameName(ref.username) },
-        })),
+    const fournee = await this.prisma.fournee.findFirst({
+      where: { number: numero, status: { not: 'draft' } },
+      select: {
+        number: true,
+        title: true,
+        period: true,
+        intro: true,
+        mixes: {
+          orderBy: { position: 'asc' },
+          take: FEED_MAX_ITEMS,
+          select: { mix: { select: FEED_MIX_SELECT } },
+        },
       },
-      select: FEED_MIX_SELECT,
     });
+    if (!fournee) {
+      throw new NotFoundException('Fournée not found');
+    }
 
-    // `findMany` rend l'ordre de la base ; une fournée cite ses mix dans un
-    // ordre voulu. Un mix qui ne résout plus — supprimé, renommé de compte —
-    // disparaît simplement de la liste.
-    const parRef = new Map(
-      mixes.map((mix) => [cleDeRef(mix.user.username, mix.slug), mix]),
-    );
-    const ordonnes = refs
-      .map((ref) => parRef.get(cleDeRef(ref.username, ref.slug)))
-      .filter((mix): mix is (typeof mixes)[number] => mix !== undefined);
-
-    return this.channel(context, ordonnes, {
+    const mixes = fournee.mixes.map((item) => item.mix);
+    return this.channel(context, mixes, {
       title: `La fournée n°${fournee.number} — ${fournee.title}`,
       description: [fournee.period, fournee.intro].filter(Boolean).join('\n\n'),
       // La fournée n'a pas de page à elle : elle s'affiche en bandeau d'accueil.
       link: `${context.site}/`,
     });
-  }
-
-  /**
-   * Une fournée est servie quelle que soit sa fenêtre de publication : un
-   * numéro périmé reste consultable, puisque des abonnés le détiennent.
-   */
-  private findFournee(numero: number): Fournee {
-    let fournees: Fournee[];
-    try {
-      fournees = readFournees();
-    } catch (error) {
-      // Un fichier illisible est un défaut de contenu, pas une ressource
-      // absente : le message nomme le fichier fautif plutôt que de laisser un
-      // 404 faire croire à une fournée qui n'a jamais existé.
-      throw new InternalServerErrorException(
-        error instanceof Error ? error.message : 'Fournée illisible',
-      );
-    }
-
-    const fournee = fournees.find((candidate) => candidate.number === numero);
-    if (!fournee) {
-      throw new NotFoundException('Fournée not found');
-    }
-    return fournee;
   }
 
   /** L'assemblage commun : la notice tient dans un seul endroit. */
