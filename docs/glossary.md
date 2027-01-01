@@ -11,8 +11,9 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 | english | french | avoid french | definition |
 | --- | --- | --- | --- |
 | mix | mix | | un enregistrement audio publié par un membre, avec sa page |
-| source | source | | le site où un mix est hébergé ou annoncé |
-| importer | importeur | | le code qui lit une source donnée |
+| source | source | | l'adresse précise où paraissent des mix : une page, un compte ou un flux |
+| site | site | | le service qui héberge des sources, comme Mixcloud ou LYL Radio |
+| importer | importeur | | le code qui lit les sources d'un même site ou format |
 | playlist | playlist | | des mix réunis par un membre, avec leur page, leur flux et leurs abonnés |
 | daily menu | menu du jour | | les six mix que l'accueil tire au sort chaque jour |
 | batch | fournée | | une sélection éditoriale numérotée, écrite en fichier |
