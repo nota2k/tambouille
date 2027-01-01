@@ -179,13 +179,13 @@ export const routes: RouteRecordRaw[] = [
     path: '/settings/fournees/nouvelle',
     name: 'fournee-new',
     component: () => import('@/views/FourneeEditView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
+    meta: { requiresAuth: true, requiresAdmin: true, fullWidth: true },
   },
   {
     path: '/settings/fournees/:id',
     name: 'fournee-edit',
     component: () => import('@/views/FourneeEditView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
+    meta: { requiresAuth: true, requiresAdmin: true, fullWidth: true },
   },
   {
     path: '/users/:username',

@@ -1,5 +1,11 @@
-import { describe, it, expect } from 'vitest'
-import { cibleDeDefilement, MAX_RESERVED_SCROLL, scrollToReserve } from '../scroll'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import {
+  cibleDeDefilement,
+  keepNextScroll,
+  MAX_RESERVED_SCROLL,
+  positionDeDefilement,
+  scrollToReserve,
+} from '../scroll'
 
 /** Le strict nécessaire de ce que le routeur passe : seul le fragment est lu. */
 const versLaPage = (hash = '') => ({ hash })
@@ -44,4 +50,17 @@ describe('scrollToReserve', () => {
       expect(scrollToReserve(target)).toBe(0)
     },
   )
+})
+
+describe('keepNextScroll', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('laisse la page où elle est, pour la seule navigation suivante', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    keepNextScroll()
+    await positionDeDefilement(versLaPage(), versLaPage(), null)
+    expect(scrollTo).not.toHaveBeenCalled()
+    await positionDeDefilement(versLaPage(), versLaPage(), null)
+    expect(scrollTo).toHaveBeenCalled()
+  })
 })

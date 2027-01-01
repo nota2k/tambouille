@@ -1,3 +1,4 @@
+import { Swiper } from 'swiper/vue'
 import { describe, expect, it } from 'vitest'
 import { aFournee, aMix, render, useHarness } from '@/__tests__/harness'
 import type { Fournee } from '@/types'
@@ -54,6 +55,15 @@ describe('FourneeBanner', () => {
     expect(wrapper.get('.fournee-swiper').attributes('style')).toContain(
       `--fournee-columns: ${layout === 'large' ? 4 : 5}`,
     )
+  })
+
+  it('en aperçu, montre toute la bande haute dès `lg`, où il est rendu à 1280 px', async () => {
+    const columnsAt = async (preview: boolean) => {
+      const { wrapper } = await banner({ layout: 'tall', mixes: mixes(5) }, preview)
+      return wrapper.getComponent(Swiper).props('breakpoints') as object
+    }
+    expect(await columnsAt(true)).toMatchObject({ 1024: { slidesPerView: 5 } })
+    expect(await columnsAt(false)).not.toHaveProperty('1024')
   })
 
   it.each(['large', 'tall'] as const)('ne lance rien sans mix (%s)', async (layout) => {

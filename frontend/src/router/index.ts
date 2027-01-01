@@ -77,7 +77,10 @@ router.beforeEach(async (to) => {
  * titre, la pochette et les données structurées de la précédente — un mix
  * annoncé sous une URL qui n'est plus la sienne.
  */
-router.afterEach((_to, from) => {
+router.afterEach((_to, from, failure) => {
+  // Une sortie refusée, par exemple pour garder une saisie : la page reste.
+  if (failure) return
+
   resetSeo()
 
   // Le voile ne couvre QUE les navigations internes.

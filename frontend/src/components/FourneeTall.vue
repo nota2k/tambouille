@@ -65,6 +65,12 @@ function playAll() {
   if (first) playerStore.play(first)
 }
 
+/**
+ * Swiper lit la largeur de la fenêtre. L'aperçu, rendu à 1280 px dès `lg` puis
+ * réduit, doit y montrer toute la bande, comme l'accueil à cette largeur.
+ */
+const widest = computed(() => (props.preview ? 1024 : 1280))
+
 const band = computed(() => fourneeBand('tall', props.fournee.mixes.length, props.preview))
 </script>
 
@@ -144,7 +150,7 @@ const band = computed(() => fourneeBand('tall', props.fournee.mixes.length, prop
           :breakpoints="{
             450: { slidesPerView: 1.5 },
             800: { slidesPerView: 3 },
-            1280: { slidesPerView: band.columns },
+            [widest]: { slidesPerView: band.columns },
           }"
         >
           <SwiperSlide v-for="(mix, index) in fournee.mixes" :key="mix.id" tag="li">

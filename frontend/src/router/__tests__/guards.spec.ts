@@ -2,6 +2,8 @@ import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { anAccount, api, failure, render, setMatchMedia, useHarness } from '@/__tests__/harness'
 import App from '@/App.vue'
+import TraitsLateraux from '@/components/TraitsLateraux.vue'
+import { reinitialiserPourTest, useTransitionDePage } from '@/composables/useTransitionDePage'
 import { useAuthStore } from '@/stores/auth'
 import router from '../index'
 
@@ -92,6 +94,20 @@ describe('les routes des administrateurs', () => {
   })
 })
 
+describe('une navigation refusée', () => {
+  it('laisse la page, son titre et son écran tels quels', async () => {
+    await router.push('/a-propos')
+    reinitialiserPourTest()
+    document.title = 'Une saisie en cours'
+    const release = router.beforeEach(() => false)
+    await router.push('/')
+    release()
+    expect(router.currentRoute.value.name).toBe('about')
+    expect(document.title).toBe('Une saisie en cours')
+    expect(useTransitionDePage().visible.value).toBe(false)
+  })
+})
+
 describe('App', () => {
   beforeEach(() => setMatchMedia(true))
   const stubs = { RouterView: true }
@@ -112,6 +128,16 @@ describe('App', () => {
     const { wrapper } = await render(App, { at: '/embed/playlists/p1', stubs })
     expect(wrapper.find('header').exists()).toBe(false)
     expect(wrapper.find('footer').exists()).toBe(false)
+  })
+
+  it('retire les traits décoratifs de l’éditeur, qu’ils couvriraient', async () => {
+    const as = anAccount({ isAdmin: true })
+    api.on('GET /auth/me', as)
+    const traits = async (at: string) =>
+      (await render(App, { as, at, stubs })).wrapper.findComponent(TraitsLateraux).exists()
+    expect(await traits('/settings')).toBe(true)
+    expect(await traits('/settings/fournees/fo1')).toBe(false)
+    expect(await traits('/settings/fournees/nouvelle')).toBe(false)
   })
 
   it('se monte par `main.ts` dans la page', async () => {

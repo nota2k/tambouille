@@ -76,11 +76,25 @@ const reserved = ref(0)
  */
 export const reservedScroll = readonly(reserved)
 
+let keepNext = false
+
+/**
+ * Laisse la page où elle est à la prochaine navigation : l'adresse change, mais
+ * pas l'écran. Le pendant de `taireLeProchainVoile`, pour la même raison.
+ */
+export function keepNextScroll(): void {
+  keepNext = true
+}
+
 export async function positionDeDefilement(
   to: RouteAvecFragment,
   from: RouteAvecFragment,
   savedPosition: PositionEnregistree | null,
 ) {
+  if (keepNext) {
+    keepNext = false
+    return false as const
+  }
   const target = cibleDeDefilement(to, savedPosition)
   reserved.value = scrollToReserve(target)
   // La vue prend sa hauteur d'abord, dans la même image.

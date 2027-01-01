@@ -5,6 +5,82 @@ export type FourneeLayout = 'large' | 'tall'
 /** Le gabarit fixe le nombre de mix. L'API l'exige à la publication. */
 export const MIXES_BY_LAYOUT: Record<FourneeLayout, number> = { large: 4, tall: 5 }
 
+const COUNT_IN_WORDS: Record<FourneeLayout, string> = { large: 'quatre', tall: 'cinq' }
+
+/** Ce que l'éditeur compose. L'identifiant et l'état viennent de l'API. */
+export type FourneeDraft = Omit<AdminFournee, 'id' | 'status'>
+
+/** Les champs qui peuvent porter une erreur, sous le nom que leur donne l'API. */
+export const FOURNEE_FIELDS = [
+  'number',
+  'title',
+  'period',
+  'color',
+  'curator',
+  'intro',
+  'startsOn',
+  'endsOn',
+  'mixIds',
+] as const
+export type FourneeField = (typeof FOURNEE_FIELDS)[number]
+
+export const isHexColor = (color: string) => /^#[0-9a-f]{6}$/i.test(color)
+
+export const isFourneeNumber = (number: number) =>
+  Number.isInteger(number) && number >= 1 && number <= 9999
+
+/**
+ * Ce qui manque à une fournée pour être publiée. Les règles et les phrases sont
+ * celles de l'API, qui a le dernier mot.
+ */
+export function publicationErrors(d: FourneeDraft): Partial<Record<FourneeField, string>> {
+  const errors: Partial<Record<FourneeField, string>> = {}
+  if (!isFourneeNumber(d.number)) errors.number = 'un nombre entier, de 1 à 9999'
+  for (const field of ['title', 'period', 'curator', 'intro'] as const) {
+    if (!d[field].trim()) errors[field] = 'à remplir'
+  }
+  for (const field of ['startsOn', 'endsOn'] as const) {
+    if (!d[field]) errors[field] = 'à remplir'
+  }
+  // Des jours au même format se comparent comme des textes.
+  if (d.startsOn && d.endsOn && d.endsOn < d.startsOn) {
+    errors.endsOn = 'la fin tombe avant le début'
+  }
+  if (!isHexColor(d.color)) errors.color = 'exemple : #2D5FA8'
+  if (d.mixes.length !== MIXES_BY_LAYOUT[d.layout]) {
+    errors.mixIds = `il faut ${COUNT_IN_WORDS[d.layout]} mix pour ce gabarit`
+  }
+  return errors
+}
+
+/** Les fournées publiées qui partagent au moins un jour avec celle-ci. */
+export function overlapping(
+  d: FourneeDraft,
+  selfId: string | null,
+  all: AdminFournee[],
+): AdminFournee[] {
+  const { startsOn, endsOn } = d
+  if (!startsOn || !endsOn || endsOn < startsOn) return []
+  return all.filter(
+    (other) =>
+      other.id !== selfId &&
+      other.status === 'published' &&
+      other.startsOn &&
+      other.endsOn &&
+      other.startsOn <= endsOn &&
+      other.endsOn >= startsOn,
+  )
+}
+
+type Dated = Pick<FourneeDraft, 'number' | 'startsOn'>
+
+/** Celle que l'accueil montre les jours communs : la même règle que l'API. */
+export function shownFirst<T extends Dated, U extends Dated>(a: T, b: U): T | U {
+  const [startA, startB] = [a.startsOn ?? '', b.startsOn ?? '']
+  if (startA !== startB) return startA > startB ? a : b
+  return a.number > b.number ? a : b
+}
+
 /**
  * La bande de mix d'un bandeau.
  *
