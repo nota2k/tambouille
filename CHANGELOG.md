@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/nota2k/tambouille/compare/v0.12.0...v0.12.1) (2027-01-01)
+
+
+### Corrections
+
+* **r2:** ne plus attendre sans fin une réponse de R2 ([#147](https://github.com/nota2k/tambouille/issues/147)) ([3ace2f5](https://github.com/nota2k/tambouille/commit/3ace2f50e7e252ed3c70b7f58eec8b30f4f28dd6))
+
 ## [0.12.0](https://github.com/nota2k/tambouille/compare/v0.11.1...v0.12.0) (2027-01-01)
 
 
