@@ -39,14 +39,20 @@ const {
 const formDirty = ref(false)
 const saving = ref(false)
 const dirty = computed(() => formDirty.value && !gone.value)
-const { asking, leave, stay } = useUnsavedGuard(dirty, pending)
+const { asking, leave, stay } = useUnsavedGuard(dirty, { pending, gone })
 
 function onSaved() {
   showToast('Mix enregistré.')
   void reload()
 }
 
-async function onFailed(reason: 'tracklist' | 'request' | 'cover', cause?: unknown) {
+async function onFailed(reason: 'tracklist' | 'request' | 'cover' | 'source', cause?: unknown) {
+  if (reason === 'source') {
+    // Le mix a disparu, ou seulement l'épisode chez sa source : le même 404 dit les
+    // deux, la fiche relue tranche. Elle ne touche pas à une saisie en cours.
+    if (apiErrorStatus(cause) === 404) void reload()
+    return
+  }
   if (apiErrorStatus(cause) === 404) {
     failure.value = 'missing'
     return
@@ -68,9 +74,9 @@ const owner = computed(() => {
 
 /** L'adresse publique. Elle porte le nom du titulaire : sans lui, le mix n'en a pas. */
 const address = computed(() => {
-  if (!mix.value?.user.username) return null
-  const { slug, user } = mix.value
-  return `/mixes/${encodeURIComponent(user.username)}/${encodeURIComponent(slug)}`
+  const username = mix.value?.user.username
+  if (!mix.value || !username) return null
+  return `/mixes/${encodeURIComponent(username)}/${encodeURIComponent(mix.value.slug)}`
 })
 
 const plays = computed(() => {

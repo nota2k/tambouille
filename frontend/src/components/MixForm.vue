@@ -12,8 +12,12 @@ import { apiErrorMessage } from '@/utils/apiError'
 
 // Partagé entre le site et le backoffice : ni routeur, ni `useSeo`, que ce
 // dernier n'a pas. L'écran qui l'emploie dit où aller après l'enregistrement.
+// Sans le titulaire : le formulaire ne le montre pas, et au backoffice il peut ne
+// pas avoir de nom d'utilisateur.
+type EditableMix = Omit<Mix, 'user'>
+
 const props = defineProps<{
-  mix: Mix
+  mix: EditableMix
   /** L'adresse du mix dans l'API : `/mixes/<id>` ou `/admin/mixes/<id>`. */
   endpoint: string
   /** Pour un bouton d'envoi placé hors du formulaire, via son attribut `form`. */
@@ -25,9 +29,10 @@ const emit = defineEmits<{
   saved: []
   /**
    * L'enregistrement n'a pas eu lieu, ou pas en entier : le message est au bas
-   * des champs. `cause` est l'erreur de l'API, pour `request`.
+   * des champs. Pour `source`, c'est la relecture de la source qui a échoué, et
+   * le message est sous son bouton. `cause` est l'erreur de l'API, s'il y en a une.
    */
-  failed: [reason: 'tracklist' | 'request' | 'cover', cause?: unknown]
+  failed: [reason: 'tracklist' | 'request' | 'cover' | 'source', cause?: unknown]
   'update:dirty': [boolean]
   'update:saving': [boolean]
 }>()
@@ -72,7 +77,7 @@ function toRows(tracklist: Omit<TracklistEntry, 'id'>[]): TrackRow[] {
 }
 
 /** Ce que les champs montrent pour un mix. */
-function valuesOf(mix: Mix) {
+function valuesOf(mix: EditableMix) {
   return {
     title: mix.title,
     artist: mix.artist ?? '',
@@ -175,6 +180,7 @@ async function recupererDepuisLaSource() {
   } catch (err) {
     if (mixId !== props.mix.id) return
     erreurSource.value = describe(err, 'La source n’a pas pu être relue')
+    emit('failed', 'source', err)
   } finally {
     recuperation.value = false
   }

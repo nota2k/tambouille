@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, onBeforeUnmount, ref, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiClient } from '@/api/client'
 import { apiErrorStatus, type LoadFailure } from '@/utils/apiError'
@@ -24,6 +24,10 @@ export function useDeletion(endpoint: string, { failure, listAddress, done }: Op
   const busy = ref(false)
   const error = ref('')
   const deleted = ref(false)
+  let mounted = true
+  onBeforeUnmount(() => {
+    mounted = false
+  })
 
   /** L'objet n'est plus là : il n'y a plus de saisie à garder. */
   const gone = computed(() => deleted.value || failure.value === 'missing')
@@ -43,8 +47,9 @@ export function useDeletion(endpoint: string, { failure, listAddress, done }: Op
       await apiClient.delete(endpoint)
       deleted.value = true
       showToast(done)
-      // À la place de la fiche : « Précédent » ne doit pas y ramener.
-      await router.replace(listAddress.value)
+      // À la place de la fiche : « Précédent » ne doit pas y ramener. Sauf si on l'a
+      // déjà quittée, ce que permet un enregistrement refusé par un 404 entre-temps.
+      if (mounted) await router.replace(listAddress.value)
     } catch (cause) {
       if (apiErrorStatus(cause) === 404) {
         confirming.value = false

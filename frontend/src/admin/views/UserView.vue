@@ -61,7 +61,7 @@ const {
 } = useDeletion(endpoint, { failure, listAddress, done: 'Compte supprimé.' })
 
 const dirty = computed(() => !gone.value && Object.keys(changes.value).length > 0)
-const { asking, leave, stay } = useUnsavedGuard(dirty, pending)
+const { asking, leave, stay } = useUnsavedGuard(dirty, { pending, gone })
 
 const noAvatar = ref<HTMLElement | null>(null)
 const noCover = ref<HTMLElement | null>(null)

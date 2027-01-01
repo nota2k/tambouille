@@ -14,10 +14,13 @@ export function confirmLeaving(): Promise<boolean> {
  * Demande confirmation avant de perdre une saisie. La page montre sa fenêtre tant
  * que `asking` est vrai, et y répond par `leave` ou `stay`.
  *
- * `held` retient la page sans rien demander : une suppression est partie, et son
- * échec ne se dirait nulle part ailleurs.
+ * `pending` retient la page sans rien demander : une suppression est partie, et son
+ * échec ne se dirait nulle part ailleurs. `gone` dit que l'objet n'existe plus.
  */
-export function useUnsavedGuard(dirty: Ref<boolean>, held: Ref<boolean>) {
+export function useUnsavedGuard(
+  dirty: Ref<boolean>,
+  { pending, gone }: { pending: Ref<boolean>; gone: Ref<boolean> },
+) {
   const { open } = useAdminSession()
   const asking = ref(false)
   let answer: ((leaving: boolean) => void) | null = null
@@ -29,7 +32,7 @@ export function useUnsavedGuard(dirty: Ref<boolean>, held: Ref<boolean>) {
   }
 
   async function ask(): Promise<boolean> {
-    if (held.value) return false
+    if (pending.value) return false
     if (!dirty.value) return true
     // Un second départ remplace le premier.
     settle(false)
@@ -39,9 +42,10 @@ export function useUnsavedGuard(dirty: Ref<boolean>, held: Ref<boolean>) {
     })
   }
 
-  // L'enregistrement a pu aboutir pendant la question : plus rien à perdre.
+  // L'enregistrement a pu répondre pendant la question. Réussi, plus rien à
+  // perdre : on part. Mais si l'objet n'existe plus, on reste pour le lire.
   watch(dirty, (isDirty) => {
-    if (!isDirty) settle(true)
+    if (!isDirty) settle(!gone.value)
   })
 
   // Cette garde passe avant celle du routeur : sous l'écran de connexion, la

@@ -227,6 +227,12 @@ describe('Le filtre « Titulaire »', () => {
     expect(unknown.select('Titulaire').element.value).toBe('parti')
   })
 
+  it('ne dit pas inconnu un compte qui n’a pas pu être lu', async () => {
+    api.on(OWNERS, failure(500))
+    const { options } = await mountList('/mix?userId=u1')
+    expect(options('Titulaire')).toEqual(['Tous', 'Compte non chargé'])
+  })
+
   it('dit que la liste est incomplète, et la relit à la demande', async () => {
     api.on(OWNERS, failure(500))
     const { wrapper, options, click } = await mountList()
@@ -274,7 +280,7 @@ describe('La fiche d’un mix', () => {
         audioUrl: null,
         sourceType: 'mixcloud',
         sourceRef: '/nota/mon-mix/',
-        user: { ...pierrot, username: null as unknown as string },
+        user: { ...pierrot, username: null },
       }),
     )
     const aside = wrapper.get('aside')
@@ -396,6 +402,28 @@ describe('La fiche d’un mix', () => {
     expect(route().path).toBe('/mix')
   })
 
+  it('dit que le mix n’existe plus, à la relecture de sa source', async () => {
+    const { wrapper, click } = await mountMix(aSheet({ sourcePageUrl: 'https://src.test/12' }))
+    const gone = failure(404, 'Mix not found')
+    api.on(SOURCE, gone).on(READ, gone)
+    await click('Récupérer depuis la source')
+    expect(wrapper.get('h1').text()).toBe("Ce mix n'existe plus.")
+    expect(wrapper.text()).not.toContain('Mix not found')
+  })
+
+  it('garde la fiche et la saisie quand seul l’épisode a quitté sa source', async () => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const { wrapper, title, click } = await mountMix(
+      aSheet({ sourcePageUrl: 'https://src.test/12' }),
+    )
+    await title().setValue('Autre')
+    api.on(SOURCE, failure(404, "Cet épisode n'est plus dans le flux"))
+    await click('Récupérer depuis la source')
+    expect(wrapper.get('main form').text()).toContain("Cet épisode n'est plus dans le flux")
+    expect(title().element.value).toBe('Autre')
+    expect(scrolled).not.toHaveBeenCalled()
+  })
+
   it('dit une panne au chargement, et réessaie', async () => {
     const { wrapper, click } = await mountMix(failure(500))
     expect(wrapper.get('main [role="alert"]').text()).toContain("L'API ne répond pas")
@@ -413,6 +441,22 @@ describe('La fiche d’un mix', () => {
     expect(title().element.value).toBe('Autre')
     await click('← Mixs')
     await press('Quitter sans enregistrer', 'Quitter')
+    expect(route().path).toBe('/mix')
+  })
+
+  it('dit que le mix n’existe plus, même quand on allait partir', async () => {
+    const reply = deferred<unknown>()
+    const { wrapper, title, submit, click, dialog, route } = await mountMix()
+    api.on(SAVE, () => reply.promise)
+    await title().setValue('Autre')
+    await submit()
+    await click('← Mixs')
+    expect(dialog('Quitter sans enregistrer')).toBeDefined()
+    reply.resolve(failure(404, 'Mix not found'))
+    await flushPromises()
+    expect(route().path).toBe('/mix/m1')
+    expect(wrapper.get('h1').text()).toBe("Ce mix n'existe plus.")
+    await click('Retour à la liste')
     expect(route().path).toBe('/mix')
   })
 
@@ -465,6 +509,24 @@ describe('La suppression d’un mix', () => {
     await flushPromises()
     expect(route().path).toBe('/mix')
     expect(wrapper.text()).toContain('Mix supprimé.')
+  })
+
+  it('ne ramène pas à la liste une fois la fiche quittée', async () => {
+    const saving = deferred<unknown>()
+    const deleting = deferred<unknown>()
+    const { title, submit, click, dialog, route, router } = await mountMix()
+    api.on(SAVE, () => saving.promise).on(ERASE, () => deleting.promise)
+    await title().setValue('Autre')
+    await submit()
+    await click('Supprimer le mix…')
+    await dialog('Supprimer ce mix ?')!.get('form').trigger('submit')
+    // L'enregistrement apprend le premier que le mix est parti : la fiche se libère.
+    saving.resolve(failure(404, 'Mix not found'))
+    await flushPromises()
+    await router.push('/')
+    deleting.resolve('')
+    await flushPromises()
+    expect(route().path).toBe('/')
   })
 
   it('dit le refus de l’API dans la fenêtre, puis que le mix est déjà parti', async () => {

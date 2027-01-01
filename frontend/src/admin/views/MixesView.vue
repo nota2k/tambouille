@@ -47,6 +47,13 @@ useReloadOnReopen(() => {
   if (usersState.value === 'failed') return loadUsers()
 })
 
+/** Le compte demandé par l'adresse, quand il n'est pas parmi ceux qu'on a lus. */
+const UNLISTED = {
+  loading: 'Chargement…',
+  ready: 'Compte inconnu',
+  failed: 'Compte non chargé',
+} as const
+
 /** Les comptes qui ont un mix, et celui que l'adresse demande, quel qu'il soit. */
 const owners = computed(() => {
   const asked = filters.value.userId
@@ -55,10 +62,7 @@ const owners = computed(() => {
     .map((user) => ({ id: user.id, label: user.username ?? user.displayName }))
     .sort((a, b) => a.label.localeCompare(b.label, 'fr'))
   if (asked && !options.some(({ id }) => id === asked)) {
-    options.push({
-      id: asked,
-      label: usersState.value === 'loading' ? 'Chargement…' : 'Compte inconnu',
-    })
+    options.push({ id: asked, label: UNLISTED[usersState.value] })
   }
   return options
 })

@@ -1,4 +1,4 @@
-import type { Mix } from '@/types'
+import type { AuthorSummary, Mix } from '@/types'
 
 /** Ce que rendent les routes `/admin/*`. Les dates y sont des textes ISO. */
 
@@ -60,7 +60,9 @@ export interface AdminMixRow {
 }
 
 /** La fiche d'un mix : celle du site, et les fournées qui le citent. */
-export interface AdminMix extends Mix {
+export interface AdminMix extends Omit<Mix, 'user'> {
+  /** `username` : `null` tant que l'inscription n'est pas achevée. */
+  user: Omit<AuthorSummary, 'username'> & { username: string | null }
   fournees: number[]
 }
 
