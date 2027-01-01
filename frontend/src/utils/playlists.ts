@@ -1,5 +1,5 @@
 import { apiClient } from '@/api/client'
-import type { Suite } from '@/stores/player'
+import type { MixList } from '@/stores/player'
 import type {
   Mix,
   MixListResponse,
@@ -48,7 +48,7 @@ export async function fetchPlaylistMixes(id: string, params: Page) {
 }
 
 /** De quoi continuer la lecture après les mix affichés, page après page. */
-export function playlistSuite(id: string, mixes: Mix[], page: number, limit: number): Suite {
+export function playlistAsList(id: string, mixes: Mix[], page: number, limit: number): MixList {
   return {
     mixes,
     more: async (step) => {

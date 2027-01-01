@@ -646,7 +646,7 @@ onMounted(refresh)
                 v-for="mix in restOfMenu"
                 :key="mix.id"
                 :mix="mix"
-                :suite="{ mixes: menu }"
+                :list="{ mixes: menu }"
               />
             </section>
 

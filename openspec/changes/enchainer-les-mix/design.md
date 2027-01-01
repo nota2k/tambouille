@@ -56,7 +56,7 @@ le départ coûterait huit requêtes pour « Le Secret », 191 mix, à 25 par pa
 
 Quand le dernier mix de la liste commence, le lecteur demande un mix au hasard. Il l'a donc d'avance, et
 peut l'annoncer. Un mix déjà joué depuis le dernier lancement est retiré au sort, trois fois au plus. Si le
-serveur ne répond pas, le lecteur redemande à la fin du mix, puis se met en pause.
+serveur ne répond pas, le lecteur redemande à la fin du mix, puis se met en pause après 15 secondes.
 
 Les suggestions d'un mix seraient plus proches de lui. Mais elles excluent ce que l'auditeur connecté a
 déjà entendu, et finiraient par se vider.

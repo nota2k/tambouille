@@ -384,6 +384,12 @@ async function setupWidget(mixId: string, key: string) {
   await awaitCloudcast(created)
 }
 
+function onSoundcloudRefusal() {
+  widgetError.value =
+    'Ce mix ne peut pas être lu ici — SoundCloud en interdit peut-être l’intégration.'
+  onUnreadable()
+}
+
 /** Le pendant SoundCloud de `setupWidget`. Même forme, mêmes gardes. */
 async function setupSoundcloud(mixId: string, pageUrl: string) {
   teardownWidget()
@@ -417,9 +423,7 @@ async function setupSoundcloud(mixId: string, pageUrl: string) {
     if (!isCurrentMix(mixId)) return
     // Une piste dont l'ayant droit a désactivé l'intégration n'annonce jamais
     // `ready` : c'est le seul échec qui survient après un import réussi.
-    widgetError.value =
-      'Ce mix ne peut pas être lu ici — SoundCloud en interdit peut-être l’intégration.'
-    onUnreadable()
+    onSoundcloudRefusal()
     return
   }
   // Un changement de mix pendant l'attente de `ready` a pu réveiller cette exécution
@@ -432,6 +436,7 @@ async function setupSoundcloud(mixId: string, pageUrl: string) {
   widgetLoading.value = false
 
   created.bindEnded(() => onEnded())
+  created.bindError(onSoundcloudRefusal)
   created.bindProgress((position) => playerStore.setCurrentTime(position))
   // Éteint le chargement au départ effectif du son, y compris après une pause
   // puis une relance — `bindEnded`/`bindProgress` n'y suffisent pas seuls.
@@ -496,8 +501,8 @@ watch(
 
     clearTimeout(startTimer)
     clearTimeout(noticeTimer)
-    if (playerStore.skipped) {
-      noticeTimer = setTimeout(() => (playerStore.skipped = null), SKIP_NOTICE_MS)
+    if (playerStore.skipped.length) {
+      noticeTimer = setTimeout(() => playerStore.clearSkipped(), SKIP_NOTICE_MS)
     }
     if (playerStore.chained) {
       startTimer = setTimeout(() => playerStore.pause(), CHAINED_START_TIMEOUT_MS)
@@ -554,8 +559,8 @@ watch(
         if (engine) void Promise.resolve(engine.pause()).catch(() => {})
         return
       }
-      // Only a real gesture, or the mix before this one, may record an intent to play. The call this eventually leads
-      // to is not itself in-gesture — `awaitCloudcast` explains why it lands anyway.
+      // Only a real gesture, or the mix before this one, may record an intent to play. The
+      // call this eventually leads to is not itself in-gesture — `awaitCloudcast` explains why it lands anyway.
       if (!mayStart()) return
       const engine = activeWidget()
       if (engine && widgetLoaded) void Promise.resolve(engine.play()).catch(() => {})
@@ -689,11 +694,11 @@ function onEnded() {
       {{ playbackError }}
     </p>
     <p
-      v-else-if="playerStore.skipped"
+      v-else-if="playerStore.skipped.length"
       role="status"
       class="bg-tambouille-accent px-4 py-2 text-sm text-tambouille-ink-on-accent"
     >
-      « {{ playerStore.skipped }} » est illisible, le lecteur est passé au suivant.
+      Illisible, donc passé : {{ playerStore.skipped.join(', ') }}
     </p>
 
     <div class="mx-auto flex max-w-7xl items-center gap-5 px-4 py-3">

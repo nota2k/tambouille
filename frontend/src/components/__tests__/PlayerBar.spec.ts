@@ -439,6 +439,33 @@ describe('PlayerBar, l’enchaînement', () => {
     expect(wrapper.get('[role="status"]').text()).toContain('Fond de casserole')
   })
 
+  it('nomme tous les mix passés d’affilée, puis efface l’annonce', async () => {
+    vi.useFakeTimers()
+    try {
+      const { wrapper, player } = await render(PlayerBar)
+      const silent = aMix({ id: 'x', title: 'Muet', audioUrl: null })
+      player.play(HOSTED, { mixes: [HOSTED, silent, NEXT] })
+      await flushPromises()
+      await wrapper.get('audio').trigger('error')
+      await flushPromises()
+      expect(wrapper.get('[role="status"]').text()).toMatch(/Fond de casserole.*Muet/)
+      await vi.advanceTimersByTimeAsync(11_000)
+      expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('passe un mix que SoundCloud refuse après s’être dit prêt', async () => {
+    const soundcloud = fakeSoundcloud()
+    const { wrapper, player } = await render(PlayerBar)
+    player.play(SOUNDCLOUD, { mixes: [SOUNDCLOUD, NEXT] })
+    await flushPromises()
+    await soundcloud.fire('error')
+    expect(player).toMatchObject({ currentMix: { id: 'm2' }, isPlaying: true })
+    expect(wrapper.get('[role="status"]').text()).toContain(SOUNDCLOUD.title)
+  })
+
   it('renonce après cinq mix illisibles de suite', async () => {
     const many = Array.from({ length: 8 }, (_, i) => aMix({ id: `x${i}`, audioUrl: null }))
     const { wrapper, player } = await render(PlayerBar)

@@ -155,7 +155,7 @@ const band = computed(() => fourneeBand('tall', props.fournee.mixes.length, prop
                  Contentful Paint. `lazy` lui faisait attendre la mise en page,
                  après le paquet JavaScript et la réponse de l'API. -->
             <FourneeMixCard
-              :suite="fournee.mixes"
+              :list="{ mixes: fournee.mixes }"
               :mix="mix"
               :zone="zone"
               :priority="index < CARTES_PRIORITAIRES"

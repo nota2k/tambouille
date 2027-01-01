@@ -50,8 +50,12 @@ tout le catalogue. Le son MUST NOT s'arrêter tant que l'auditeur ne met pas en 
 - **THEN** le lecteur en tire un autre
 
 #### Scenario: Serveur muet
-- **WHEN** aucun mix suivant ne peut être obtenu
+- **WHEN** aucun mix suivant ne peut être obtenu en 15 secondes
 - **THEN** le lecteur se met en pause
+
+#### Scenario: Pause pendant la recherche
+- **WHEN** l'auditeur met en pause pendant que le lecteur cherche le mix suivant
+- **THEN** rien ne démarre, et le mix trouvé reste annoncé
 
 #### Scenario: Playlist de plusieurs pages
 - **WHEN** le dernier mix de la première page d'une playlist se termine

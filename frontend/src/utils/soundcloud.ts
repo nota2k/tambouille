@@ -49,6 +49,8 @@ export interface SoundcloudWidget {
   getPosition(): Promise<number>
   getDuration(): Promise<number>
   bindEnded(handler: () => void): void
+  /** S'abonne aux erreurs d'après `ready` : avant, c'est `ready` qui échoue. */
+  bindError(handler: () => void): void
   /** S'abonne à la progression de lecture, en secondes — l'événement natif rapporte des millisecondes. */
   bindProgress(handler: (seconds: number) => void): void
   /**
@@ -157,6 +159,7 @@ export function createSoundcloudWidget(
     getPosition: () => ask((cb) => raw.getPosition(cb)),
     getDuration: () => ask((cb) => raw.getDuration(cb)),
     bindEnded: (handler: () => void) => raw.bind(api.Widget.Events.FINISH, handler),
+    bindError: (handler: () => void) => raw.bind(api.Widget.Events.ERROR, handler),
     bindProgress: (handler: (seconds: number) => void) =>
       raw.bind(api.Widget.Events.PLAY_PROGRESS, (...args: unknown[]) => {
         // La forme de cet objet vient de la documentation, jamais confrontée

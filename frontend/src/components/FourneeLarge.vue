@@ -117,7 +117,7 @@ const band = computed(() => fourneeBand('large', props.fournee.mixes.length, pro
         >
           <SwiperSlide v-for="(mix, index) in fournee.mixes" :key="mix.id" tag="li">
             <FourneeMixCard
-              :suite="fournee.mixes"
+              :list="{ mixes: fournee.mixes }"
               :mix="mix"
               :zone="zone"
               layout="large"

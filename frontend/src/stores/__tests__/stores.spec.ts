@@ -202,6 +202,57 @@ describe('le store du lecteur', () => {
       expect(api.calls).toHaveLength(0)
     })
 
+    it('tient pour finie une liste dont la page suivante n’apporte rien', async () => {
+      api.on('GET /mixes/random', { mix: c! })
+      const more = vi.fn<() => Promise<Mix[]>>().mockResolvedValue([a!])
+      const player = usePlayerStore()
+      player.play(a!, { mixes: [a!], more })
+      await player.advance()
+      expect(more).toHaveBeenCalledOnce()
+      expect(player.currentMix?.id).toBe('c')
+    })
+
+    it('respecte une pause demandée pendant qu’il cherche le mix suivant', async () => {
+      const late = deferred<{ mix: Mix }>()
+      api.on('GET /mixes/random', () => late.promise)
+      const player = usePlayerStore()
+      player.play(a!)
+      const advancing = player.advance()
+      player.toggle()
+      late.resolve({ mix: b! })
+      await advancing
+      expect(player).toMatchObject({ currentMix: { id: 'a' }, isPlaying: false })
+      expect(player.nextMix?.id).toBe('b')
+    })
+
+    it('enchaîne même si le widget s’est dit en pause juste avant la fin', async () => {
+      const late = deferred<{ mix: Mix }>()
+      api.on('GET /mixes/random', () => late.promise)
+      const player = usePlayerStore()
+      player.play(a!)
+      player.pause()
+      const advancing = player.advance()
+      late.resolve({ mix: b! })
+      await advancing
+      expect(player).toMatchObject({ currentMix: { id: 'b' }, isPlaying: true })
+    })
+
+    it('se met en pause quand le serveur ne répond jamais', async () => {
+      vi.useFakeTimers()
+      try {
+        api.on('GET /mixes/random', () => new Promise(() => {}))
+        const player = usePlayerStore()
+        player.play(a!)
+        void player.advance()
+        await vi.advanceTimersByTimeAsync(14_000)
+        expect(player.isPlaying).toBe(true)
+        await vi.advanceTimersByTimeAsync(2_000)
+        expect(player.isPlaying).toBe(false)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('ignore une réponse arrivée après un autre lancement', async () => {
       const late = deferred<{ mix: Mix }>()
       api.on('GET /mixes/random', () => late.promise)

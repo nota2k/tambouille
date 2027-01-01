@@ -21,7 +21,7 @@ import {
   fetchPlaylist,
   fetchPlaylistAt,
   fetchPlaylistMixes,
-  playlistSuite,
+  playlistAsList,
   removeMixFromPlaylist,
 } from '@/utils/playlists'
 import { playlistEditRoute, playlistRoute } from '@/utils/routes'
@@ -35,6 +35,8 @@ const authStore = useAuthStore()
 const playlist = ref<Playlist | null>(null)
 const mixes = ref<Mix[]>([])
 const page = ref(1)
+/** La page d'où viennent les mix affichés : `page` change avant eux. */
+const shownPage = ref(1)
 const totalPages = ref(1)
 const loading = ref(true)
 const loadingMixes = ref(false)
@@ -43,16 +45,20 @@ const ordering = ref(false)
 const adding = ref(false)
 
 const isOwner = computed(() => !!playlist.value && authStore.user?.id === playlist.value.userId)
-const suite = computed(() =>
-  playlist.value ? playlistSuite(playlist.value.id, mixes.value, page.value, PAR_PAGE) : undefined,
+const list = computed(() =>
+  playlist.value
+    ? playlistAsList(playlist.value.id, mixes.value, shownPage.value, PAR_PAGE)
+    : undefined,
 )
 const byDate = computed(() => playlist.value?.order === 'date')
 
 async function loadMixes(id: string) {
   loadingMixes.value = true
   try {
-    const data = await fetchPlaylistMixes(id, { page: page.value, limit: PAR_PAGE })
+    const asked = page.value
+    const data = await fetchPlaylistMixes(id, { page: asked, limit: PAR_PAGE })
     mixes.value = data.items
+    shownPage.value = asked
     totalPages.value = data.totalPages
   } finally {
     loadingMixes.value = false
@@ -293,7 +299,7 @@ watch(
               <MixListItem
                 :mix="mix"
                 :show-published="byDate"
-                :suite="suite"
+                :list="list"
                 class="min-w-0 flex-1"
               />
               <button
