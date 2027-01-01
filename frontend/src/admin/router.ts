@@ -1,8 +1,9 @@
 import { createRouter, type RouterHistory, type RouteRecordRaw } from 'vue-router'
 import { useAdminSession } from './useAdminSession'
 import HomeView from './views/HomeView.vue'
+import MixesView from './views/MixesView.vue'
+import MixView from './views/MixView.vue'
 import NotFoundView from './views/NotFoundView.vue'
-import PlaceholderView from './views/PlaceholderView.vue'
 import UsersView from './views/UsersView.vue'
 import UserView from './views/UserView.vue'
 
@@ -28,8 +29,8 @@ const routes: RouteRecordRaw[] = [
     component: UserView,
     meta: { title: 'Utilisateur' },
   },
-  { path: '/mix', name: 'mixes', component: PlaceholderView, meta: { title: 'Mixs' } },
-  { path: '/mix/:id', name: 'mix', component: PlaceholderView, meta: { title: 'Mix' } },
+  { path: '/mix', name: 'mixes', component: MixesView, meta: { title: 'Mixs' } },
+  { path: '/mix/:id', name: 'mix', component: MixView, meta: { title: 'Mix' } },
   {
     path: '/:unknown(.*)*',
     name: 'not-found',

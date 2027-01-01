@@ -8,7 +8,8 @@ import { useReloadOnReopen } from './useReloadOnReopen'
  *
  * Une lecture coupée par la fermeture de la session repart seule à la
  * réouverture. Une fois `data` rempli, rien ne le relit tout seul : un formulaire
- * en dépend peut-être.
+ * en dépend peut-être. L'écran peut le demander par `reload`, et garde l'ancien
+ * en attendant.
  */
 export function useAdminResource<T>(endpoint: string) {
   const data = ref(null) as Ref<T | null>
@@ -16,21 +17,26 @@ export function useAdminResource<T>(endpoint: string) {
   const failure = ref<LoadFailure | null>(null)
   const loading = ref(false)
 
+  let latest = 0
+
   async function reload() {
-    if (loading.value) return
+    // Seule la dernière lecture compte : une plus ancienne a pu partir avant un
+    // enregistrement.
+    const mine = ++latest
     loading.value = true
     failure.value = null
     try {
-      data.value = (await apiClient.get<T>(endpoint)).data
+      const loaded = (await apiClient.get<T>(endpoint)).data
+      if (mine === latest) data.value = loaded
     } catch (error) {
-      failure.value = loadFailure(error)
+      if (mine === latest) failure.value = loadFailure(error)
     } finally {
-      loading.value = false
+      if (mine === latest) loading.value = false
     }
   }
 
   useReloadOnReopen(() => {
-    if (data.value === null && failure.value === 'unavailable') return reload()
+    if (failure.value === 'unavailable') return reload()
   })
   void reload()
 

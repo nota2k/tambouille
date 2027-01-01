@@ -18,13 +18,23 @@ const props = defineProps<{
   endpoint: string
   /** Pour un bouton d'envoi placé hors du formulaire, via son attribut `form`. */
   formId?: string
+  /** Ce qu'un échec de l'API veut dire pour l'écran ; par défaut, ses propres mots. */
+  describeError?: (error: unknown, fallback: string) => string
 }>()
 const emit = defineEmits<{
   saved: []
+  /**
+   * L'enregistrement n'a pas eu lieu, ou pas en entier : le message est au bas
+   * des champs. `cause` est l'erreur de l'API, pour `request`.
+   */
+  failed: [reason: 'tracklist' | 'request' | 'cover', cause?: unknown]
   'update:dirty': [boolean]
   'update:saving': [boolean]
 }>()
 defineSlots<{ actions(props: { saving: boolean; dirty: boolean }): unknown }>()
+
+const describe = (err: unknown, fallback: string) =>
+  (props.describeError ?? apiErrorMessage)(err, fallback)
 
 const title = ref('')
 const artist = ref('')
@@ -164,7 +174,7 @@ async function recupererDepuisLaSource() {
     }
   } catch (err) {
     if (mixId !== props.mix.id) return
-    erreurSource.value = apiErrorMessage(err, 'La source n’a pas pu être relue')
+    erreurSource.value = describe(err, 'La source n’a pas pu être relue')
   } finally {
     recuperation.value = false
   }
@@ -188,6 +198,7 @@ async function onSubmit() {
   const tracklist = buildTracklist(trackRows.value)
   if (!tracklist.ok) {
     error.value = tracklist.error
+    emit('failed', 'tracklist')
     return
   }
 
@@ -233,12 +244,14 @@ async function onSubmit() {
     if (data.pochetteNonImportee) {
       error.value =
         'Enregistré, sauf la pochette : elle n’a pas pu être téléchargée depuis la source. Vous pouvez en choisir une à la main.'
+      emit('failed', 'cover')
       return
     }
     emit('saved')
   } catch (err) {
     if (mixId !== props.mix.id) return
-    error.value = apiErrorMessage(err, 'Échec de la mise à jour')
+    error.value = describe(err, 'Échec de la mise à jour')
+    emit('failed', 'request', err)
   } finally {
     saving.value = false
   }

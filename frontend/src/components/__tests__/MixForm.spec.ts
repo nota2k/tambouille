@@ -111,6 +111,19 @@ describe('MixForm', () => {
     expect(dirty()).toBe(true)
   })
 
+  it('laisse l’écran dire l’échec avec ses mots, et le prévient', async () => {
+    const { wrapper, submit } = await open()
+    await wrapper.setProps({ describeError: () => 'Avec mes mots' })
+    api.on(PATCH, failure(404, 'Mix not found'))
+    await submit()
+    expect(wrapper.text()).toContain('Avec mes mots')
+    expect(wrapper.emitted('failed')).toMatchObject([['request', { response: { status: 404 } }]])
+
+    await wrapper.get('input[placeholder="mm:ss"]').setValue('pas un temps')
+    await submit()
+    expect(wrapper.emitted('failed')![1]).toEqual(['tracklist'])
+  })
+
   it('repart du mix relu tant que rien n’est en attente', async () => {
     const { wrapper, dirty, title } = await open()
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { apiClient } from '@/api/client'
 import FormField from '@/components/FormField.vue'
 import { apiErrorStatus } from '@/utils/apiError'
@@ -9,15 +9,15 @@ import { writeErrorMessage } from '../adminError'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import LoadError from '../components/LoadError.vue'
 import UserAvatar from '../components/UserAvatar.vue'
-import { counted, shortDate } from '../format'
+import { counted, namedFournees, shortDate } from '../format'
 import type { AdminUser, AdminUserChanges } from '../types'
 import { useListAddress } from '../useAdminList'
 import { useAdminResource } from '../useAdminResource'
+import { useDeletion } from '../useDeletion'
 import { showToast } from '../useToast'
 import { useUnsavedGuard } from '../useUnsavedGuard'
 
 const route = useRoute()
-const router = useRouter()
 const listAddress = useListAddress('/utilisateurs')
 
 const endpoint = `/admin/users/${encodeURIComponent(String(route.params.id))}`
@@ -50,19 +50,18 @@ const changes = computed<AdminUserChanges>(() => {
   }
 })
 
-/** Le compte n'est plus là : il n'y a plus de saisie à garder. */
-const gone = ref(false)
-const dirty = computed(() => !gone.value && Object.keys(changes.value).length > 0)
-const deleting = ref(false)
-const { asking, leave, stay } = useUnsavedGuard(
-  dirty,
-  computed(() => deleting.value && !gone.value),
-)
+const {
+  confirming,
+  busy: deleting,
+  error: deleteError,
+  gone,
+  pending,
+  ask: askDeletion,
+  remove,
+} = useDeletion(endpoint, { failure, listAddress, done: 'Compte supprimé.' })
 
-function vanish() {
-  gone.value = true
-  failure.value = 'missing'
-}
+const dirty = computed(() => !gone.value && Object.keys(changes.value).length > 0)
+const { asking, leave, stay } = useUnsavedGuard(dirty, pending)
 
 const noAvatar = ref<HTMLElement | null>(null)
 const noCover = ref<HTMLElement | null>(null)
@@ -113,40 +112,10 @@ async function save() {
     }
     showToast('Compte enregistré.')
   } catch (error) {
-    if (apiErrorStatus(error) === 404) vanish()
+    if (apiErrorStatus(error) === 404) failure.value = 'missing'
     else saveError.value = writeErrorMessage(error, "L'enregistrement a échoué. Réessaie.")
   } finally {
     saving.value = false
-  }
-}
-
-// --- La suppression ---
-
-const confirming = ref(false)
-const deleteError = ref('')
-
-function askDeletion() {
-  deleteError.value = ''
-  confirming.value = true
-}
-
-async function remove() {
-  if (deleting.value) return
-  deleting.value = true
-  deleteError.value = ''
-  try {
-    await apiClient.delete(endpoint)
-    gone.value = true
-    showToast('Compte supprimé.')
-    // À la place de la fiche : « Précédent » ne doit pas y ramener.
-    await router.replace(listAddress.value)
-  } catch (error) {
-    if (apiErrorStatus(error) === 404) {
-      confirming.value = false
-      vanish()
-    } else deleteError.value = writeErrorMessage(error, 'La suppression a échoué. Réessaie.')
-  } finally {
-    deleting.value = false
   }
 }
 
@@ -167,14 +136,7 @@ const handle = computed(() =>
   user.value?.username ? `@${user.value.username}` : user.value?.displayName,
 )
 
-const fournees = computed(() => {
-  const numbers = (user.value?.deletion.fournees ?? []).map(String)
-  const last = numbers.pop()
-  if (!last) return ''
-  return numbers.length
-    ? `les fournées n° ${numbers.join(', ')} et ${last}`
-    : `la fournée n° ${last}`
-})
+const fournees = computed(() => namedFournees(user.value?.deletion.fournees ?? []))
 </script>
 
 <template>
