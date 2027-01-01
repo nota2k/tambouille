@@ -34,13 +34,10 @@ const totalDuration = computed(() =>
   formatDuration(props.fournee.mixes.reduce((sum, mix) => sum + (mix.durationSec ?? 0), 0)),
 )
 
-/**
- * Ne lance que le premier mix : le store de lecture n'a pas de file d'attente,
- * `play(mix)` remplace la piste courante.
- */
+/** Lance le premier mix ; les autres suivent. */
 function playAll() {
   const first = props.fournee.mixes[0]
-  if (first) playerStore.play(first)
+  if (first) playerStore.play(first, { mixes: props.fournee.mixes })
 }
 
 /**
@@ -120,6 +117,7 @@ const band = computed(() => fourneeBand('large', props.fournee.mixes.length, pro
         >
           <SwiperSlide v-for="(mix, index) in fournee.mixes" :key="mix.id" tag="li">
             <FourneeMixCard
+              :list="{ mixes: fournee.mixes }"
               :mix="mix"
               :zone="zone"
               layout="large"

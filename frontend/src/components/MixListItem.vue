@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { usePlayerStore } from '@/stores/player'
+import { usePlayerStore, type MixList } from '@/stores/player'
 import { coverSrc, mediaSrcset } from '@/utils/media'
 import { mixRoute, playlistRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
@@ -24,6 +24,8 @@ const props = defineProps<{
   showPublished?: boolean
   /** Dans « Chez tes abonnements » : la playlist suivie qui amène ce mix ici. */
   via?: PlaylistVia | null
+  /** La liste où la lecture continue après ce mix. */
+  list?: MixList
 }>()
 const playerStore = usePlayerStore()
 
@@ -154,7 +156,7 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
         </template>
       </p>
 
-      <WaveformPlayer :mix="mix" class="relative z-10 mt-2" />
+      <WaveformPlayer :mix="mix" :list="list" class="relative z-10 mt-2" />
       <!--
         Les trois mêmes commandes que sur la page d'un mix et sur les cartes,
         sous la forme d'onde et alignées à droite.

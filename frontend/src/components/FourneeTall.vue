@@ -55,14 +55,10 @@ const totalDuration = computed(() =>
   formatDuration(props.fournee.mixes.reduce((sum, mix) => sum + (mix.durationSec ?? 0), 0)),
 )
 
-/**
- * « Tout enfourner » ne lance que le premier mix : le store de lecture n'a pas
- * de file d'attente (`play(mix)` remplace la piste courante), donc enchaîner la
- * fournée demanderait de lui en ajouter une.
- */
+/** Lance le premier mix ; les autres suivent. */
 function playAll() {
   const first = props.fournee.mixes[0]
-  if (first) playerStore.play(first)
+  if (first) playerStore.play(first, { mixes: props.fournee.mixes })
 }
 
 /**
@@ -159,6 +155,7 @@ const band = computed(() => fourneeBand('tall', props.fournee.mixes.length, prop
                  Contentful Paint. `lazy` lui faisait attendre la mise en page,
                  après le paquet JavaScript et la réponse de l'API. -->
             <FourneeMixCard
+              :list="{ mixes: fournee.mixes }"
               :mix="mix"
               :zone="zone"
               :priority="index < CARTES_PRIORITAIRES"

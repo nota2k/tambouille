@@ -27,6 +27,7 @@ describe('FourneeBanner', () => {
       expect(wrapper.get('section').attributes('aria-label')).toContain('La fournée n°21')
       await click('Tout enfourner — 2 h')
       expect(player.currentMix?.id).toBe('m1')
+      expect(player.nextMix?.id).toBe('m2')
       await click('Lire')
       expect(player.currentMix?.id).toBe('m2')
     },

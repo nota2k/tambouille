@@ -62,6 +62,33 @@ describe('PlaylistDetailView', () => {
     expect(api.last(MIXES).params).toMatchObject({ page: 2 })
   })
 
+  it('continue la lecture sur la page suivante', async () => {
+    const { wrapper, player } = await open()
+    await wrapper.get('[aria-label="Lire ce mix"]').trigger('click')
+    while (player.nextMix) await player.advance()
+    await flushPromises()
+    await player.prepareNext()
+    expect(api.last(MIXES).params).toMatchObject({ page: 2, limit: 25 })
+  })
+
+  it('ne saute pas une page quand on lance un mix avant qu’elle soit chargée', async () => {
+    const { wrapper, player, click } = await open()
+    const late = deferred<unknown>()
+    api.on(MIXES, () => late.promise)
+    await click('Suivant')
+    const shown = api.to(MIXES).length
+    await wrapper.get('[aria-label="Lire ce mix"]').trigger('click')
+    while (player.queue.length) player.queue.shift()
+    void player.prepareNext()
+    await flushPromises()
+    expect(
+      api
+        .to(MIXES)
+        .slice(shown)
+        .map(({ params }) => params!.page),
+    ).toEqual([2])
+  })
+
   it('décrit une sélection et ses morceaux aux moteurs', async () => {
     api
       .on(PLAYLIST, nuits({ order: 'manual', mixesCount: 2 }))

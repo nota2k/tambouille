@@ -58,6 +58,7 @@ describe('DiscoverView, l’accueil', () => {
     expect(api.to('GET /mixes')).toHaveLength(0)
     await click('Écouter')
     expect(player.currentMix?.id).toBe('une')
+    expect(player.queue.map(({ id }) => id)).toEqual(menu.slice(1).map(({ id }) => id))
   })
 
   it('ajoute les abonnements et la reprise pour un compte connecté', async () => {
