@@ -10,13 +10,25 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 
 | english | french | avoid french | definition |
 | --- | --- | --- | --- |
-| mix | mix | | un enregistrement audio publié par un membre, avec sa page |
-| source | source | | le site où un mix est hébergé ou annoncé |
-| importer | importeur | | le code qui lit une source donnée |
-| playlist | playlist | | des mix réunis par un membre, avec leur page, leur flux et leurs abonnés |
+| account | compte | | une personne inscrite sur Tambouille, avec son profil |
+| contributor | contributeur | | un compte qui a publié au moins un mix |
+| owner | titulaire | | le compte à qui appartient un mix ou une playlist |
+| member | membre | | une personne du forum ou du club, jamais un compte Tambouille |
+| mix | mix | | un enregistrement audio publié par un compte, avec sa page |
+| source | source | | l'adresse précise où paraissent des mix : une page, un compte ou un flux |
+| site | site | | le service qui héberge des sources, comme Mixcloud ou LYL Radio |
+| importer | importeur | | le code qui lit les sources d'un même site ou format |
+| playlist | playlist | | des mix réunis par un compte, avec leur page, leur flux et leurs abonnés |
 | daily menu | menu du jour | | les six mix que l'accueil tire au sort chaque jour |
 | batch | fournée | | une sélection éditoriale numérotée, écrite en fichier |
-| watch | veille | | les sources qu'un membre suit, et leur dernière sortie |
+| watch | veille | | les sources qu'un compte suit, et leur dernière sortie |
+| show | émission | | une série qui paraît chez une source, jamais un seul numéro |
+| release | sortie | | ce qui paraît chez une source, album compris |
+| episode | épisode | | une sortie d'une émission |
+| new arrival | nouveauté | | un mix qui vient d'arriver sur Tambouille, quelle que soit sa date de parution |
+| follow | suivre | | garder un compte, une playlist ou une source à l'œil depuis Tambouille |
+| follower | abonné | | un compte qui suit un autre compte ou une playlist |
+| subscribe | s'abonner | | ajouter un flux RSS à une application de podcast, sans compte |
 | tracklist | tracklist | | la liste minutée des morceaux d'un mix |
 | member card | carte de membre | | le compte Keycloak du club, qui permet de se connecter |
 | doorbell | sonnette | | l'appel de n8n qui annonce un nouveau message sur le forum |
