@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePlayerStore } from '@/stores/player'
-import { mediaSrcset, mediaUrl } from '@/utils/media'
+import { coverSrc, mediaSrcset } from '@/utils/media'
 import { mixRoute, playlistRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
 import { formatDate } from '@/utils/date'
@@ -64,19 +64,11 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
       <!-- `hover:` et non `group-hover:`, comme sur les cartes : chaque partie
            de la ligne répond à son propre survol. -->
       <CoverImage
-        :src="mediaUrl(mix.coverUrl)"
+        :src="coverSrc(mix.coverUrl)"
         :srcset="mediaSrcset(mix.coverUrl)"
         sizes="(min-width: 640px) 188px, 122px"
         img-class="transition duration-200 hover:brightness-110"
-      >
-        <template #vide>
-          <div class="flex h-full w-full items-center justify-center text-tambouille-faint">
-            <svg viewBox="0 0 24 24" class="h-7 w-7 fill-current">
-              <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z" />
-            </svg>
-          </div>
-        </template>
-      </CoverImage>
+      />
     </div>
 
     <div class="min-w-0 flex-1">

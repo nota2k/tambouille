@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePlayerStore } from '@/stores/player'
-import { mediaSrcset, mediaUrl } from '@/utils/media'
+import { coverSrc, mediaSrcset } from '@/utils/media'
 import CoverImage from '@/components/CoverImage.vue'
 import { formatDuration } from '@/utils/time'
 import { mixCredit } from '@/composables/useMixCredit'
@@ -85,19 +85,11 @@ function play(event: Event) {
         qu'il est là pour aller le chercher.
       -->
       <CoverImage
-        :src="mediaUrl(mix.coverUrl)"
+        :src="coverSrc(mix.coverUrl)"
         :srcset="mediaSrcset(mix.coverUrl)"
         :sizes="landscape ? '(min-width: 640px) 33vw, 100vw' : '(min-width: 640px) 192px, 160px'"
         img-class="transition duration-200 hover:brightness-110"
-      >
-        <template #vide>
-          <div class="flex h-full w-full items-center justify-center text-tambouille-faint">
-            <svg viewBox="0 0 24 24" class="h-10 w-10 fill-current">
-              <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z" />
-            </svg>
-          </div>
-        </template>
-      </CoverImage>
+      />
 
       <button
         class="absolute bottom-0 right-0 z-10 flex h-11 w-11 items-center justify-center bg-tambouille-accent text-tambouille-ink-on-accent opacity-0 transition group-hover:opacity-100 hover:bg-tambouille-accent-hover"

@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { apiClient } from '@/api/client'
 import { usePlayerStore } from '@/stores/player'
 import { mixCredit } from '@/composables/useMixCredit'
-import { mediaUrl } from '@/utils/media'
+import { coverSrc } from '@/utils/media'
 import { mixRoute } from '@/utils/routes'
 import { useSeo } from '@/composables/useSeo'
 import type { Mix } from '@/types'
@@ -86,13 +86,11 @@ useSeo(() => ({
            — voir `mediaSrcset`. Le gain ne valait pas ce risque sur la seule
            image d'un lecteur. -->
       <img
-        v-if="mix.coverUrl"
-        :src="mediaUrl(mix.coverUrl)"
+        :src="coverSrc(mix.coverUrl)"
         decoding="async"
         class="aspect-square h-full shrink-0 object-cover"
         alt=""
       />
-      <div v-else class="aspect-square h-full shrink-0 bg-tambouille-border"></div>
 
       <div class="flex min-w-0 flex-1 flex-col justify-center gap-1 px-4">
         <!-- Chaque lien sort du cadre : à l'intérieur, il remplacerait le

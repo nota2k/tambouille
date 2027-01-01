@@ -3,7 +3,7 @@ import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { apiClient } from '@/api/client'
 import { mixCredit } from '@/composables/useMixCredit'
 import { apiErrorMessage } from '@/utils/apiError'
-import { mediaUrl } from '@/utils/media'
+import { coverSrc } from '@/utils/media'
 import { addMixToPlaylist } from '@/utils/playlists'
 import type { Mix, MixListResponse } from '@/types'
 
@@ -97,14 +97,12 @@ onUnmounted(() => clearTimeout(timer))
         class="flex items-center gap-3 border-b border-tambouille-border py-2"
       >
         <img
-          v-if="mix.coverUrl"
-          :src="mediaUrl(mix.coverUrl)"
+          :src="coverSrc(mix.coverUrl)"
           loading="lazy"
           decoding="async"
           class="h-11 w-11 shrink-0 object-cover"
           alt=""
         />
-        <span v-else class="h-11 w-11 shrink-0 bg-tambouille-surface-hover"></span>
         <span class="min-w-0 flex-1">
           <span class="block truncate font-bold">{{ mix.title }}</span>
           <span class="block truncate text-xs text-tambouille-muted">{{
