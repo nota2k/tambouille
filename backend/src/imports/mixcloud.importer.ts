@@ -64,6 +64,7 @@ export class MixcloudImporter implements SourceImporter {
       sourceLabel: 'Mixcloud',
       sourcePageUrl: `https://www.mixcloud.com${key}`,
       publishedAt: imported.createdAt,
+      durationSec: imported.audioLengthSec,
     };
   }
 }

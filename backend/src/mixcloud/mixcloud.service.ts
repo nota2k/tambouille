@@ -76,6 +76,7 @@ export interface CloudcastImport {
   tags: string[];
   coverSourceUrl?: string;
   tracklist: TracklistEntry[];
+  audioLengthSec?: number;
   artist?: CloudcastArtist;
   createdAt?: string;
 }
@@ -185,6 +186,10 @@ export function parseSections(sections: unknown): TracklistEntry[] {
   return entries.sort((a, b) => a.timecodeSec - b.timecodeSec);
 }
 
+function readAudioLength(value: unknown): number | undefined {
+  return typeof value === 'number' ? value : undefined;
+}
+
 export function toCloudcastSummary(raw: unknown): CloudcastSummary {
   const cloudcast = isRecord(raw) ? raw : {};
   return {
@@ -192,10 +197,7 @@ export function toCloudcastSummary(raw: unknown): CloudcastSummary {
     name: typeof cloudcast.name === 'string' ? cloudcast.name : '',
     tags: parseTags(cloudcast.tags),
     pictureUrl: pickPictureUrl(cloudcast.pictures),
-    audioLengthSec:
-      typeof cloudcast.audio_length === 'number'
-        ? cloudcast.audio_length
-        : undefined,
+    audioLengthSec: readAudioLength(cloudcast.audio_length),
     createdAt:
       typeof cloudcast.created_time === 'string'
         ? cloudcast.created_time
@@ -217,6 +219,7 @@ export function toCloudcastImport(raw: unknown): CloudcastImport {
     tags: parseTags(cloudcast.tags),
     coverSourceUrl: pickPictureUrl(cloudcast.pictures),
     tracklist: parseSections(cloudcast.sections),
+    audioLengthSec: readAudioLength(cloudcast.audio_length),
     artist,
     createdAt:
       typeof cloudcast.created_time === 'string'

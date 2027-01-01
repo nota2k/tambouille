@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Les cinq reprises, menées de bout en bout sur des doubles de la base et de
+ * Les six reprises, menées de bout en bout sur des doubles de la base et de
  * R2. Leur promesse commune est dangereuse à casser sans bruit : à blanc, rien
  * n'est écrit ; et un élément en échec n'arrête pas les autres.
  */
-const { prisma, r2, image, disque } = vi.hoisted(() => {
+const { prisma, r2, image, disque, reseau } = vi.hoisted(() => {
   const prisma = {
     mix: { findMany: vi.fn(), update: vi.fn() },
     user: { findMany: vi.fn(), update: vi.fn() },
@@ -16,6 +16,7 @@ const { prisma, r2, image, disque } = vi.hoisted(() => {
     deleteFromR2: vi.fn(),
     enTetesDeR2: vi.fn(),
     getBufferFromR2: vi.fn(),
+    getRangeFromR2: vi.fn(),
     listerClesR2: vi.fn(),
     poserCacheControlR2: vi.fn(),
     putBufferToR2: vi.fn(),
@@ -27,7 +28,8 @@ const { prisma, r2, image, disque } = vi.hoisted(() => {
     writeFile: vi.fn(),
     unlink: vi.fn(),
   };
-  return { prisma, r2, image, disque };
+  const reseau = { safeFetch: vi.fn(), getCloudcast: vi.fn() };
+  return { prisma, r2, image, disque, reseau };
 });
 
 vi.mock('../../generated/prisma/client', () => ({
@@ -38,6 +40,13 @@ vi.mock('../../generated/prisma/client', () => ({
 vi.mock('@prisma/adapter-pg', () => ({ PrismaPg: vi.fn() }));
 vi.mock('../common/upload.utils', () => r2);
 vi.mock('../common/image', () => image);
+vi.mock('../common/safe-fetch', () => ({ safeFetch: reseau.safeFetch }));
+vi.mock('../mixcloud/mixcloud.service', async () => ({
+  ...(await vi.importActual<object>('../mixcloud/mixcloud.service')),
+  MixcloudService: vi.fn(function () {
+    return { getCloudcast: reseau.getCloudcast };
+  }),
+}));
 vi.mock('fs/promises', async () => ({
   ...(await vi.importActual<object>('fs/promises')),
   ...disque,
@@ -46,6 +55,7 @@ vi.mock('fs/promises', async () => ({
 import { PrismaClient } from '../../generated/prisma/client';
 import { lancerScript } from '../../test/script-harness';
 import { main as cacheControl } from './backfill-cache-control';
+import { main as durees } from './backfill-durations';
 import { main as slugs } from './backfill-slugs';
 import { main as pagesSource } from './backfill-source-page-urls';
 import { main as variantes } from './backfill-variantes';
@@ -72,11 +82,13 @@ beforeEach(() => {
     r2.deleteFromR2,
     r2.enTetesDeR2,
     r2.getBufferFromR2,
+    r2.getRangeFromR2,
     r2.poserCacheControlR2,
     r2.putBufferToR2,
     r2.putBufferToR2At,
     ...Object.values(image),
     ...Object.values(disque),
+    ...Object.values(reseau),
   ]) {
     double.mockReset();
   }
@@ -88,6 +100,7 @@ beforeEach(() => {
 
 describe.each([
   ['backfill-cache-control', cacheControl],
+  ['backfill-durations', durees],
   ['backfill-slugs', slugs],
   ['backfill-source-page-urls', pagesSource],
   ['backfill-webp', webp],
@@ -105,6 +118,121 @@ describe.each([
     expect(sortie).toBe((await lancerScript(main, ['-h'])).sortie);
     expect(sortie).toContain(nom);
     expect(prisma.mix.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('backfill-durations', () => {
+  const mix = (id: string, over: object) => ({
+    id,
+    title: `Mix ${id}`,
+    audioUrl: null,
+    sourceType: null,
+    sourceRef: null,
+    ...over,
+  });
+  const HEBERGE = mix('r2', { audioUrl: 'audio/a.mp3' });
+  const DISTANT = mix('loin', {
+    sourceType: 'remote',
+    sourceRef: 'https://ailleurs.test/b.mp3',
+  });
+  const MIXCLOUD = mix('mc', {
+    sourceType: 'mixcloud',
+    sourceRef: '/Notamusic/vorwerk/',
+  });
+  const SOUNDCLOUD = mix('sc', {
+    sourceType: 'soundcloud',
+    sourceRef: 'https://soundcloud.com/a/b',
+  });
+
+  /** Un mp3 de 128 kbit/s précédé d'une étiquette ID3 de 2 Mio. */
+  const ID3 = 2 * 1024 * 1024 + 10;
+  function mp3(frames: number, enTete: boolean): Buffer {
+    const one = Buffer.alloc(417);
+    one.set([0xff, 0xfb, 0x90, 0x00]);
+    const son = Buffer.concat(Array.from({ length: frames }, () => one));
+    if (enTete) {
+      son.write('Info', 36, 'latin1');
+      son.writeUInt32BE(1, 40);
+      son.writeUInt32BE(137_813, 44);
+    }
+    const id3 = Buffer.alloc(ID3);
+    id3.write('ID3', 'latin1');
+    id3.set([0x01, 0x00, 0x00, 0x00], 6); // 2^21 octets
+    return Buffer.concat([id3, son]);
+  }
+  const extrait = (fichier: Buffer, start: number, length: number) =>
+    fichier.subarray(start, start + length);
+
+  beforeEach(() => {
+    const annonce = mp3(400, true);
+    const constant = mp3(4000, false);
+    r2.getRangeFromR2.mockImplementation(
+      (_cle: string, start: number, length: number) =>
+        Promise.resolve({
+          bytes: extrait(annonce, start, length),
+          size: annonce.length,
+        }),
+    );
+    reseau.safeFetch.mockImplementation(
+      (_url: string, { range }: { range: { start: number; length: number } }) =>
+        Promise.resolve({
+          body: extrait(constant, range.start, range.length),
+          totalBytes: constant.length,
+        }),
+    );
+    reseau.getCloudcast.mockResolvedValue({ audioLengthSec: 2889 });
+    prisma.mix.findMany.mockResolvedValue([
+      HEBERGE,
+      DISTANT,
+      MIXCLOUD,
+      SOUNDCLOUD,
+    ]);
+  });
+
+  it('à blanc, annonce les durées et ce qui reste, sans rien écrire', async () => {
+    const { code, sortie } = await lancerScript(durees, []);
+    expect(sortie).toContain('1:00:00  [à blanc]   ← Mix r2');
+    expect(sortie).toContain('48:09  [à blanc]   ← Mix mc');
+    expect(sortie).toContain('Mix sc\n    https://soundcloud.com/a/b');
+    expect(sortie).toContain('3 durées posées, 1 introuvables, 0 en échec');
+    expect(prisma.mix.update).not.toHaveBeenCalled();
+    expect(prisma.$disconnect).toHaveBeenCalled();
+    expect(code).toBe(0);
+  });
+
+  it('écrit la durée annoncée, calculée ou donnée par Mixcloud', async () => {
+    await lancerScript(durees, ['--apply']);
+    expect(prisma.mix.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { durationSec: null } }),
+    );
+    expect(
+      prisma.mix.update.mock.calls.map(([appel]) => appel as unknown),
+    ).toEqual([
+      { where: { id: 'r2' }, data: { durationSec: 3600 } },
+      // 4000 trames de 417 octets, à 128 kbit/s.
+      { where: { id: 'loin' }, data: { durationSec: 104 } },
+      { where: { id: 'mc' }, data: { durationSec: 2889 } },
+    ]);
+  });
+
+  it('ne devine rien d’un fichier sans trames ni d’un serveur sans taille', async () => {
+    prisma.mix.findMany.mockResolvedValue([HEBERGE, DISTANT]);
+    r2.getRangeFromR2.mockResolvedValue({
+      bytes: Buffer.alloc(4096),
+      size: 9000,
+    });
+    reseau.safeFetch.mockResolvedValue({ body: Buffer.alloc(10) });
+    const { sortie } = await lancerScript(durees, ['--apply']);
+    expect(sortie).toContain('0 durées posées, 2 introuvables');
+    expect(prisma.mix.update).not.toHaveBeenCalled();
+  });
+
+  it('nomme un mix en échec, continue, et sort en 1', async () => {
+    r2.getRangeFromR2.mockRejectedValue(new Error('503'));
+    const { code, sortie, erreurs } = await lancerScript(durees, ['--apply']);
+    expect(erreurs).toContain('ÉCHEC Mix r2');
+    expect(sortie).toContain('2 durées posées, 1 introuvables, 1 en échec');
+    expect(code).toBe(1);
   });
 });
 

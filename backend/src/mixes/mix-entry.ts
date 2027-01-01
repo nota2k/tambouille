@@ -87,7 +87,7 @@ function fitPage(page?: string): string | null {
 }
 
 /** Une durée absurde vaut une durée inconnue, que le site sait afficher. */
-function fitDuration(seconds?: number): number | null {
+export function fitDuration(seconds?: number): number | null {
   const rounded = Math.round(seconds ?? 0);
   return rounded >= 1 && rounded <= MIX_LIMITS.durationSec ? rounded : null;
 }
