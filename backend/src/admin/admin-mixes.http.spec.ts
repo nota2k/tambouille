@@ -48,7 +48,7 @@ import { MixesService } from '../mixes/mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StoredFilesService } from '../stored-files/stored-files.service';
 import { AdminMixesController } from './admin-mixes.controller';
-import { AdminMixesService } from './admin-mixes.service';
+import { ADMIN_MIX_SELECT, AdminMixesService } from './admin-mixes.service';
 
 const routes = [
   ['get', '/admin/mixes'],
@@ -183,6 +183,7 @@ describe('Les mix, par les routes d’administration', () => {
     expect(prisma.mix.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {},
+        select: ADMIN_MIX_SELECT,
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         skip: 25,
         take: 25,
@@ -220,12 +221,19 @@ describe('Les mix, par les routes d’administration', () => {
     );
   });
 
-  it.each(['sort=hasard', 'cover=all', 'page=0', 'limit=100'])(
-    'refuse la liste avec ?%s',
-    async (parameter) => {
-      await client.connecte('get', `/admin/mixes?${parameter}`).expect(400);
-    },
-  );
+  it.each([
+    'sort=hasard',
+    'cover=all',
+    'page=0',
+    'limit=100',
+    `q=${'a'.repeat(101)}`,
+    'q=a%00b',
+    `userId=${'a'.repeat(101)}`,
+    'userId=a%00b',
+  ])('refuse la liste avec ?%s', async (parameter) => {
+    await client.connecte('get', `/admin/mixes?${parameter}`).expect(400);
+    expect(prisma.mix.findMany).not.toHaveBeenCalled();
+  });
 
   it('rend un mix avec ses fournées, brouillons compris, triées', async () => {
     prisma.fourneeMix.findMany.mockResolvedValue([
