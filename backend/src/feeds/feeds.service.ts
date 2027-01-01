@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { requireAccount } from '../users/account-by-name';
 import { playlistPageUrl, profilePageUrl } from '../common/public-address';
 import { publicMediaUrl } from '../common/audio-source';
+import { MAX_FOURNEE_NUMBER } from '../fournees/dto/save-fournee.dto';
 import { itemsOrderBy, playlistCover } from '../playlists/playlist-public';
 import type { FeedContext } from './feed.context';
 import {
@@ -126,6 +127,12 @@ export class FeedsService {
    * pour eux.
    */
   async fournee(numero: number, context: FeedContext): Promise<FeedChannel> {
+    // Hors de ces bornes, aucune fournée n'existe. Un nombre trop grand pour la
+    // colonne ferait échouer la requête au lieu de ne rien trouver.
+    if (numero < 1 || numero > MAX_FOURNEE_NUMBER) {
+      throw new NotFoundException('Fournée not found');
+    }
+
     const fournee = await this.prisma.fournee.findFirst({
       where: { number: numero, status: { not: 'draft' } },
       select: {

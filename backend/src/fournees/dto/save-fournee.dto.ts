@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { zodDto } from '../../common/zod-dto';
 
+export const MAX_FOURNEE_NUMBER = 9999;
+
 // PostgreSQL refuse l'an zéro. Avant 2000, c'est de toute façon une faute.
 const day = z.iso
   .date()
@@ -17,7 +19,7 @@ const mixId = z.string().refine((id) => !id.includes('\0'), {
  * brouillon pouvant rester incomplet.
  */
 const fields = z.strictObject({
-  number: z.int().min(1).max(9999),
+  number: z.int().min(1).max(MAX_FOURNEE_NUMBER),
   layout: z.enum(['large', 'tall']).optional(),
   title: z.string().max(80).optional(),
   period: z.string().max(60).optional(),

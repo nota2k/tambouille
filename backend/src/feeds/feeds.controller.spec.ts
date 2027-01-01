@@ -405,5 +405,15 @@ describe('FeedsController', () => {
 
       await request(server()).get('/api/fournees/7/rss').expect(404);
     });
+
+    // Au-delà d'un entier de 32 bits, Prisma échoue au lieu de ne rien trouver.
+    it.each([-1, 0, 10000, 3000000000])(
+      'répond 404 sans lire la base sur un numéro impossible : %s',
+      async (numero) => {
+        await request(server()).get(`/api/fournees/${numero}/rss`).expect(404);
+
+        expect(prisma.fournee.findFirst).not.toHaveBeenCalled();
+      },
+    );
   });
 });
