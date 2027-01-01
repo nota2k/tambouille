@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import { AppModule } from './app.module';
+import { allowedOrigins } from './common/allowed-origins';
 import { checkEnv } from './common/check-env';
 import { ZodValidationPipe } from './common/zod-validation.pipe';
 
@@ -35,7 +36,7 @@ async function bootstrap() {
   app.set('trust proxy', 1);
 
   app.enableCors({
-    origin: process.env.FRONTEND_URL ?? 'http://localhost:5173',
+    origin: allowedOrigins(process.env),
     // Le front envoie un en-tête `Authorization`, ce qui suffit à rendre la
     // requête « non simple » : le navigateur la fait précéder d'un OPTIONS et
     // n'envoie la vraie qu'une fois la réponse revenue. Deux allers-retours au

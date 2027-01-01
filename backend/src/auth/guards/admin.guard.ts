@@ -7,6 +7,12 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 
 /**
+ * Accompagne le refus d'`AdminGuard` : le backoffice y distingue la perte du
+ * droit d'administrer d'un 403 ordinaire.
+ */
+export const ADMIN_REQUIRED = 'admin_required';
+
+/**
  * Réserve une route aux administrateurs. Toujours après `JwtAuthGuard`, qui pose
  * la session.
  *
@@ -26,7 +32,11 @@ export class AdminGuard implements CanActivate {
       select: { isAdmin: true },
     });
     if (!account?.isAdmin) {
-      throw new ForbiddenException('Réservé aux administrateurs');
+      throw new ForbiddenException({
+        statusCode: 403,
+        message: 'Réservé aux administrateurs',
+        code: ADMIN_REQUIRED,
+      });
     }
     return true;
   }
