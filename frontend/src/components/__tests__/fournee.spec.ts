@@ -20,6 +20,15 @@ function slots(wrapper: Awaited<ReturnType<typeof banner>>['wrapper']) {
 }
 
 describe('FourneeBanner', () => {
+  it('ne peint son fond que si elle est inversée, pour laisser voir les traits', async () => {
+    const background = async (inverted: boolean) => {
+      const { wrapper } = await banner({ layout: 'large', inverted })
+      return wrapper.get<HTMLElement>('section').element.style.backgroundColor
+    }
+    expect(await background(false)).toBe('')
+    expect(await background(true)).toBe('#000000')
+  })
+
   it.each([{ layout: 'large' }, { layout: 'tall' }, { layout: 'tall', inverted: true }] as const)(
     'enfourne le premier mix (%o)',
     async (over) => {
