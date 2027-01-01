@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { ecouterLeDefilement } from '@/composables/useSmoothScroll'
+import { fittedHeight, MIN_MARGIN, rotatedWidth, sideMargin } from '@/utils/sideMargin'
 import trait01 from '@/assets/img/trait-01.svg'
 import trait02 from '@/assets/img/trait-02.svg'
 import triangle from '@/assets/img/triangle.svg'
@@ -8,7 +9,7 @@ import triangle from '@/assets/img/triangle.svg'
 /**
  * Les traits roses qui bordent la page, à gauche et à droite.
  *
- * Une couche décorative posée par-dessus le contenu, hors du flux : elle ne
+ * Une couche décorative posée derrière le contenu, hors du flux : elle ne
  * décale rien, n'intercepte aucun clic, et n'est pas lue par les lecteurs
  * d'écran. Elle n'a pas de contenu — seulement des traits.
  *
@@ -44,9 +45,16 @@ interface Trait {
   /** Distance au bord de la fenêtre. Légèrement négative, le trait l'effleure. */
   x: number
   rotation: number
-  /** Hauteur rendue, en pixels. La largeur suit le rapport du `viewBox`. */
+  /** Hauteur tirée, en pixels : un maximum, que la marge peut réduire. */
   hauteur: number
   opacite: number
+}
+
+/** Largeur sur hauteur, lue dans le `viewBox` de chaque dessin. */
+const RATIOS: Record<string, number> = {
+  [trait01]: 1160 / 1535,
+  [trait02]: 794 / 1313,
+  [triangle]: 862 / 956,
 }
 
 /**
@@ -171,6 +179,13 @@ function surDefilement(y: number) {
   decalage.value = (y * FACTEUR_PARALLAXE) % HAUTEUR_BANDE
 }
 
+/** La place de chaque côté du contenu. Nulle avant le montage : rien ne s'affiche. */
+const margin = ref(0)
+
+function measureMargin() {
+  margin.value = sideMargin(window.innerWidth, document.documentElement.clientWidth)
+}
+
 let media: MediaQueryList | undefined
 let seDesabonner: (() => void) | undefined
 
@@ -183,6 +198,9 @@ onMounted(() => {
   gauche.value = tirerUnCote()
   droite.value = tirerUnCote()
 
+  measureMargin()
+  window.addEventListener('resize', measureMargin)
+
   media = window.matchMedia('(prefers-reduced-motion: reduce)')
   surPreference(media)
   media.addEventListener('change', surPreference)
@@ -192,6 +210,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   seDesabonner?.()
+  window.removeEventListener('resize', measureMargin)
   media?.removeEventListener('change', surPreference)
 })
 
@@ -209,11 +228,16 @@ const styleDeLaPile = computed(() => ({
  */
 function styleDuTrait(trait: Trait, cote: 'gauche' | 'droite') {
   const aGauche = cote === 'gauche'
+  const ratio = RATIOS[trait.src] ?? 1
+  const height = fittedHeight(trait.hauteur, ratio, trait.rotation, margin.value - trait.x)
+  // Le dessin tourne autour de son centre et déborde de sa boîte. On décale la
+  // boîte d'autant : c'est le dessin tourné qui touche le bord, pas elle.
+  const edge = trait.x + (rotatedWidth(height, ratio, trait.rotation) - height * ratio) / 2
   return {
     top: `${trait.y}px`,
-    left: aGauche ? `${trait.x}px` : 'auto',
-    right: aGauche ? 'auto' : `${trait.x}px`,
-    height: `${trait.hauteur}px`,
+    left: aGauche ? `${edge}px` : 'auto',
+    right: aGauche ? 'auto' : `${edge}px`,
+    height: `${height}px`,
     width: 'auto',
     // Pas de miroir entre les deux bords : il servait à les faire pencher
     // différemment quand l'angle était petit, et il ne veut plus rien dire sur
@@ -240,19 +264,18 @@ function styleDuTrait(trait: Trait, cote: 'gauche' | 'droite') {
     n'a donc jamais besoin de connaître la hauteur de la page. `overflow-hidden`
     coupe ce qui dépasse en haut et en bas pendant que la pile coulisse.
 
-    z-30 la place au-dessus du contenu, et sous tout ce qui sert : la barre de
-    lecture (z-40), les fenêtres (z-50), l'en-tête (z-1001), le voile (z-2000).
-    Une décoration ne passe pas devant une commande.
+    -z-10 la place derrière tout le contenu, et devant le seul fond de la page.
+    Elle était au-dessus (z-30), et un trait plus large que la marge passait sur
+    les filtres. Aucun parent ne doit donc recevoir de fond opaque, sans quoi les
+    traits disparaîtraient dessous.
   -->
   <!--
-    `hidden md:block` : une décoration de marge a besoin d'une marge.
-
-    Sous 768 pixels le contenu n'a que le `px-4` du gabarit, soit 16 pixels de
-    chaque côté ; un trait large de 58 à 101 tombe donc en plein sur le texte et
-    le rend pénible à lire. Les traits reviennent dès qu'il y a la place.
+    Une décoration de marge a besoin d'une marge. Chaque trait est réduit pour
+    tenir dans celle de la fenêtre ; quand elle est trop étroite, il n'y en a pas.
   -->
   <div
-    class="pointer-events-none fixed inset-0 z-30 hidden overflow-hidden md:block"
+    v-if="margin >= MIN_MARGIN"
+    class="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
     aria-hidden="true"
   >
     <div class="absolute inset-x-0 top-0" :style="styleDeLaPile">
