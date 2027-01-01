@@ -46,13 +46,22 @@ function playAll() {
  */
 const CARTES_PRIORITAIRES = 2
 
+/**
+ * Le fond de la section, seulement quand il diffère de celui de la page.
+ *
+ * Sur une fournée claire, le papier est le blanc de la page. Le peindre ne se
+ * verrait pas, sauf dans les marges, où il couperait les traits décoratifs qui
+ * passent derrière le contenu (voir `TraitsLateraux`).
+ */
+const background = computed(() => (props.fournee.inverted ? paper.value : undefined))
+
 const band = computed(() => fourneeBand('large', props.fournee.mixes.length, props.preview))
 </script>
 
 <template>
   <section
     class="w-full my-15"
-    :style="{ backgroundColor: paper, color: inkOnPaper }"
+    :style="{ backgroundColor: background, color: inkOnPaper }"
     :aria-label="`La fournée n°${fournee.number} — ${fournee.title}`"
   >
     <div
