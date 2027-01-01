@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0](https://github.com/nota2k/tambouille/compare/v0.5.0...v0.6.0) (2027-01-01)
+
+
+### Nouveautés
+
+* **backend:** donner une seule adresse à chaque mix et ignorer la casse des comptes ([#123](https://github.com/nota2k/tambouille/issues/123)) ([41f23e5](https://github.com/nota2k/tambouille/commit/41f23e526183d9079bdc8afa6782a17a4289841c))
+* **backend:** effacer les fichiers déposés avec ce qui les désigne ([#121](https://github.com/nota2k/tambouille/issues/121)) ([a157f03](https://github.com/nota2k/tambouille/commit/a157f03040f1497ac5d004322d29820face4f175))
+* **mix:** appliquer les mêmes règles à un mix importé et à un mix déposé ([#124](https://github.com/nota2k/tambouille/issues/124)) ([e7fd7cd](https://github.com/nota2k/tambouille/commit/e7fd7cd7ead8c56f66ea1e074108d4ddaec54e43))
+
 ## [0.5.0](https://github.com/nota2k/tambouille/compare/v0.4.0...v0.5.0) (2027-01-01)
 
 
