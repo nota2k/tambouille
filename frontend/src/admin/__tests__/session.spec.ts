@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { AxiosError } from 'axios'
+import { AxiosError, isCancel } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, onUnmounted, ref } from 'vue'
 import { anAccount, api, deferred, failure } from '@/__tests__/harness'
@@ -152,6 +152,12 @@ describe('Une session gardée, au démarrage', () => {
     expect(wrapper.find('nav').exists()).toBe(true)
     expect(auth.accessToken).toBe('jeton')
   })
+
+  it.each([403, 404, 429])('se ferme quand l’API la refuse par un %i', async (status) => {
+    const { login, auth } = await mountAdmin('/', { me: failure(status) })
+    expect(login().get('[role="alert"]').text()).toBe(EXPIRED)
+    expect(auth.accessToken).toBeNull()
+  })
 })
 
 describe('Une session fermée pendant la visite', () => {
@@ -202,6 +208,38 @@ describe('Une session fermée pendant la visite', () => {
     await signIn()
     await router.push('/utilisateurs')
     expect(route().path).toBe('/utilisateurs')
+  })
+
+  it.each([
+    ['401', failure(401)],
+    ['retrait du droit', adminRequired()],
+  ])('ne ferme pas la suivante sur un %s en retard', async (_case, refusal) => {
+    const { login, signIn, auth } = await mountAdmin('/')
+    const late = deferred<unknown>()
+    api.on('GET /admin/stats', () => late.promise).on('GET /admin/users', failure(401))
+    const slow = apiClient.get('/admin/stats').catch((error: unknown) => error)
+    await apiClient.get('/admin/users').catch(() => {})
+    await nextTick()
+    api.on(LOGIN, sessionOf())
+    await signIn()
+
+    late.resolve(refusal)
+    expect(isCancel(await slow)).toBe(true)
+    await nextTick()
+    expect(login().exists()).toBe(false)
+    expect(auth.accessToken).toBe('neuf')
+  })
+
+  it('ne laisse partir aucune demande d’administration avant la reconnexion', async () => {
+    const { signIn } = await typeThenFail(failure(401))
+    api.on('GET /admin/stats', { ok: true })
+    const refused = await apiClient.get('/admin/stats').catch((error: unknown) => error)
+    expect(isCancel(refused)).toBe(true)
+    expect(api.to('GET /admin/stats')).toHaveLength(0)
+
+    api.on(LOGIN, sessionOf())
+    await signIn()
+    expect((await apiClient.get('/admin/stats')).data).toEqual({ ok: true })
   })
 
   it('suit le retrait du droit', async () => {

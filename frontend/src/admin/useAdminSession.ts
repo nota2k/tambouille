@@ -1,8 +1,9 @@
-import axios from 'axios'
+import axios, { CanceledError } from 'axios'
 import { defineStore, storeToRefs } from 'pinia'
 import { ref } from 'vue'
 import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { apiErrorStatus } from '@/utils/apiError'
 
 const REFUSED = "Ce compte n'a pas accès au backoffice."
 const EXPIRED = 'Ta session a expiré.'
@@ -23,8 +24,12 @@ const useSessionStore = defineStore('admin-session', () => {
    * elle : c'est ce qui garde la saisie, et la retire à une autre personne.
    */
   const visitor = ref<string | null>(null)
+  /** De quoi annuler les demandes d'administration de la session ouverte. */
+  let requests = new AbortController()
 
   function close(reason: string) {
+    // Un refus en retard fermerait la session suivante.
+    requests.abort()
     auth.logout()
     open.value = false
     notice.value = reason
@@ -32,16 +37,19 @@ const useSessionStore = defineStore('admin-session', () => {
 
   function admit() {
     if (!auth.user?.isAdmin) return close(REFUSED)
+    requests = new AbortController()
     visitor.value = auth.user.id
     open.value = true
   }
 
+  const signal = () => requests.signal
+
   /** Vérifie la session gardée par le navigateur, avant de montrer quoi que ce soit. */
   async function start() {
     if (auth.isAuthenticated) {
+      const status = await auth.fetchCurrentUser().then(() => undefined, apiErrorStatus)
       // Une panne ne déconnecte pas : le compte gardé suffit, l'API protège le reste.
-      await auth.fetchCurrentUser().catch(() => {})
-      if (auth.isAuthenticated) admit()
+      if (status === undefined || status >= 500) admit()
       else close(EXPIRED)
     }
     ready.value = true
@@ -58,7 +66,7 @@ const useSessionStore = defineStore('admin-session', () => {
     visitor.value = null
   }
 
-  return { ready, open, notice, visitor, close, start, signIn, signOut }
+  return { ready, open, notice, visitor, signal, close, start, signIn, signOut }
 })
 
 /**
@@ -75,10 +83,22 @@ export function useAdminSession() {
 /**
  * Suit les refus de l'API pendant la visite. À appeler une fois, au démarrage.
  *
+ * Les demandes d'administration suivent leur session : annulées quand elle se
+ * ferme, et retenues tant qu'aucune n'est ouverte. Une écriture annulée a pu
+ * aboutir : son écran doit laisser réessayer, sans annoncer de succès.
+ *
  * Le client commun a déjà oublié la session sur un 401. Sans session ouverte il
  * n'y a rien à fermer : un mauvais mot de passe rend aussi un 401.
  */
 export function watchRefusals() {
+  apiClient.interceptors.request.use((config) => {
+    if (!config.url?.startsWith('/admin/')) return config
+    const session = useSessionStore()
+    if (!session.open) throw new CanceledError('Session fermée', config)
+    const signals = [session.signal(), config.signal as AbortSignal | undefined]
+    config.signal = AbortSignal.any(signals.filter((signal) => signal !== undefined))
+    return config
+  })
   apiClient.interceptors.response.use(undefined, (error: unknown) => {
     const session = useSessionStore()
     if (session.open && axios.isAxiosError<{ code?: unknown } | undefined>(error)) {
