@@ -116,6 +116,7 @@ export class AuthService {
     incongruesUsername: string | null;
     incongruesToken: string | null;
     incongruesVerifiedAt: Date | null;
+    isAdmin: boolean;
   }) {
     return {
       id: user.id,
@@ -125,6 +126,9 @@ export class AuthService {
       bio: user.bio,
       avatarUrl: user.avatarUrl,
       createdAt: user.createdAt,
+      // Sert au frontend à montrer l'administration. Le droit lui-même se
+      // relit en base à chaque appel (`AdminGuard`).
+      isAdmin: user.isAdmin,
       hasPassword: user.password !== null,
       // Le pseudo Musiques Incongrues du titulaire lui-même. Distinct de
       // `UsersService.getPublicProfile`, qui l'omet délibérément puisque ce

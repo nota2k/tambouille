@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 import {
+  aFournee,
+  aMix,
   anAccount,
   api,
   chooseFile,
@@ -256,5 +259,108 @@ describe('SettingsView, la suppression du compte', () => {
     await wrapper.findAll('form').at(-1)!.trigger('submit')
     await expect.poll(() => wrapper.text()).toContain('Réessaie')
     expect(auth.isAuthenticated).toBe(true)
+  })
+})
+
+describe('SettingsView, les fournées', () => {
+  const LIST = 'GET /admin/fournees'
+  const headings = (wrapper: Awaited<ReturnType<typeof open>>['wrapper']) =>
+    wrapper.findAll('h2').map((h) => h.text())
+
+  /** La section est chargée à part : on attend qu'elle ait paru. */
+  async function openAsAdmin(expected: string) {
+    const view = await open({ isAdmin: true })
+    await expect.poll(() => view.wrapper.find('#fournees').text()).toContain(expected)
+    return view
+  }
+
+  it('n’en montre rien à un compte ordinaire, et ne demande rien', async () => {
+    const { wrapper } = await open()
+    await vi.dynamicImportSettled()
+    expect(headings(wrapper)).not.toContain('Fournées')
+    expect(wrapper.find('#fournees').exists()).toBe(false)
+    expect(api.to(LIST)).toHaveLength(0)
+  })
+
+  it('les liste juste après le profil, chacune menant à son édition', async () => {
+    api.on(LIST, {
+      items: [
+        aFournee({ mixes: [aMix()] }),
+        aFournee({
+          id: 'fo2',
+          number: 20,
+          title: '',
+          curator: '',
+          status: 'paused',
+          startsOn: null,
+          endsOn: null,
+          mixes: [],
+        }),
+        aFournee({ id: 'fo3', number: 19, startsOn: '2026-11-14', endsOn: null }),
+      ],
+    })
+    const { wrapper, button } = await openAsAdmin('Sous la neige')
+
+    expect(headings(wrapper).slice(0, 2)).toEqual(['Informations du profil', 'Fournées'])
+    const [full, empty, open_] = wrapper.findAll('#fournees li a')
+    expect(full!.attributes('href')).toBe('/settings/fournees/fo1')
+    for (const text of [
+      'N°21',
+      'Sous la neige',
+      '1 mix · choisis par la rédaction',
+      '4 janv. 2027 → 31 janv. 2027',
+      'Brouillon',
+    ]) {
+      expect(full!.text()).toContain(text)
+    }
+    for (const text of ['N°20', 'Sans titre', '0 mix', 'Sans dates', 'En veille']) {
+      expect(empty!.text()).toContain(text)
+    }
+    expect(empty!.text()).not.toContain('choisis par')
+    expect(open_!.text()).toContain('14 nov. 2026 → …')
+    expect(button('Nouvelle fournée').attributes('href')).toBe('/settings/fournees/nouvelle')
+  })
+
+  it('dit qu’il n’y en a pas encore', async () => {
+    api.on(LIST, { items: [] })
+    await openAsAdmin("Aucune fournée pour l'instant.")
+  })
+
+  it('propose de réessayer après une panne', async () => {
+    api.on(LIST, failure(500))
+    const { wrapper, click } = await openAsAdmin('Réessayer')
+    expect(wrapper.find('#fournees').text()).toContain("Les fournées n'ont pas pu être chargées.")
+
+    api.on(LIST, { items: [aFournee()] })
+    await click('Réessayer')
+    expect(wrapper.find('#fournees').text()).toContain('Sous la neige')
+  })
+
+  it('disparaît quand le droit est retiré en cours de visite', async () => {
+    api.on(LIST, { items: [] })
+    const { wrapper, auth } = await openAsAdmin('Nouvelle fournée')
+    auth.user!.isAdmin = false
+    await flushPromises()
+    expect(wrapper.find('#fournees').exists()).toBe(false)
+  })
+
+  it('disparaît sur un refus de l’API, et relit le compte', async () => {
+    api.on(LIST, failure(403))
+    api.on('GET /auth/me', anAccount())
+    const { wrapper, auth } = await open({ isAdmin: true })
+    await expect.poll(() => wrapper.find('#fournees').exists()).toBe(false)
+    expect(api.to('GET /auth/me')).toHaveLength(1)
+    expect(auth.user?.isAdmin).toBe(false)
+  })
+
+  /** Le compte se dit administrateur, la liste répond 403 : sans garde, on tournerait en rond. */
+  it('ne redemande pas la liste en boucle quand le compte contredit le refus', async () => {
+    api.on(LIST, failure(403))
+    api.on('GET /auth/me', anAccount({ isAdmin: true }))
+    const { wrapper } = await open({ isAdmin: true })
+    await expect.poll(() => api.to('GET /auth/me').length).toBe(1)
+    await flushPromises()
+    expect(wrapper.find('#fournees').exists()).toBe(false)
+    expect(api.to(LIST)).toHaveLength(1)
   })
 })

@@ -110,8 +110,10 @@ onMounted(() => {
          aucune mise en page, donc il ne peut rien décaler. -->
     <PageFade v-if="!enCadre" />
     <!-- La bordure décorative, hors du flux comme le voile. Pas dans un cadre :
-         deux cents pixels de haut chez un tiers n'ont pas de marge à border. -->
-    <TraitsLateraux v-if="!enCadre" />
+         deux cents pixels de haut chez un tiers n'ont pas de marge à border.
+         Ni sur un écran de travail en pleine largeur, dont ils couvriraient les
+         commandes. -->
+    <TraitsLateraux v-if="!enCadre && !route.meta.fullWidth" />
   </div>
 </template>
 

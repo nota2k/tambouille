@@ -1,7 +1,7 @@
 name: Conventions
 
 # Séparé de ci.yml, et sur les propositions de fusion seulement : ce contrôle
-# informe, il ne retient jamais un déploiement ni une fournée poussée sur `main`.
+# informe, il ne retient jamais un déploiement.
 on:
   pull_request:
     branches: [main]

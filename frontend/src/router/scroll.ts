@@ -1,3 +1,4 @@
+import { nextTick, readonly, ref } from 'vue'
 import { poserLaPage } from '@/composables/useSmoothScroll'
 
 /**
@@ -54,11 +55,53 @@ export function cibleDeDefilement(
   return 0
 }
 
-export function positionDeDefilement(
+/** Au-delà, la valeur est aberrante : aucune page du site n'est si haute. */
+export const MAX_RESERVED_SCROLL = 20_000
+
+/** La hauteur à garder pour `target`, lue du stockage du navigateur donc sans garantie. */
+export function scrollToReserve(target: unknown): number {
+  if (typeof target !== 'number' || !Number.isFinite(target) || target <= 0) return 0
+  return Math.min(target, MAX_RESERVED_SCROLL)
+}
+
+const reserved = ref(0)
+
+/**
+ * Le défilement que la page affichée doit pouvoir atteindre, zéro en haut.
+ *
+ * Une vue encore vide doit être au moins aussi haute, plus un écran : sinon la
+ * position est rognée, et le bas de page se montre avant d'être chassé. Vue
+ * Router consomme la position avant de monter la vue et ne la donne qu'à
+ * `scrollBehavior` : c'est donc d'ici qu'elle part.
+ */
+export const reservedScroll = readonly(reserved)
+
+let keepNext = false
+
+/**
+ * Laisse la page où elle est à la prochaine navigation : l'adresse change, mais
+ * pas l'écran. Le pendant de `taireLeProchainVoile`, pour la même raison.
+ *
+ * `false` y renonce, quand cette navigation n'a pas abouti : la suivante ne doit
+ * pas en hériter.
+ */
+export function keepNextScroll(keep = true): void {
+  keepNext = keep
+}
+
+export async function positionDeDefilement(
   to: RouteAvecFragment,
   from: RouteAvecFragment,
   savedPosition: PositionEnregistree | null,
 ) {
-  poserLaPage(cibleDeDefilement(to, savedPosition))
+  if (keepNext) {
+    keepNext = false
+    return false as const
+  }
+  const target = cibleDeDefilement(to, savedPosition)
+  reserved.value = scrollToReserve(target)
+  // La vue prend sa hauteur d'abord, dans la même image.
+  await nextTick()
+  poserLaPage(target)
   return false as const
 }

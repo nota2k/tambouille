@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  aFournee,
   aMix,
   anAccount,
   api,
@@ -11,6 +12,7 @@ import {
   render,
   useHarness,
 } from '@/__tests__/harness'
+import { positionDeDefilement } from '@/router/scroll'
 import DiscoverView from '../DiscoverView.vue'
 
 useHarness()
@@ -37,6 +39,7 @@ beforeEach(() => {
   api.on('GET /mixes', mixes)
   api.on('GET /mixes/menu', { items: menu })
   api.on('GET /mixes/arrivals', { items: [] })
+  api.on('GET /fournees/current', { fournee: null })
 })
 
 const search = () => api.last('GET /mixes').params
@@ -246,5 +249,167 @@ describe('DiscoverView, ouverte sur une adresse de recherche', () => {
     answer.resolve(mixPage([]))
     await flushPromises()
     expect(wrapper.text()).toContain('Aucun résultat trouvé')
+  })
+})
+
+describe('DiscoverView, la fournée du jour', () => {
+  const BANNER = 'section[aria-label^="La fournée"]'
+  const WAITING = '[data-test="attente"]'
+  const siteFeed = () => document.head.querySelector('link[rel="alternate"][title="Tambouille"]')
+
+  /** La fournée ne répond que lorsque le test le décide. */
+  function holdFournee() {
+    const answer = deferred<unknown>()
+    api.on('GET /fournees/current', () => answer.promise)
+    return answer
+  }
+
+  it('ne montre rien avant la réponse, puis tout d’un coup', async () => {
+    const answer = holdFournee()
+    const { wrapper } = await render(DiscoverView)
+    expect(wrapper.get(WAITING).classes()).toContain('min-h-screen')
+    expect(wrapper.find('h1').exists()).toBe(false)
+    expect(wrapper.text()).toBe('')
+    expect(wrapper.find('[aria-hidden="true"]').exists()).toBe(false)
+    // Ce qui ne se voit pas n'attend pas : le titre du document, le flux du site.
+    expect(document.title).toContain('Tambouille')
+    expect(siteFeed()).not.toBeNull()
+
+    // Chaque état du DOM est relevé : le titre ne doit jamais précéder le bandeau.
+    const seen: string[] = []
+    const observer = new MutationObserver(() => {
+      seen.push(`${wrapper.find(BANNER).exists()} ${wrapper.find('h1').exists()}`)
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    answer.resolve({ fournee: aFournee() })
+    await flushPromises()
+    observer.disconnect()
+    expect(new Set(seen)).toEqual(new Set(['true true']))
+    expect(wrapper.find(WAITING).exists()).toBe(false)
+    expect(wrapper.get(BANNER).text()).toContain('Sous la neige')
+  })
+
+  it('demande le menu sans attendre la fournée', async () => {
+    holdFournee()
+    await render(DiscoverView)
+    expect(api.to('GET /mixes/menu')).toHaveLength(1)
+  })
+
+  it('garde le squelette du menu, une fois la fournée connue', async () => {
+    api.on('GET /mixes/menu', () => deferred().promise)
+    api.on('GET /fournees/current', { fournee: aFournee() })
+    const { wrapper } = await render(DiscoverView)
+    expect(wrapper.find(BANNER).exists()).toBe(true)
+    expect(wrapper.text()).toContain('Au menu aujourd')
+  })
+
+  it.each([
+    ['sans fournée', { fournee: null }],
+    ['en panne', failure(500)],
+  ])('s’affiche sans bandeau (%s)', async (_case, reply) => {
+    api.on('GET /fournees/current', reply)
+    const { wrapper } = await render(DiscoverView)
+    expect(wrapper.find('h1').exists()).toBe(true)
+    expect(wrapper.find(BANNER).exists()).toBe(false)
+  })
+
+  it('se passe de bandeau au bout d’une seconde et demie, pour toute la visite', async () => {
+    vi.useFakeTimers()
+    const answer = holdFournee()
+    const { wrapper } = await render(DiscoverView)
+    await vi.advanceTimersByTimeAsync(1499)
+    expect(wrapper.find('h1').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(wrapper.find('h1').exists()).toBe(true)
+    answer.resolve({ fournee: aFournee() })
+    await flushPromises()
+    expect(wrapper.find(BANNER).exists()).toBe(false)
+  })
+
+  it('n’attend pas la fournée pour une recherche, et la montre au retour', async () => {
+    api.on('GET /users/search', { items: [] })
+    const answer = holdFournee()
+    const { wrapper, router } = await render(DiscoverView, { at: '/?q=dub' })
+    expect(wrapper.find(WAITING).exists()).toBe(false)
+    expect(titles(wrapper)).toContain('Le dernier')
+    const before = wrapper.html()
+    answer.resolve({ fournee: aFournee() })
+    await flushPromises()
+    // Ni bandeau ni bouton de flux : rien ne bouge sous les yeux.
+    expect(wrapper.html()).toBe(before)
+
+    vi.useFakeTimers()
+    await router.push('/')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(wrapper.find(BANNER).exists()).toBe(true)
+  })
+
+  it('ne la montre pas au retour d’une recherche si elle a trop tardé', async () => {
+    vi.useFakeTimers()
+    api.on('GET /users/search', { items: [] })
+    const answer = holdFournee()
+    const { wrapper, router } = await render(DiscoverView, { at: '/?q=dub' })
+    await vi.advanceTimersByTimeAsync(1500)
+    answer.resolve({ fournee: aFournee() })
+    await router.push('/')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(wrapper.find('h1').exists()).toBe(true)
+    expect(wrapper.find(BANNER).exists()).toBe(false)
+  })
+
+  it('revient d’un coup, sans attente, quand on rouvre l’accueil', async () => {
+    api.on('GET /fournees/current', { fournee: aFournee() })
+    await render(DiscoverView)
+    holdFournee()
+    const { wrapper } = await render(DiscoverView)
+    expect(wrapper.find(WAITING).exists()).toBe(false)
+    expect(wrapper.find(BANNER).exists()).toBe(true)
+  })
+
+  describe('avec une position à retrouver', () => {
+    const page = { hash: '' }
+    const restore = (top: number | null) =>
+      positionDeDefilement(page, page, top === null ? null : { left: 0, top })
+    afterEach(() => restore(null))
+
+    const height = (el: { attributes: (name: string) => string | undefined }) =>
+      el.attributes('style') ?? ''
+
+    it('réserve la hauteur avant de défiler, et la garde jusqu’au menu', async () => {
+      const answer = holdFournee()
+      const menuAnswer = deferred<unknown>()
+      api.on('GET /mixes/menu', () => menuAnswer.promise)
+      const { wrapper } = await render(DiscoverView)
+      const waiting = () => wrapper.get(WAITING)
+      expect(height(waiting())).toBe('')
+
+      // Posée trop tôt, la position serait rognée par une page encore courte.
+      const seen: string[] = []
+      vi.spyOn(window, 'scrollTo').mockImplementation(() => {
+        if (wrapper.find(WAITING).exists()) seen.push(height(waiting()))
+      })
+      await restore(2200)
+      expect(seen[0]).toContain('2200px + 100vh')
+      expect(waiting().classes()).toContain('min-h-screen')
+
+      // Le squelette peut être plus court que la page quittée.
+      const content = () => wrapper.get('h1').element.closest<HTMLElement>('.py-9')!
+      answer.resolve({ fournee: null })
+      await flushPromises()
+      expect(content().getAttribute('style')).toContain('2200px + 100vh')
+      menuAnswer.resolve({ items: menu })
+      await flushPromises()
+      expect(content().getAttribute('style') ?? '').not.toContain('2200px')
+    })
+
+    it('ne réserve rien pour une visite en haut de page', async () => {
+      holdFournee()
+      const { wrapper } = await render(DiscoverView)
+      await restore(2200)
+      await restore(null)
+      expect(height(wrapper.get(WAITING))).toBe('')
+    })
   })
 })

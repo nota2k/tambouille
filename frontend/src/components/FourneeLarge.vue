@@ -5,12 +5,12 @@ import { formatDuration } from '@/utils/time'
 import { useFourneeTheme, type FourneeZone } from '@/composables/useFourneeTheme'
 import FourneeMixCard from './FourneeMixCard.vue'
 import FourneeMixSkeleton from './FourneeMixSkeleton.vue'
-import { NOMBRE_DE_MIX } from '@/content/fournees'
+import { fourneeBand } from '@/utils/fournee'
 import type { Fournee } from '@/types'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import 'swiper/swiper.css'
 
-const props = defineProps<{ fournee: Fournee }>()
+const props = defineProps<{ fournee: Fournee; preview?: boolean }>()
 
 const playerStore = usePlayerStore()
 const { season, inkOnSeason, paper, inkOnPaper, seasonOnPaper, wash } = useFourneeTheme(
@@ -49,14 +49,7 @@ function playAll() {
  */
 const CARTES_PRIORITAIRES = 2
 
-/**
- * Les cartes fantômes, tant que les mix ne sont pas revenus de l'API. Sans
- * elles la colonne de droite restait vide puis s'installait d'un coup, et
- * poussait toute la page vers le bas. Voir `FourneeTall` pour le détail.
- */
-const cartesFantomes = computed(() =>
-  props.fournee.mixes.length ? 0 : NOMBRE_DE_MIX.large.attendu,
-)
+const band = computed(() => fourneeBand('large', props.fournee.mixes.length, props.preview))
 </script>
 
 <template>
@@ -116,12 +109,13 @@ const cartesFantomes = computed(() =>
         <Swiper
           wrapper-tag="ul"
           class="fournee-swiper fournee-swiper--large h-full w-full"
+          :style="{ '--fournee-columns': band.columns }"
           :slides-per-view="1"
           :space-between="0"
           :breakpoints="{
             450: { slidesPerView: 2 },
             800: { slidesPerView: 3 },
-            1024: { slidesPerView: 4 },
+            1024: { slidesPerView: band.columns },
           }"
         >
           <SwiperSlide v-for="(mix, index) in fournee.mixes" :key="mix.id" tag="li">
@@ -133,7 +127,7 @@ const cartesFantomes = computed(() =>
               class="h-full"
             />
           </SwiperSlide>
-          <SwiperSlide v-for="n in cartesFantomes" :key="`fantome-${n}`" tag="li">
+          <SwiperSlide v-for="n in band.emptySlots" :key="`vide-${n}`" tag="li">
             <FourneeMixSkeleton :zone="zone" layout="large" class="h-full" />
           </SwiperSlide>
         </Swiper>

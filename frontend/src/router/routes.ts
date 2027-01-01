@@ -171,6 +171,23 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    // La liste n'a pas d'écran à elle : c'est une section des réglages.
+    path: '/settings/fournees',
+    redirect: { path: '/settings', hash: '#fournees' },
+  },
+  {
+    path: '/settings/fournees/nouvelle',
+    name: 'fournee-new',
+    component: () => import('@/views/FourneeEditView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, fullWidth: true },
+  },
+  {
+    path: '/settings/fournees/:id',
+    name: 'fournee-edit',
+    component: () => import('@/views/FourneeEditView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, fullWidth: true },
+  },
+  {
     path: '/users/:username',
     name: 'profile',
     component: () => import('@/views/ProfileView.vue'),

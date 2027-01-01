@@ -32,6 +32,24 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
 }
 
 /**
+ * Les phrases d'un refus, rangées par champ. L'API écrit « champ : phrase », une
+ * ligne par écart ; une ligne qui ne nomme pas de champ est laissée de côté.
+ */
+export function apiFieldErrors(error: unknown): Record<string, string> {
+  if (!axios.isAxiosError(error)) return {}
+  const message = (error.response?.data as { message?: unknown } | undefined)?.message
+
+  const errors: Record<string, string> = {}
+  for (const line of Array.isArray(message) ? message : [message]) {
+    if (typeof line !== 'string') continue
+    // `mixIds.3` : l'élément d'une liste, à montrer sous la liste.
+    const [, field, sentence] = /^([a-z]\w*)(?:\.\w+)* : (.+)$/i.exec(line) ?? []
+    if (field && sentence) errors[field] ??= sentence
+  }
+  return errors
+}
+
+/**
  * Le statut HTTP d'une erreur d'API, ou rien s'il n'y en a pas eu.
  *
  * La distinction compte : une panne de réseau ne porte aucune réponse, donc

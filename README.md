@@ -65,8 +65,11 @@ Bandcamp ne datant pas sa grille de sorties, la date est lue sur la page de
 l'album — une requête de plus par source, pas une par sortie. Une précommande
 pas encore parue ne prend pas la place : elle n'est pas une sortie.
 
-**Fournées** — sélections éditoriales numérotées, écrites en fichiers dans
-`frontend/src/content/fournees/` et non en base : voir le README de ce dossier.
+**Fournées** — sélections éditoriales numérotées, montrées sur l'accueil à des
+dates choisies. Elles vivent en base. Un administrateur les compose et les publie
+dans Réglages → « Fournées », une section que les autres comptes ne voient pas.
+Donner ce droit est décrit dans
+[`backend/README.md`](backend/README.md#les-fournées-et-leurs-administrateurs).
 
 **Diffuser** — quatre flux RSS podcast, lecteurs intégrables sous `/embed`,
 aperçus de partage servis aux robots. Les trois sections plus bas les détaillent.
@@ -85,12 +88,13 @@ tambouille/
 │       ├── comments/     # commentaires, avec leur minutage
 │       ├── imports/      # un importeur par source (voir Fonctionnalités)
 │       ├── veille/       # sources suivies et leur dernier instantané
+│       ├── fournees/     # fournées : celle du jour, et leur gestion
 │       ├── feeds/        # les cinq flux RSS
 │       ├── seo/          # plan de site et aperçus de partage
 │       ├── mail/         # envois transactionnels
 │       ├── mixcloud/     # accès à l'API Mixcloud
 │       ├── stored-files/ # fichiers déposés : rangement, remplacement, effacement
-│       ├── scripts/      # reprises ponctuelles (`npm run backfill:*`)
+│       ├── scripts/      # reprises ponctuelles (`npm run backfill:*`), droit d'administrer
 │       ├── prisma/       # service Prisma partagé
 │       └── common/       # upload R2/S3, images, slugs, garde-fous réseau
 ├── frontend/           # application Vue 3
@@ -101,7 +105,7 @@ tambouille/
 │       ├── views/        # une par écran, y compris les lecteurs `/embed`
 │       ├── components/   # barre de lecture, cartes, boutons d'action…
 │       ├── composables/  # SEO, défilement, transitions, fournées
-│       ├── content/      # les fournées, en fichiers
+│       ├── content/      # l'encart « Écoutez ailleurs », en fichier
 │       └── utils/        # logique pure, testée sans DOM
 ├── deploy/             # script exécuté sur le serveur
 ├── openspec/           # specs et changements en cours (voir OpenSpec)
@@ -158,10 +162,10 @@ L'API refuse de démarrer si `DATABASE_URL` ou `JWT_SECRET` manque, ou si `JWT_S
 
 Le déploiement en production est décrit dans [`backend/README.md`](backend/README.md) :
 fusionner sur `main` ne suffit pas. La production sert une version, que l'on
-publie en fusionnant la proposition tenue par release-please. Une fournée
-poussée sur `main`, elle, part aussitôt. Le déclenchement manuel reste
-disponible depuis *Actions › CI › Run workflow* : son entrée `ref` est le retour
-arrière. Les migrations partent avec le déploiement,
+publie en fusionnant la proposition tenue par release-please. Une fournée, elle,
+se publie en base, sans déploiement. Le déclenchement manuel reste
+disponible depuis *Actions › CI › Run workflow*, lancé depuis `main` : son entrée
+`ref` est le retour arrière. Les migrations partent avec le déploiement,
 avant le code : si elles échouent, l'ancien code reste en ligne.
 
 ### 3. Frontend
@@ -235,7 +239,7 @@ Quatre flux RSS podcast, publics, servis par l'API :
 | `/api/rss` | les mix les plus récents du site |
 | `/api/users/:username/rss` | les mix d'un curateur |
 | `/api/playlists/:id/rss` | une playlist, dans son ordre : ses derniers épisodes parus, ou ses derniers ajouts |
-| `/api/fournees/:numero/rss` | une fournée, dans l'ordre du fichier |
+| `/api/fournees/:numero/rss` | une fournée publiée ou en veille, dans l'ordre choisi |
 
 `/api/channels/:id/rss` rend le même document qu'une playlist. C'est l'adresse des
 anciennes chaînes, devenues des playlists, et leurs abonnés la lisent toujours.
@@ -254,8 +258,8 @@ ou vers la source distante, jamais vers l'hébergement directement : ces URL
 vivent des années dans la base locale de chaque abonné, et le stockage du projet
 a déjà changé une fois.
 
-Deux variables les concernent, décrites dans [`backend/.env.example`](backend/.env.example) :
-`R2_PUBLIC_URL` et `FOURNEES_DIR`.
+Une variable les concerne, décrite dans [`backend/.env.example`](backend/.env.example) :
+`R2_PUBLIC_URL`.
 
 ## Référencement
 

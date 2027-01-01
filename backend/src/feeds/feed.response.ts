@@ -10,8 +10,7 @@ const MAX_AGE_SECONDS = 900;
  * Le plan initial dérivait l'`ETag` du périmètre — nombre d'items et plus
  * grande date de modification. Cela laissait passer des changements réels :
  * réordonner une playlist ne touche ni au compte, ni à `Mix.updatedAt`, et les
- * abonnés n'auraient jamais vu le nouvel ordre. Le titre d'une fournée, lu dans
- * un fichier, n'a même pas de date en base.
+ * abonnés n'auraient jamais vu le nouvel ordre.
  *
  * Le flux est de toute façon construit avant d'être comparé — une requête et
  * un assemblage de chaînes. Ce que l'`ETag` économise est la transmission, pas

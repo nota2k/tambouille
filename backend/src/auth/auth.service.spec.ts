@@ -949,6 +949,18 @@ describe('AuthService', () => {
 
       expect(result.incongruesUsername).toBeNull();
     });
+
+    // Le frontend n'ouvre l'administration que sur cette valeur.
+    it.each([true, false])(
+      'says whether the account may administer: %s',
+      async (isAdmin) => {
+        prisma.user.findUniqueOrThrow.mockResolvedValue({ id: 'u1', isAdmin });
+
+        const result = await service.me('u1');
+
+        expect(result.isAdmin).toBe(isAdmin);
+      },
+    );
   });
 
   describe('setUsername', () => {

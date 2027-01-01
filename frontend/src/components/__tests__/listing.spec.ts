@@ -11,13 +11,11 @@ import {
   render,
   useHarness,
 } from '@/__tests__/harness'
-import type { Fournee } from '@/types'
 import { reinitialiserPourTest } from '@/composables/useTransitionDePage'
 import AvatarStack from '../AvatarStack.vue'
 import CoverImage from '../CoverImage.vue'
 import EcoutezAilleurs from '../EcoutezAilleurs.vue'
 import FeedLink from '../FeedLink.vue'
-import FourneeBanner from '../FourneeBanner.vue'
 import MixAudioPreview from '../MixAudioPreview.vue'
 import MixGrid from '../MixGrid.vue'
 import MixListItem from '../MixListItem.vue'
@@ -94,45 +92,6 @@ describe('CoverImage', () => {
     await img.trigger('error')
     expect(wrapper.text()).toBe('')
   })
-})
-
-describe('la fournée', () => {
-  const fournee: Fournee = {
-    layout: 'large',
-    number: 3,
-    period: "TOUT L'HIVER",
-    title: 'Trois mots max',
-    intro: 'Une phrase.',
-    color: '#2D5FA8',
-    curator: 'la rédaction',
-    mixes: [mix, imported],
-  }
-
-  it.each([{ layout: 'large' }, { layout: 'tall' }, { layout: 'tall', inverted: true }] as const)(
-    'enfourne le premier mix (%o)',
-    async (over) => {
-      const { wrapper, player, click } = await render(FourneeBanner, {
-        props: { fournee: { ...fournee, ...over } },
-      })
-      expect(wrapper.get('section').attributes('aria-label')).toContain('La fournée n°3')
-      await click('Tout enfourner — 2 h')
-      expect(player.currentMix?.id).toBe('m1')
-      await click('Lire')
-      expect(player.currentMix?.id).toBe('m2')
-    },
-  )
-
-  it.each(['large', 'tall'] as const)(
-    'garde la place des mix pas encore là (%s)',
-    async (layout) => {
-      const { wrapper, player, click } = await render(FourneeBanner, {
-        props: { fournee: { ...fournee, layout, mixes: [] } },
-      })
-      expect(wrapper.findAll('li').length).toBeGreaterThan(0)
-      await click('Tout enfourner')
-      expect(player.currentMix).toBeNull()
-    },
-  )
 })
 
 describe('les comptes et les playlists', () => {

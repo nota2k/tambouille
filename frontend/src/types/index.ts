@@ -1,4 +1,4 @@
-import type { FourneeLayout } from '@/content/fournees'
+import type { FourneeLayout } from '@/utils/fournee'
 
 export interface AuthorSummary {
   id: string
@@ -178,6 +178,8 @@ export interface AuthUser {
   hasGoogle: boolean
   /** Idem pour la carte de membre du club : jamais le sujet, seulement s'il y en a une. */
   hasKeycloak: boolean
+  /** Le droit de gérer les fournées. Le site masque seulement : c'est l'API qui protège. */
+  isAdmin: boolean
   /**
    * Le pseudo forum lié, vu du titulaire lui-même. Absent de `UserProfile`
    * (rendu par `getPublicProfile`) : ce champ-là part vers n'importe quel
@@ -246,9 +248,8 @@ export type ResolveResponse =
  * titre de trois mots, trois phrases, une durée cumulée et le nom de qui a
  * choisi. Le reste est laissé libre.
  *
- * Pas encore un modèle en base : l'objet est écrit à la main dans la vue, et
- * seuls les mix sont réels. Le composant qui l'affiche ne sait rien de cette
- * provenance, pour qu'une API puisse s'y substituer sans le toucher.
+ * L'API ne rend que ce que le bandeau affiche, et jamais moins de trois mix.
+ * L'aperçu de l'éditeur, lui, peut n'en avoir encore aucun.
  */
 export interface Fournee {
   /** Le gabarit de mise en page. */
@@ -276,8 +277,22 @@ export interface Fournee {
   inverted?: boolean
   /** Qui a choisi — un pseudo, ou « la rédaction ». */
   curator: string
-  /** Les mix retenus, dans l'ordre d'affichage. Cinq dans le gabarit. */
+  /**
+   * Les mix retenus, dans l'ordre d'affichage. Le gabarit en fixe le nombre
+   * (`MIXES_BY_LAYOUT`) ; un mix supprimé depuis la publication manque ici.
+   */
   mixes: Mix[]
+}
+
+export type FourneeStatus = 'draft' | 'published' | 'paused'
+
+/** La fournée telle que l'administration la lit. Un brouillon peut être incomplet. */
+export interface AdminFournee extends Fournee {
+  id: string
+  status: FourneeStatus
+  /** Des jours sans heure, `AAAA-MM-JJ`. */
+  startsOn: string | null
+  endsOn: string | null
 }
 
 export interface VeilleItem {

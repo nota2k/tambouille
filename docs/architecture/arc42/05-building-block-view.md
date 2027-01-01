@@ -28,7 +28,7 @@ npx likec4@1.62.0 start docs/architecture/model
 | `api/` | Le client HTTP, qui ajoute le jeton et déconnecte sur une réponse 401 |
 | `composables/` | Référencement, défilement, transitions, fournées |
 | `utils/` | Logique pure, testée sans navigateur |
-| `content/` | Les fournées, en fichiers |
+| `content/` | L'encart « Écoutez ailleurs », en fichier |
 
 ## L'API, `backend/src`
 

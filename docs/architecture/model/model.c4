@@ -52,6 +52,9 @@ model {
       incongrues = module "incongrues" {
         description "Synchronisation avec le forum Musiques Incongrues"
       }
+      fournees = module "fournees" {
+        description "Fournées : composition par les administrateurs, et celle du jour"
+      }
       feeds = module "feeds" {
         description "Les quatre flux RSS"
       }
@@ -71,6 +74,8 @@ model {
       incongrues -> mixes "crée les mix par"
       incongrues -> veille "reprend la durée de cache de"
       feeds -> playlists "reprend la pochette de"
+      fournees -> auth "protège ses routes avec"
+      fournees -> mixes "présente les mix comme"
       mixes -> auth "protège ses routes avec"
       mixes -> playlists "déclenche la relecture de"
       mixes -> imports "relit une source par"
@@ -91,7 +96,7 @@ model {
 
     db = database "Base de données" {
       technology "PostgreSQL"
-      description "Comptes, mix, playlists, commentaires, sources suivies"
+      description "Comptes, mix, playlists, commentaires, sources suivies, fournées"
     }
   }
 

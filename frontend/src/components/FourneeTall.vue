@@ -5,12 +5,12 @@ import { formatDuration } from '@/utils/time'
 import { useFourneeTheme, type FourneeZone } from '@/composables/useFourneeTheme'
 import FourneeMixCard from './FourneeMixCard.vue'
 import FourneeMixSkeleton from './FourneeMixSkeleton.vue'
-import { NOMBRE_DE_MIX } from '@/content/fournees'
+import { fourneeBand } from '@/utils/fournee'
 import type { Fournee } from '@/types'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import 'swiper/swiper.css'
 
-const props = defineProps<{ fournee: Fournee }>()
+const props = defineProps<{ fournee: Fournee; preview?: boolean }>()
 const playerStore = usePlayerStore()
 
 /**
@@ -66,18 +66,12 @@ function playAll() {
 }
 
 /**
- * Les cartes fantômes, tant que les mix ne sont pas revenus de l'API.
- *
- * Le bandeau se monte sans eux — c'est voulu, `useFournee` l'explique — mais la
- * bande restait alors vide : une barre de quelques pixels là où cinq cartes de
- * 380 px allaient s'installer. La section grandissait d'un coup vers 900 ms et
- * poussait tout le bas de page, l'encart « Écoutez ailleurs » en tête. Ce seul
- * saut valait 0,77 de décalage cumulé, sur un seuil de 0,1.
- *
- * Le nombre vient du parseur, qui l'exige déjà du fichier : réserver autre
- * chose que ce qui va arriver ne déplacerait le saut que de quelques cartes.
+ * Swiper lit la largeur de la fenêtre. L'aperçu, rendu à 1280 px dès `lg` puis
+ * réduit, doit y montrer toute la bande, comme l'accueil à cette largeur.
  */
-const cartesFantomes = computed(() => (props.fournee.mixes.length ? 0 : NOMBRE_DE_MIX.tall.attendu))
+const widest = computed(() => (props.preview ? 1024 : 1280))
+
+const band = computed(() => fourneeBand('tall', props.fournee.mixes.length, props.preview))
 </script>
 
 <template>
@@ -150,19 +144,20 @@ const cartesFantomes = computed(() => (props.fournee.mixes.length ? 0 : NOMBRE_D
         <Swiper
           wrapper-tag="ul"
           class="fournee-swiper fournee-swiper--tall w-full"
+          :style="{ '--fournee-columns': band.columns }"
           :slides-per-view="1"
           :space-between="0"
           :breakpoints="{
             450: { slidesPerView: 1.5 },
             800: { slidesPerView: 3 },
-            1280: { slidesPerView: 5 },
+            [widest]: { slidesPerView: band.columns },
           }"
         >
           <SwiperSlide v-for="(mix, index) in fournee.mixes" :key="mix.id" tag="li">
             <!-- Les premières pochettes ne sont pas différées : la bande est en
                  haut de page et l'une d'elles est l'image qui décide du Largest
                  Contentful Paint. `lazy` lui faisait attendre la mise en page,
-                 après le paquet JavaScript et cinq appels à l'API. -->
+                 après le paquet JavaScript et la réponse de l'API. -->
             <FourneeMixCard
               :mix="mix"
               :zone="zone"
@@ -170,7 +165,7 @@ const cartesFantomes = computed(() => (props.fournee.mixes.length ? 0 : NOMBRE_D
               class="h-full"
             />
           </SwiperSlide>
-          <SwiperSlide v-for="n in cartesFantomes" :key="`fantome-${n}`" tag="li">
+          <SwiperSlide v-for="n in band.emptySlots" :key="`vide-${n}`" tag="li">
             <FourneeMixSkeleton :zone="zone" class="h-full" />
           </SwiperSlide>
         </Swiper>

@@ -5,23 +5,29 @@ on:
     branches: [main]
   push:
     branches: [main]
-  # Une poussée sur `main` ne déploie que dans deux cas : elle fusionne la
-  # proposition de version tenue par release-please, ou elle touche une fournée
-  # (docs/adr/local, ADR-0002). Le reste attend la version suivante.
+  # Une poussée sur `main` ne déploie que si elle fusionne la proposition de
+  # version tenue par release-please (docs/adr/local, ADR-0002 et 0003). Le reste attend
+  # la version suivante.
   #
   # `workflow_dispatch` : `ref` est le retour arrière, et le chemin d'un correctif
   # urgent. Vide, il redéploie la dernière version.
+  #
+  # Toujours lancé depuis `main`. Choisir l'étiquette v0.6.0, ou une plus ancienne,
+  # dans le sélecteur de GitHub emploie le workflow de l'époque. Relancer une
+  # exécution de ces versions aussi. Il prend les fournées dans les fichiers de
+  # `main`, qui n'en a plus. S'il envoie une archive, elle est incomplète et le
+  # serveur la refuse : la production ne bouge pas.
   workflow_dispatch:
     inputs:
       ref:
-        description: "Étiquette, branche ou commit à déployer (défaut : la dernière version)"
+        description: "Étiquette, branche ou commit à déployer (défaut : la dernière version). Lancer depuis main, même pour un retour arrière"
         required: false
         type: string
 
 # Une nouvelle poussée sur une proposition de fusion annule l'exécution en cours :
 # seul le dernier état compte. Sur `main`, chaque exécution a son propre groupe.
 # Dans un groupe partagé, GitHub annulerait celle qui attend quand une autre
-# arrive : une fournée ou une version ne partirait jamais.
+# arrive : une version ne partirait jamais.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -53,7 +59,6 @@ jobs:
     outputs:
       sha: ${{ steps.cible.outputs.sha }}
       nom: ${{ steps.cible.outputs.nom }}
-      fournees: ${{ steps.cible.outputs.fournees }}
       version: ${{ steps.cible.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -267,13 +272,11 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   # Déploiement vers le serveur Plesk, par SSH.
   #
-  # La production est une version, plus les fournées de `main`. Trois cas :
+  # Une seule référence part, et rien ne s'y ajoute. Deux cas :
   # - une version vient d'être créée : elle part, et la tâche `release` exige les
   #   trois vérifications vertes ;
-  # - la poussée touche une fournée : on redéploie le commit déjà en ligne avec
-  #   les fournées de `main`. Une vérification rouge sur `main` ne la retient pas,
-  #   puisque ce code-là ne part pas ;
-  # - déclenchement manuel : la référence choisie, une fois testée.
+  # - déclenchement manuel : la référence choisie, une fois testée. Ce peut être
+  #   une branche ou un commit, et pas seulement une version.
   #
   # La condition nomme ses événements plutôt que d'écarter `pull_request` : c'est
   # ce qui garantit que les secrets ne sont jamais exposés à du code venu d'un
@@ -292,8 +295,7 @@ jobs:
           needs.frontend.result == 'success' &&
           needs.e2e.result == 'success') ||
         (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          (needs.release.outputs.release_created == 'true' ||
-            needs.cible.outputs.fournees == 'true'))
+          needs.release.outputs.release_created == 'true')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -325,10 +327,9 @@ jobs:
           ETIQUETTE_SHA: ${{ needs.release.outputs.sha }}
           CHOIX_SHA: ${{ needs.cible.outputs.sha }}
           CHOIX_NOM: ${{ needs.cible.outputs.nom }}
-          VERIFIE: ${{ needs.backend.result == 'success' && needs.frontend.result == 'success' && needs.e2e.result == 'success' }}
         run: bash deploy/version.sh a-deployer >> "$GITHUB_OUTPUT"
 
-      - name: Assembler la version et les fournées de main
+      - name: Assembler la version
         env:
           SHA: ${{ steps.version.outputs.sha }}
           NOM: ${{ steps.version.outputs.nom }}
@@ -339,9 +340,7 @@ jobs:
       - name: Construire le backend
         run: cd "$RUNNER_TEMP/version/backend" && npm ci && npm run build
 
-      # Les fournées de `main` relues par les tests de CETTE version : une fournée
-      # qui demande du code pas encore publié s'arrête ici.
-      - name: Relire les fournées et construire le frontend
+      - name: Construire le frontend
         env:
           SHA: ${{ steps.version.outputs.sha }}
           NOM: ${{ steps.version.outputs.nom }}
@@ -349,10 +348,9 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/version/frontend"
           npm ci
-          npx vitest run src/content
           npm run build
-          # Servi à la racine du site : il dit quel commit tourne, et le prochain
-          # déploiement de fournée le relit.
+          # Servi à la racine du site : il dit quel commit tourne, et la dernière
+          # étape le relit.
           echo "$SHA $NOM" > dist/version.txt
 
       # ── Envoi ────────────────────────────────────────────────────────────
@@ -385,12 +383,9 @@ jobs:
           SSH_HOST: ${{ secrets.PLESK_SSH_HOST }}
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/version"
-          tar czf - \
-            backend/dist backend/generated backend/prisma \
-            backend/package.json backend/package-lock.json \
-            frontend/dist frontend/src/content/fournees \
-            deploy/plesk-deploy.sh deploy/prisma.deploy.config.mjs |
+          # Lue avant l'envoi, pour qu'une liste en échec arrête l'étape.
+          bash deploy/version.sh contenu "$RUNNER_TEMP/version" > "$RUNNER_TEMP/contenu"
+          tar czf - -C "$RUNNER_TEMP/version" -T "$RUNNER_TEMP/contenu" |
             ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes \
               "nellybabtb@$SSH_HOST"
 
