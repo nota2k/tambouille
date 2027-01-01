@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/nota2k/tambouille/compare/v0.9.0...v0.10.0) (2027-01-01)
+
+
+### Nouveautés
+
+* **mix:** ouvrir tous les mix d'un artiste ou d'un tag, chercher dans les tracklists ([#135](https://github.com/nota2k/tambouille/issues/135)) ([49f7b9e](https://github.com/nota2k/tambouille/commit/49f7b9ef0709773dacf8d67f8b629c2d5376a7be))
+* **player:** enchaîner les mix sans que le son s'arrête ([#133](https://github.com/nota2k/tambouille/issues/133)) ([96f3b10](https://github.com/nota2k/tambouille/commit/96f3b10e51d13086ea7b57b030e0ef135c19df48))
+
 ## [0.9.0](https://github.com/nota2k/tambouille/compare/v0.8.0...v0.9.0) (2027-01-01)
 
 
