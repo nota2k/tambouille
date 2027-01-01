@@ -62,6 +62,29 @@ describe('MixDetailView', () => {
     expect(wrapper.text()).not.toContain('Dans la même veine')
   })
 
+  it('sans minutage, liste les morceaux sans 0:00 ni lecture au clic', async () => {
+    const tracklist = mix.tracklist.map((entry) => ({ ...entry, timecodeSec: 0 }))
+    serve({ tracklist })
+    const { wrapper } = await render(MixDetailView, { at: PATH })
+    expect(wrapper.findAll('ol li')).toHaveLength(3)
+    expect(wrapper.find('ol button').exists()).toBe(false)
+    expect(wrapper.get('ol').text()).not.toContain('0:00')
+  })
+
+  it('ne laisse pas de point médian après la durée, sans tag', async () => {
+    serve({ tags: [], sourceRef: null, sourceType: null, sourcePageUrl: null })
+    const { wrapper } = await render(MixDetailView, { at: PATH })
+    const line = wrapper.findAll('p').find((p) => p.text().startsWith('1 h'))
+    expect(line?.text()).toBe('1 h')
+  })
+
+  it('donne la date de parution quand elle diffère du dépôt', async () => {
+    serve({ createdAt: '2027-01-01T12:00:00Z', publishedAt: '2011-02-14T12:00:00Z' })
+    const { wrapper } = await render(MixDetailView, { at: PATH })
+    expect(wrapper.text()).toContain('paru le 14 février 2011')
+    expect(wrapper.text()).not.toContain('1 janvier 2027')
+  })
+
   it('lance un morceau, et met en avant celui qui joue', async () => {
     serve()
     const { wrapper, player } = await render(MixDetailView, { at: PATH })

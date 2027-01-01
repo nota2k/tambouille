@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { findAccount } from '../users/account-by-name';
 import { StoredFilesService } from '../stored-files/stored-files.service';
@@ -20,6 +21,7 @@ import {
   fromImport,
   parseTags,
   parseTracklist,
+  withPositions,
   type MixEntry,
 } from './mix-entry';
 import { CoverImportService } from './cover-import.service';
@@ -122,6 +124,12 @@ export function orderByPour(sort: 'recent' | 'oldest' | 'plays' | undefined) {
   return { createdAt: 'desc' as const };
 }
 
+/** À part : sous le `as const` qui suit, la liste serait figée et Prisma la refuse. */
+const TRACKLIST_ORDER: Prisma.TracklistEntryOrderByWithRelationInput[] = [
+  { timecodeSec: 'asc' },
+  { position: 'asc' },
+];
+
 export function buildMixInclude(currentUserId?: string) {
   return {
     include: {
@@ -134,7 +142,7 @@ export function buildMixInclude(currentUserId?: string) {
         },
       },
       tracklist: {
-        orderBy: { timecodeSec: 'asc' as const },
+        orderBy: TRACKLIST_ORDER,
       },
       // Une seule, et toujours du même compte : son adresse se lit avec `user`.
       // En ordre manuel, une playlist est une sélection personnelle ; par date,
@@ -283,7 +291,7 @@ export class MixesService {
               },
             }
           : undefined,
-        tracklist: { create: tracklist },
+        tracklist: { create: withPositions(tracklist) },
       },
       ...buildMixInclude(userId),
     });
@@ -574,7 +582,7 @@ export class MixesService {
     if (dto.tracklist !== undefined) {
       data.tracklist = {
         deleteMany: {},
-        create: parseTracklist(dto.tracklist),
+        create: withPositions(parseTracklist(dto.tracklist)),
       };
     }
 

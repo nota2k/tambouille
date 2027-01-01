@@ -21,7 +21,7 @@ on se connecte comme d'habitude et elle s'y rattache ensuite.
 
 **Déposer** — envoi d'un fichier audio, ou import depuis un lien. Les sources
 branchées vivent dans `backend/src/imports/` : Mixcloud, SoundCloud,
-Archive.org, Ouïedire, LYL Radio, The Brain, et tout flux RSS de podcast.
+Archive.org, Ouïedire, LYL Radio, The Brain, Emission Zéro, et tout flux RSS de podcast.
 L'import rapporte titre, description, pochette, tags, tracklist et durée quand
 la source les donne, et laisse le choix de copier l'audio ou de le laisser chez
 elle. Une source déjà importée est refusée, avec un lien vers le mix existant.

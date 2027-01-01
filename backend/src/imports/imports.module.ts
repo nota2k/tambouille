@@ -8,6 +8,7 @@ import { SoundcloudImporter } from './soundcloud.importer';
 import { OuiedireImporter } from './ouiedire.importer';
 import { LylImporter } from './lyl.importer';
 import { BrainImporter } from './brain.importer';
+import { EmissionZeroImporter } from './emission-zero.importer';
 import { AudioLinkImporter } from './audio-link.importer';
 import { PodcastImporter } from './podcast.importer';
 import { FlarumClient } from './flarum.client';
@@ -23,6 +24,7 @@ import { MusiquesIncongruesImporter } from './musiques-incongrues.importer';
     OuiedireImporter,
     LylImporter,
     BrainImporter,
+    EmissionZeroImporter,
     FlarumClient,
     MusiquesIncongruesImporter,
     AudioLinkImporter,
@@ -38,6 +40,7 @@ import { MusiquesIncongruesImporter } from './musiques-incongrues.importer';
       // properly. `LylImporter` narrows the same way, to `/episode/...` and
       // `/show/...`, et `BrainImporter` à `listen.php?episode=NNN` — sa page de
       // liste reste donc au message « lien non reconnu », qui dit la vérité.
+      // `EmissionZeroImporter` ne réclame que la page d'accueil de son site.
       // `MusiquesIncongruesImporter` ne réclame que `/d/...` et les membres : `/t/musique`,
       // qui n'appartient à personne en particulier, reste au message « lien
       // non reconnu », qui dit la vérité.
@@ -53,6 +56,7 @@ import { MusiquesIncongruesImporter } from './musiques-incongrues.importer';
         OuiedireImporter,
         LylImporter,
         BrainImporter,
+        EmissionZeroImporter,
         MusiquesIncongruesImporter,
         AudioLinkImporter,
         PodcastImporter,
@@ -64,6 +68,7 @@ import { MusiquesIncongruesImporter } from './musiques-incongrues.importer';
         ouiedire: OuiedireImporter,
         lyl: LylImporter,
         brain: BrainImporter,
+        emissionZero: EmissionZeroImporter,
         musiquesIncongrues: MusiquesIncongruesImporter,
         audioLink: AudioLinkImporter,
         podcast: PodcastImporter,
@@ -74,6 +79,7 @@ import { MusiquesIncongruesImporter } from './musiques-incongrues.importer';
         ouiedire,
         lyl,
         brain,
+        emissionZero,
         musiquesIncongrues,
         audioLink,
         podcast,

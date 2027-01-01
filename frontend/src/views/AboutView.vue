@@ -59,7 +59,7 @@ useSeo({
     <ul class="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
       <li>Mixcloud et SoundCloud</li>
       <li>Archive.org</li>
-      <li>Ouïedire, LYL Radio, The Brain</li>
+      <li>Ouïedire, LYL Radio, The Brain, Emission Zéro</li>
       <li>n'importe quel flux RSS de podcast</li>
       <li>un lien direct vers un fichier audio (.mp3, .ogg, .flac…), laissé chez sa source</li>
     </ul>

@@ -252,6 +252,21 @@ describe('MixesService', () => {
       expect(enregistre()).not.toHaveProperty('sourceLabel');
     });
 
+    it('garde le rang des morceaux sans minutage', async () => {
+      const sansMinutage = ['C', 'A', 'B'].map((title) => ({
+        artist: '',
+        title,
+        timecodeSec: 0,
+      }));
+      await service.createFromImport(USER_ID, {
+        ...IMPORT,
+        tracklist: sansMinutage,
+      });
+      expect(enregistre().tracklist).toEqual({
+        create: sansMinutage.map((entry, position) => ({ ...entry, position })),
+      });
+    });
+
     it('importe la pochette distante et la passe en clé R2', async () => {
       coverImport.resolveCoverUrl.mockResolvedValue('covers/importee.webp');
       await service.createFromImport(USER_ID, IMPORT);
@@ -403,8 +418,18 @@ describe('MixesService', () => {
           data: expect.objectContaining({
             tracklist: {
               create: [
-                { artist: '', title: 'Jingle Ouïedire', timecodeSec: 0 },
-                { artist: 'Los Chichos', title: '', timecodeSec: 40 },
+                {
+                  artist: '',
+                  title: 'Jingle Ouïedire',
+                  timecodeSec: 0,
+                  position: 0,
+                },
+                {
+                  artist: 'Los Chichos',
+                  title: '',
+                  timecodeSec: 40,
+                  position: 1,
+                },
               ],
             },
           }) as unknown,

@@ -27,6 +27,7 @@ const NOMS_DE_SOURCE: Record<string, string> = {
   // lyl.live : sans cette entrée la source s'annoncerait « static.lyl.live ».
   'static.lyl.live': 'LYL Radio',
   'thebrainradio.com': 'The Brain Radioshow',
+  'emissionzero.be': 'Emission Zéro',
 }
 
 export function nomDeLaSource(
