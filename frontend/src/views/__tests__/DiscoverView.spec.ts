@@ -160,10 +160,12 @@ describe('DiscoverView, la recherche', () => {
   })
 
   it('trie par écoutes, et tourne les pages', async () => {
-    mixes.mockImplementation(() => mixPage(found, { totalPages: 3 }))
+    mixes.mockImplementation(() => mixPage(found, { total: 48, totalPages: 3 }))
     const { wrapper, click } = await render(DiscoverView)
     await click('Plus écoutés')
     expect(search()).toMatchObject({ sort: 'plays', page: 1 })
+    // Le total de la liste, pas le nombre de mix de la page.
+    expect(wrapper.text()).toContain('48 mix')
     await click('Suivant')
     expect(search()).toMatchObject({ page: 2 })
     expect(wrapper.text()).toContain('Page 2 / 3')
