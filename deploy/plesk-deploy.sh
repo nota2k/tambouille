@@ -45,7 +45,7 @@ SOURCE="$(cd "$SOURCE" && pwd)"
 HOME_TAMBOUILLE="${TAMBOUILLE_HOME:-/var/www/vhosts/tambouille.pantagruweb.club}"
 API="$HOME_TAMBOUILLE/api.tambouille.pantagruweb.club"
 WEB="$HOME_TAMBOUILLE/httpdocs"
-ADMIN="$HOME_TAMBOUILLE/admin.tambouille.pantagruweb.club"
+ADMIN="$HOME_TAMBOUILLE/admin-tambouille.pantagruweb.club"
 # Le Node que Passenger exécute, pas celui du PATH par défaut.
 export PATH="${NODE_BIN:-/opt/plesk/node/22/bin}:$PATH"
 

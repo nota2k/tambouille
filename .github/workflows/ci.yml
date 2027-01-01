@@ -448,6 +448,6 @@ jobs:
           # Le backoffice ne bloque jamais le site : il avertit, sans faire échouer
           # la livraison. `--max-time` : un serveur muet ne doit pas la retenir non plus.
           if [ -d "$RUNNER_TEMP/version/frontend/dist-admin" ]; then
-            curl -fsS --max-time 30 "https://admin.tambouille.pantagruweb.club/version.txt?$SHA" | grep "^$SHA " ||
+            curl -fsS --max-time 30 "https://admin-tambouille.pantagruweb.club/version.txt?$SHA" | grep "^$SHA " ||
               echo "::warning::Le backoffice ne répond pas avec la bonne version"
           fi

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**But :** gérer les comptes et les mix, et lire les statistiques de Tambouille, depuis `admin.tambouille.pantagruweb.club`.
+**But :** gérer les comptes et les mix, et lire les statistiques de Tambouille, depuis `admin-tambouille.pantagruweb.club`.
 
 **Architecture :** un module Nest `admin` ajoute des routes sous `/api/admin` et réutilise les services du site. Une seconde application Vue vit dans `frontend/src/admin/`, avec sa propre construction vers `frontend/dist-admin`. Le déploiement la pose dans le dossier du sous-domaine, sans jamais bloquer le site public.
 
@@ -460,7 +460,7 @@ useUnsavedGuard(dirty: Ref<boolean>): { asking: Ref<boolean>; leave(): void; sta
 
 **Interfaces:**
 - Consumes: `frontend/dist-admin` (tâche 5).
-- Produces: destination `$HOME_TAMBOUILLE/admin.tambouille.pantagruweb.club`.
+- Produces: destination `$HOME_TAMBOUILLE/admin-tambouille.pantagruweb.club`.
 
 - [ ] **Step 1: Écrire les cas qui échouent.**
   - `version.test.sh` : `contenu` ajoute `frontend/dist-admin` si le dossier existe, et rien sinon.
@@ -477,7 +477,7 @@ useUnsavedGuard(dirty: Ref<boolean>): { asking: Ref<boolean>; leave(): void; sta
   - `set -e` ne joue pas dans une fonction appelée avec `||`. Enchaîner donc ses commandes par `&&`, pour que tout échec mène à l'avertissement.
   - `ci.yml`, tâche `construire` : rien à changer. Elle lance `npm run build`, puis archive ce que `contenu` annonce.
   - `ci.yml`, tâche `deploy`, « Déballer et nommer la version » : écrire aussi `frontend/dist-admin/version.txt` si le dossier existe.
-  - `ci.yml`, tâche `deploy`, dernière étape : si `$RUNNER_TEMP/version/frontend/dist-admin` existe, lire `https://admin.tambouille.pantagruweb.club/version.txt?$SHA`. En cas d'échec, écrire `::warning::Le backoffice ne répond pas avec la bonne version` et sortir en succès.
+  - `ci.yml`, tâche `deploy`, dernière étape : si `$RUNNER_TEMP/version/frontend/dist-admin` existe, lire `https://admin-tambouille.pantagruweb.club/version.txt?$SHA`. En cas d'échec, écrire `::warning::Le backoffice ne répond pas avec la bonne version` et sortir en succès.
 
 - [ ] **Step 4: Repasser les deux tests.** Attendu : `tous les cas passent`, deux fois.
 
@@ -515,7 +515,7 @@ Ces étapes ne sont pas à la portée d'un agent : elles demandent la main sur G
 
 - [ ] **[avant de coder]** L'accord avec nota2k/tambouille#120.
 - [ ] **[avant le déploiement]** L'entrée DNS, puis le certificat.
-- [ ] **[avant le déploiement]** Les droits du dossier du sous-domaine, et `ADMIN_URL=https://admin.tambouille.pantagruweb.club` dans le `.env` du serveur.
+- [ ] **[avant le déploiement]** Les droits du dossier du sous-domaine, et `ADMIN_URL=https://admin-tambouille.pantagruweb.club` dans le `.env` du serveur.
 - [ ] **[avant le déploiement]** Une sauvegarde régulière de la base.
 - [ ] **[demande un déploiement]** Se connecter, puis modifier et supprimer un mix et un compte d'essai.
 - [ ] **[demande un déploiement]** Archiver `editer-les-fournees`, puis ce changement.

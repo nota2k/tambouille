@@ -15,7 +15,7 @@ SCRIPT="$RACINE/deploy/plesk-deploy.sh"
 ENTREE="$RACINE/deploy/plesk-entry.sh"
 VERSION="$RACINE/deploy/version.sh"
 API_NOM=api.tambouille.pantagruweb.club
-ADMIN_NOM=admin.tambouille.pantagruweb.club
+ADMIN_NOM=admin-tambouille.pantagruweb.club
 echecs=0
 
 echouer() { echo "  ÉCHEC : $*"; echecs=$((echecs + 1)); }

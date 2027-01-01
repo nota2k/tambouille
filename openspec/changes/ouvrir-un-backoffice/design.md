@@ -173,7 +173,7 @@ aussi en texte. Les chiffres sont calculés à chaque visite : le catalogue comp
 site public marche comme avant. Elle n'entre pas dans `check-env`.
 
 L'archive emporte `frontend/dist-admin`, sauf pour une version qui n'en a pas. `plesk-deploy.sh` le
-pose après le site public, dans `/var/www/vhosts/tambouille.pantagruweb.club/admin.tambouille.pantagruweb.club`. Le
+pose après le site public, dans `/var/www/vhosts/tambouille.pantagruweb.club/admin-tambouille.pantagruweb.club`. Le
 dossier n'est jamais supprimé lui-même.
 
 Si ce dossier manque ou ne s'écrit pas, le reste se déploie et la livraison affiche un avertissement : le backoffice ne
@@ -196,7 +196,7 @@ l'apparence dans le style existant.
 
 ## Migration Plan
 
-1. Créer l'entrée DNS `admin.tambouille` vers `167.86.109.6`, puis le certificat dans Plesk.
+1. Créer l'entrée DNS `admin-tambouille` vers `167.86.109.6`, puis le certificat dans Plesk.
 2. Rendre le dossier du sous-domaine accessible en écriture à `nellybabtb`, le compte du déploiement. Le 1er janvier 2027, il ne peut que le lire.
 3. Ajouter `ADMIN_URL` au `.env` du serveur.
 4. Publier la version, puis se connecter et essayer chaque écran.

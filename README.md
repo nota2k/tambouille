@@ -208,17 +208,17 @@ donnent pas accès.
 `npm run build` construit les deux sites, `frontend/dist` et `frontend/dist-admin`. Il
 vérifie ensuite que le site public ne contient rien du backoffice.
 
-En production, le backoffice vit sur `https://admin.tambouille.pantagruweb.club`. Chaque
+En production, le backoffice vit sur `https://admin-tambouille.pantagruweb.club`. Chaque
 version le déploie avec le site.
 
 ### À faire une fois sur le serveur
 
 Avant le premier déploiement :
 
-1. Créer l'entrée DNS `A admin.tambouille` vers `167.86.109.6`.
-2. Créer le certificat Let's Encrypt du sous-domaine dans Plesk.
+1. Créer l'entrée DNS `A admin-tambouille` vers `167.86.109.6`.
+2. Déclarer le sous-domaine dans Plesk, dans l’abonnement de Tambouille. Son dossier porte le nom `admin-tambouille.pantagruweb.club`. Créer ensuite son certificat Let’s Encrypt.
 3. Donner au groupe le droit d'écriture sur le dossier du sous-domaine, pour que `nellybabtb`, le compte du déploiement, puisse y écrire.
-4. Ajouter `ADMIN_URL=https://admin.tambouille.pantagruweb.club` au `.env` du serveur.
+4. Ajouter `ADMIN_URL=https://admin-tambouille.pantagruweb.club` au `.env` du serveur.
 
 Il est aussi recommandé de sauvegarder la base régulièrement : une suppression du
 backoffice ne se rattrape pas.

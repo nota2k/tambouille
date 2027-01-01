@@ -357,7 +357,7 @@ suppression, chercher `suppression admin=` dans ce journal. Ce dépôt ne dit pa
 Passenger le range : le vérifier sur le serveur avant d'en avoir besoin.
 
 `ADMIN_URL`, dans le `.env` du serveur, autorise le sous-domaine à appeler l'API. Son
-dossier, `admin.tambouille.pantagruweb.club`, reçoit `frontend/dist-admin`. S'il manque ou
+dossier, `admin-tambouille.pantagruweb.club`, reçoit `frontend/dist-admin`. S'il manque ou
 ne s'écrit pas, le déploiement avertit et continue. Les réglages à faire une fois sont
 dans le [README racine](../README.md#à-faire-une-fois-sur-le-serveur).
 

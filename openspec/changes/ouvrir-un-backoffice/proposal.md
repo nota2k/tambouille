@@ -1,6 +1,6 @@
 ---
 summary: >-
-  Un backoffice sur `admin.tambouille.pantagruweb.club`, réservé aux administrateurs : gérer les comptes et les mix, et
+  Un backoffice sur `admin-tambouille.pantagruweb.club`, réservé aux administrateurs : gérer les comptes et les mix, et
   voir les statistiques du site.
 ---
 
