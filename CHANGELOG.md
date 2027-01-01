@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/nota2k/tambouille/compare/v0.10.0...v0.10.1) (2027-01-01)
+
+
+### Corrections
+
+* **frontend:** afficher le total des mix trouvés, pas ceux de la page ([#136](https://github.com/nota2k/tambouille/issues/136)) ([1394e42](https://github.com/nota2k/tambouille/commit/1394e42ce154d89fa78ea65b0d6bd23bcf6154d3))
+
 ## [0.10.0](https://github.com/nota2k/tambouille/compare/v0.9.0...v0.10.0) (2027-01-01)
 
 
