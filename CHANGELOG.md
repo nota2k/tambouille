@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.3](https://github.com/nota2k/tambouille/compare/v0.10.2...v0.10.3) (2027-01-01)
+
+
+### Corrections
+
+* **frontend:** laisser voir les traits à côté de la fournée ([#140](https://github.com/nota2k/tambouille/issues/140)) ([42e8e24](https://github.com/nota2k/tambouille/commit/42e8e2474d16f94cff40836e2e813c5547e5334e))
+
 ## [0.10.2](https://github.com/nota2k/tambouille/compare/v0.10.1...v0.10.2) (2027-01-01)
 
 
