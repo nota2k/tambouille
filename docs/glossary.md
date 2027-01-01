@@ -14,6 +14,7 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 | contributor | contributeur | | un compte qui a publié au moins un mix |
 | owner | titulaire | | le compte à qui appartient un mix ou une playlist |
 | member | membre | | une personne du forum ou du club, jamais un compte Tambouille |
+| administrator | administrateur | | un compte qui peut supprimer les contenus et les comptes des autres, jamais les modifier |
 | mix | mix | | un enregistrement audio publié par un compte, avec sa page |
 | source | source | | l'adresse précise où paraissent des mix : une page, un compte ou un flux |
 | site | site | | le service qui héberge des sources, comme Mixcloud ou LYL Radio |
@@ -22,6 +23,7 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 | daily menu | menu du jour | | les six mix que l'accueil tire au sort chaque jour |
 | batch | fournée | | une sélection éditoriale numérotée, écrite en fichier |
 | watch | veille | | les sources qu'un compte suit, et leur dernière sortie |
+| outage | panne | | l'état d'une source dont la dernière lecture a échoué |
 | show | émission | | une série qui paraît chez une source, jamais un seul numéro |
 | release | sortie | | ce qui paraît chez une source, album compris |
 | episode | épisode | | une sortie d'une émission |
