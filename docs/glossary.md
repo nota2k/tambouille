@@ -11,7 +11,7 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 | english | french | avoid french | definition |
 | --- | --- | --- | --- |
 | account | compte | | une personne inscrite sur Tambouille, avec son profil |
-| administrator | administrateur | | un compte qui a le droit de gérer les fournées |
+| administrator | administrateur | | un compte qui a le droit de gérer les fournées, les comptes et les mix |
 | contributor | contributeur | | un compte qui a publié au moins un mix |
 | owner | titulaire | | le compte à qui appartient un mix ou une playlist |
 | member | membre | | une personne du forum ou du club, jamais un compte Tambouille |

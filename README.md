@@ -71,6 +71,10 @@ dans Réglages → « Fournées », une section que les autres comptes ne voient
 Donner ce droit est décrit dans
 [`backend/README.md`](backend/README.md#les-fournées-et-leurs-administrateurs).
 
+**Administrer** — le backoffice est un second site, réservé aux administrateurs.
+On y corrige et supprime des comptes et des mix, et son accueil montre les
+statistiques du site. Voir [Backoffice](#backoffice).
+
 **Diffuser** — quatre flux RSS podcast, lecteurs intégrables sous `/embed`,
 aperçus de partage servis aux robots. Les trois sections plus bas les détaillent.
 
@@ -89,6 +93,7 @@ tambouille/
 │       ├── imports/      # un importeur par source (voir Fonctionnalités)
 │       ├── veille/       # sources suivies et leur dernier instantané
 │       ├── fournees/     # fournées : celle du jour, et leur gestion
+│       ├── admin/        # routes du backoffice : comptes, mix, statistiques
 │       ├── feeds/        # les cinq flux RSS
 │       ├── seo/          # plan de site et aperçus de partage
 │       ├── mail/         # envois transactionnels
@@ -97,8 +102,10 @@ tambouille/
 │       ├── scripts/      # reprises ponctuelles (`npm run backfill:*`), droit d'administrer
 │       ├── prisma/       # service Prisma partagé
 │       └── common/       # upload R2/S3, images, slugs, garde-fous réseau
-├── frontend/           # application Vue 3
+├── frontend/           # application Vue 3 : le site et le backoffice
+│   ├── admin/           # page d'entrée et fichiers statiques du backoffice
 │   └── src/
+│       ├── admin/        # le backoffice : écrans, routes, session
 │       ├── api/          # client axios
 │       ├── stores/       # Pinia (auth, player)
 │       ├── router/       # table des routes, isolée pour être testable
@@ -156,7 +163,7 @@ npm run start:dev
 
 L'API tourne sur `http://localhost:3000`, préfixée en `/api`.
 
-Variables d'environnement (`backend/.env`) : `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `FRONTEND_URL`.
+Variables d'environnement (`backend/.env`) : `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `FRONTEND_URL`. `ADMIN_URL` est facultative : elle donne l'adresse du backoffice, que l'API accepte alors aussi.
 
 L'API refuse de démarrer si `DATABASE_URL` ou `JWT_SECRET` manque, ou si `JWT_SECRET` garde la valeur de `backend/.env.example`. La commande pour en générer un est dans ce fichier.
 
@@ -177,6 +184,47 @@ npm run dev
 ```
 
 L'app tourne sur `http://localhost:5173`. En dev, Vite proxy `/api` vers le backend (voir `vite.config.ts`), donc pas besoin de configurer CORS côté frontend. En revanche, l'URL publique R2 doit être configurée explicitement : voir `frontend/.env.example` et renseigner `VITE_R2_PUBLIC_URL` avec l'URL publique du bucket R2.
+
+## Backoffice
+
+Le backoffice se sert à part du site, en local sur `http://localhost:5174` :
+
+```bash
+cd frontend
+npm run dev:admin
+```
+
+Deux réglages le concernent en local :
+
+| Fichier | Variable | Rôle |
+|---|---|---|
+| `frontend/.env` | `VITE_SITE_URL` | l'adresse du site public, pour les liens « Voir sur le site » et « Fournées » |
+| `backend/.env` | `ADMIN_URL="http://localhost:5174"` | nécessaire si `VITE_API_BASE_URL` désigne l'API directement |
+
+On s'y connecte avec l'adresse mail ou le nom d'utilisateur, et le mot de passe, d'un
+[compte administrateur](backend/README.md#le-backoffice). Google et la carte de membre n'y
+donnent pas accès.
+
+`npm run build` construit les deux sites, `frontend/dist` et `frontend/dist-admin`. Il
+vérifie ensuite que le site public ne contient rien du backoffice.
+
+En production, le backoffice vit sur `https://admin.tambouille.pantagruweb.club`. Chaque
+version le déploie avec le site.
+
+### À faire une fois sur le serveur
+
+Avant le premier déploiement :
+
+1. Créer l'entrée DNS `A admin.tambouille` vers `167.86.109.6`.
+2. Créer le certificat Let's Encrypt du sous-domaine dans Plesk.
+3. Donner au groupe le droit d'écriture sur le dossier du sous-domaine, pour que `nellybabtb`, le compte du déploiement, puisse y écrire.
+4. Ajouter `ADMIN_URL=https://admin.tambouille.pantagruweb.club` au `.env` du serveur.
+
+Il est aussi recommandé de sauvegarder la base régulièrement : une suppression du
+backoffice ne se rattrape pas.
+
+Sans ces réglages, le site public se met à jour normalement, mais le backoffice reste
+inaccessible.
 
 ## OpenSpec
 

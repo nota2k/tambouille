@@ -23,12 +23,16 @@ npx likec4@1.62.0 start docs/architecture/model
 | Dossier | Rôle |
 | --- | --- |
 | `views/` | Un composant par écran, y compris les lecteurs `/embed` |
+| `admin/` | Le backoffice, un second site construit à part dans `dist-admin/` |
 | `components/` | Barre de lecture, cartes, boutons |
 | `stores/` | L'état partagé : le compte (`auth`) et la lecture (`player`) |
 | `api/` | Le client HTTP, qui ajoute le jeton et déconnecte sur une réponse 401 |
 | `composables/` | Référencement, défilement, transitions, fournées |
 | `utils/` | Logique pure, testée sans navigateur |
 | `content/` | L'encart « Écoutez ailleurs », en fichier |
+
+Le site public n'importe rien de `admin/`. L'inverse est permis : le backoffice reprend le
+formulaire de mix, le compte (`auth`) et le client HTTP.
 
 ## L'API, `backend/src`
 
@@ -40,6 +44,9 @@ Le [README](../../../README.md#structure) décrit chaque module. Dans un module 
 
 Deux dossiers servent à tous : `prisma/` donne l'accès à la base, `common/` regroupe les fichiers
 R2, les images, les slugs et la lecture protégée d'adresses extérieures.
+
+Le module `admin` porte les routes `/api/admin/*` du backoffice, réservées aux administrateurs. Il
+appelle les services de `mixes` et de `users`, pour appliquer les mêmes règles que le site.
 
 **Deux boucles existent**, entre `mixes` et `incongrues`, et entre `mixes` et `playlists`. Lire la
 liste des mixs déclenche la synchronisation du forum et la relecture des sources reliées. L'une et
