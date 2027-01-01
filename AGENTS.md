@@ -24,6 +24,19 @@ deployment:
   manifests: deploy/
 ```
 
+### CI verte avant fusion (local/ADR-0003-ci-verte-avant-fusion)
+
+```yaml
+forge:
+  vendor: github
+  gate: blocking
+  audit: zizmor
+  integration: none
+```
+
+- Pin an action to the commit its tag points to, read from the action's repository (`git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`, the `^{}` line for an annotated tag), never from memory; when you cannot read it, write no SHA and say which pins are missing.
+- Before renaming or removing a CI job, read `.github/rulesets/main.json`: a required check that no job reports blocks every merge.
+
 ### Record architecture decisions (ontrack-engineering/ADR-0001-record-architecture-decisions)
 
 ```yaml
@@ -92,18 +105,6 @@ architecture:
   model: likec4
   diagrams: mermaid
 ```
-
-### Forge and continuous integration (ontrack-engineering/ADR-0011-forge-and-ci)
-
-```yaml
-forge:
-  vendor: github
-  gate: informative
-  audit: zizmor
-  integration: none
-```
-
-- Pin an action to the commit its tag points to, read from the action's repository (`git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`, the `^{}` line for an annotated tag), never from memory; when you cannot read it, write no SHA and say which pins are missing.
 
 ### Frontend (ontrack-engineering/ADR-0013-frontend)
 
