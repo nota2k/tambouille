@@ -407,6 +407,23 @@ refuse `--apply` si `FRONTEND_URL` n'est pas en `https`, et s'arrête si la base
 fichier. Un site local qui partage le stockage de la production verra ses propres essais dans la
 liste.
 
+### Comparer deux buckets
+
+`src/scripts/compare-buckets.ts` vérifie que tout un bucket R2 est bien arrivé dans un autre, par le
+nom et la taille de chaque fichier. Il sert à changer de compte Cloudflare, avant de supprimer
+l'ancien bucket, et ne fait que lire. Depuis `backend/`, sur son poste :
+
+```
+export SOURCE_R2_ACCOUNT_ID=… SOURCE_R2_ACCESS_KEY_ID=… SOURCE_R2_BUCKET_NAME=…
+export TARGET_R2_ACCOUNT_ID=… TARGET_R2_ACCESS_KEY_ID=… TARGET_R2_BUCKET_NAME=…
+read -rs SOURCE_R2_SECRET_ACCESS_KEY && export SOURCE_R2_SECRET_ACCESS_KEY
+read -rs TARGET_R2_SECRET_ACCESS_KEY && export TARGET_R2_SECRET_ACCESS_KEY
+npm run compare:buckets
+```
+
+Il sort en erreur si un fichier est absent ou de taille différente. Les fichiers déposés depuis la
+bascule sont comptés à part : ils ne sont que dans le nouveau bucket.
+
 ### Importer des archives dans une playlist
 
 `src/scripts/import-archives.ts` remplit une playlist depuis un dossier de mp3, local ou

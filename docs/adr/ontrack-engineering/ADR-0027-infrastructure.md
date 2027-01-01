@@ -120,8 +120,9 @@ and the state is lost with the disk.
 
 **Ce qui en tient lieu :** l'infrastructure est réglée à la main. `backend/README.md` décrit le
 serveur Plesk et ce qui y a été préparé. Le stockage des fichiers est un bucket Cloudflare R2, dont
-les variables sont listées dans `backend/.env.example`. `docker-compose.yml` ne sert qu'au
-développement.
+les variables sont listées dans `backend/.env.example`. Ce bucket, son adresse publique et sa clé
+sont déclarés en Terraform dans un autre dépôt, `constructions-incongrues/pantagruweb`, dossier
+`terraform/tambouille/`. `docker-compose.yml` ne sert qu'au développement.
 
 ## Consequences
 
@@ -132,7 +133,8 @@ développement.
 ### Negative
 
 - Reconstruire le serveur demande de suivre `backend/README.md` à la main.
-- Un réglage changé sur Plesk ou Cloudflare ne laisse aucune trace dans le dépôt.
+- Un réglage changé sur Plesk ne laisse aucune trace dans le dépôt. Un réglage de Cloudflare en laisse
+  une dans `pantagruweb`, que ce dépôt ne voit pas.
 
 ### Neutral
 
