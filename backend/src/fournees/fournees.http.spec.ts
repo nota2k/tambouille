@@ -100,6 +100,14 @@ describe('Fournées, par leurs routes', () => {
     prisma.$transaction.mockImplementation((work: (tx: unknown) => unknown) =>
       work(prisma),
     );
+    // Le verrou des mix cités rend ceux qui existent.
+    prisma.$queryRaw.mockImplementation((_sql: unknown, value: unknown) =>
+      Array.isArray(value)
+        ? (value as string[])
+            .filter((id) => id !== 'parti')
+            .map((id) => ({ id }))
+        : [],
+    );
     prisma.mix.count.mockImplementation(
       ({ where }: { where: { id: { in: string[] } } }) =>
         where.id.in.filter((id) => id !== 'parti').length,
@@ -188,6 +196,8 @@ describe('Fournées, par leurs routes', () => {
     ['au gabarit inconnu', { number: 21, layout: 'carousel' }],
     ['au jour qui n’existe pas', { number: 21, startsOn: '2027-02-31' }],
     ['au mix en double', { number: 21, mixIds: ['a', 'a'] }],
+    ['au jour d’avant 2000', { number: 21, endsOn: '0000-01-01' }],
+    ['à l’identifiant de mix piégé', { number: 21, mixIds: ['a\u0000'] }],
     [
       'aux onze mix',
       { number: 21, mixIds: Array.from({ length: 11 }, (_, i) => `m${i}`) },

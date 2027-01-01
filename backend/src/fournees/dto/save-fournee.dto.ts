@@ -1,7 +1,16 @@
 import { z } from 'zod';
 import { zodDto } from '../../common/zod-dto';
 
-const day = z.iso.date().nullable();
+// PostgreSQL refuse l'an zéro. Avant 2000, c'est de toute façon une faute.
+const day = z.iso
+  .date()
+  .regex(/^[2-9]/, { error: 'une année à partir de 2000' })
+  .nullable();
+
+// PostgreSQL refuse le caractère nul dans un texte.
+const mixId = z.string().refine((id) => !id.includes('\0'), {
+  error: 'mixIds : identifiant invalide',
+});
 
 /**
  * La forme seule : ce qu'exige la publication est dans `fournee-rules.ts`, un
@@ -22,7 +31,7 @@ const fields = z.strictObject({
   startsOn: day.optional(),
   endsOn: day.optional(),
   mixIds: z
-    .array(z.string())
+    .array(mixId)
     .max(10)
     .refine((ids) => new Set(ids).size === ids.length, {
       error: "mixIds : un mix ne figure qu'une fois",

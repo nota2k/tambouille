@@ -76,6 +76,10 @@ function assertPublishable(content: FourneeContent): void {
   if (issues.length > 0) throw new BadRequestException(issues);
 }
 
+function assertAllFound(found: number, mixIds: string[]): void {
+  if (found !== mixIds.length) throw new BadRequestException([UNKNOWN_MIX]);
+}
+
 /** Les refus de la base qu'une saisie peut provoquer. */
 function explain(error: unknown): never {
   const code = (error as { code?: unknown } | null)?.code;
@@ -131,7 +135,12 @@ export class FourneesService {
   }
 
   async create({ mixIds = [], startsOn, endsOn, ...fields }: CreateFourneeDto) {
-    await this.assertMixesExist(this.prisma, mixIds);
+    // Sans verrou : ses lignes restent invisibles à une suppression, qui ne
+    // peut donc rien attendre d'elle en retour.
+    const found = await this.prisma.mix.count({
+      where: { id: { in: mixIds } },
+    });
+    assertAllFound(found, mixIds);
     const row = await this.prisma.fournee
       .create({
         data: {
@@ -151,7 +160,8 @@ export class FourneesService {
   update(id: string, dto: UpdateFourneeDto) {
     return this.locked(id, async (tx, row) => {
       const { mixIds, startsOn, endsOn, ...fields } = dto;
-      if (mixIds) await this.assertMixesExist(tx, mixIds);
+      // Avant toute écriture : voir `lockMixes`.
+      if (mixIds) await this.lockMixes(tx, mixIds);
       // Hors brouillon, chaque enregistrement tient toutes les règles, champs
       // déjà en base compris.
       if (row.status !== 'draft') {
@@ -248,13 +258,15 @@ export class FourneesService {
     });
   }
 
-  private async assertMixesExist(
-    db: Prisma.TransactionClient,
-    mixIds: string[],
-  ) {
-    const found = await db.mix.count({ where: { id: { in: mixIds } } });
-    if (found !== mixIds.length) {
-      throw new BadRequestException([UNKNOWN_MIX]);
-    }
+  /**
+   * Retient les mix cités jusqu'à la fin de la transaction. La suppression d'un
+   * mix le verrouille, puis ses lignes de `fournee_mixes`. Prises dans l'autre
+   * ordre ici, les deux écritures s'interbloquent, et la suppression échoue.
+   */
+  private async lockMixes(tx: Prisma.TransactionClient, mixIds: string[]) {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "mixes" WHERE "id" = ANY(${mixIds}::text[])
+      ORDER BY "id" FOR KEY SHARE`;
+    assertAllFound(locked.length, mixIds);
   }
 }

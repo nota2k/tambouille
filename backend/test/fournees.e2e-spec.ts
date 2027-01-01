@@ -296,6 +296,58 @@ describe('Fournées en base, sur une vraie base (e2e)', () => {
       expect(await order(id)).toEqual(reversed);
     });
 
+    it('annule le remplacement des mix quand l’écriture échoue ensuite', async () => {
+      const { id } = await draft(121, '2027-01-04', '2027-01-31');
+      // Le numéro pris ne se voit qu'à la dernière écriture, mix déjà remplacés.
+      await expect(
+        fournees.update(id, { number: 20, mixIds: ['e', 'd'] }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(await order(id)).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it('ne bloque pas la suppression d’un mix qu’un enregistrement cite', async () => {
+      await db.query(
+        `INSERT INTO mixes (id, title, slug, "userId", "updatedAt")
+         VALUES ('x', 'x', 'x', 'autre', now())`,
+      );
+      const { id } = await fournees.create({ number: 122, mixIds: ['x', 'a'] });
+      const url = new URL(origine);
+      url.pathname = `/${BASE}`;
+      const other = new Client({ connectionString: url.toString() });
+      await other.connect();
+      try {
+        await other.query('BEGIN');
+        // Le premier verrou que prend la suppression.
+        await other.query(`SELECT 1 FROM mixes WHERE id = 'x' FOR UPDATE`);
+        const saved = fournees.update(id, { mixIds: ['a', 'x'] }).then(
+          () => 'saved',
+          (error: { status?: number }) => error.status ?? error,
+        );
+        // L'enregistrement attend : la suppression peut continuer.
+        await expect
+          .poll(async () => {
+            const { rowCount } = await admin.query(
+              `SELECT 1 FROM pg_stat_activity
+               WHERE datname = $1 AND wait_event_type = 'Lock'`,
+              [BASE],
+            );
+            return rowCount;
+          })
+          .toBe(1);
+        await other.query(`DELETE FROM mixes WHERE id = 'x'`);
+        await other.query('COMMIT');
+        expect(await saved).toBe(400);
+        expect(await order(id)).toEqual(['a']);
+      } finally {
+        await other.end();
+      }
+    });
+
+    it('vide les mix d’un brouillon', async () => {
+      const { id } = await draft(123, '2027-01-04', '2027-01-31');
+      expect((await fournees.update(id, { mixIds: [] })).mixes).toEqual([]);
+    });
+
     it('traduit les refus de la base', async () => {
       const { id } = await draft(108, '2027-01-04', '2027-01-31');
       await expect(fournees.create({ number: 108 })).rejects.toMatchObject({
