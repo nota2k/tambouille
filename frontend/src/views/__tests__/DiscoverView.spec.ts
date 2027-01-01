@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   aFournee,
   aMix,
@@ -12,6 +12,7 @@ import {
   render,
   useHarness,
 } from '@/__tests__/harness'
+import { positionDeDefilement } from '@/router/scroll'
 import DiscoverView from '../DiscoverView.vue'
 
 useHarness()
@@ -365,5 +366,50 @@ describe('DiscoverView, la fournée du jour', () => {
     const { wrapper } = await render(DiscoverView)
     expect(wrapper.find(WAITING).exists()).toBe(false)
     expect(wrapper.find(BANNER).exists()).toBe(true)
+  })
+
+  describe('avec une position à retrouver', () => {
+    const page = { hash: '' }
+    const restore = (top: number | null) =>
+      positionDeDefilement(page, page, top === null ? null : { left: 0, top })
+    afterEach(() => restore(null))
+
+    const height = (el: { attributes: (name: string) => string | undefined }) =>
+      el.attributes('style') ?? ''
+
+    it('réserve la hauteur avant de défiler, et la garde jusqu’au menu', async () => {
+      const answer = holdFournee()
+      const menuAnswer = deferred<unknown>()
+      api.on('GET /mixes/menu', () => menuAnswer.promise)
+      const { wrapper } = await render(DiscoverView)
+      const waiting = () => wrapper.get(WAITING)
+      expect(height(waiting())).toBe('')
+
+      // Posée trop tôt, la position serait rognée par une page encore courte.
+      const seen: string[] = []
+      vi.spyOn(window, 'scrollTo').mockImplementation(() => {
+        if (wrapper.find(WAITING).exists()) seen.push(height(waiting()))
+      })
+      await restore(2200)
+      expect(seen[0]).toContain('2200px + 100vh')
+      expect(waiting().classes()).toContain('min-h-screen')
+
+      // Le squelette peut être plus court que la page quittée.
+      const content = () => wrapper.get('h1').element.closest<HTMLElement>('.py-9')!
+      answer.resolve({ fournee: null })
+      await flushPromises()
+      expect(content().getAttribute('style')).toContain('2200px + 100vh')
+      menuAnswer.resolve({ items: menu })
+      await flushPromises()
+      expect(content().getAttribute('style') ?? '').not.toContain('2200px')
+    })
+
+    it('ne réserve rien pour une visite en haut de page', async () => {
+      holdFournee()
+      const { wrapper } = await render(DiscoverView)
+      await restore(2200)
+      await restore(null)
+      expect(height(wrapper.get(WAITING))).toBe('')
+    })
   })
 })

@@ -5,7 +5,7 @@ import { formatDuration } from '@/utils/time'
 import { useFourneeTheme, type FourneeZone } from '@/composables/useFourneeTheme'
 import FourneeMixCard from './FourneeMixCard.vue'
 import FourneeMixSkeleton from './FourneeMixSkeleton.vue'
-import { MIXES_BY_LAYOUT } from '@/utils/fournee'
+import { fourneeBand } from '@/utils/fournee'
 import type { Fournee } from '@/types'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import 'swiper/swiper.css'
@@ -65,19 +65,7 @@ function playAll() {
   if (first) playerStore.play(first)
 }
 
-/** En aperçu, les mix encore à choisir. Ailleurs, aucun emplacement vide. */
-const emptySlots = computed(() =>
-  props.preview ? Math.max(0, MIXES_BY_LAYOUT.tall - props.fournee.mixes.length) : 0,
-)
-
-/**
- * Les colonnes de la bande au plus large. Un mix supprimé en laisse une de
- * moins, et non un trou en bout de rangée. Trois au minimum, comme au palier
- * d'en dessous.
- */
-const columns = computed(() =>
-  Math.min(MIXES_BY_LAYOUT.tall, Math.max(3, props.fournee.mixes.length + emptySlots.value)),
-)
+const band = computed(() => fourneeBand('tall', props.fournee.mixes.length, props.preview))
 </script>
 
 <template>
@@ -150,13 +138,13 @@ const columns = computed(() =>
         <Swiper
           wrapper-tag="ul"
           class="fournee-swiper fournee-swiper--tall w-full"
-          :style="{ '--fournee-colonnes': columns }"
+          :style="{ '--fournee-columns': band.columns }"
           :slides-per-view="1"
           :space-between="0"
           :breakpoints="{
             450: { slidesPerView: 1.5 },
             800: { slidesPerView: 3 },
-            1280: { slidesPerView: columns },
+            1280: { slidesPerView: band.columns },
           }"
         >
           <SwiperSlide v-for="(mix, index) in fournee.mixes" :key="mix.id" tag="li">
@@ -171,7 +159,7 @@ const columns = computed(() =>
               class="h-full"
             />
           </SwiperSlide>
-          <SwiperSlide v-for="n in emptySlots" :key="`vide-${n}`" tag="li">
+          <SwiperSlide v-for="n in band.emptySlots" :key="`vide-${n}`" tag="li">
             <FourneeMixSkeleton :zone="zone" class="h-full" />
           </SwiperSlide>
         </Swiper>

@@ -25,6 +25,7 @@ import { useFournee } from '@/composables/useFournee'
 import { mixCredit } from '@/composables/useMixCredit'
 import { useRandomMix } from '@/composables/useRandomMix'
 import { useSeo } from '@/composables/useSeo'
+import { reservedScroll } from '@/router/scroll'
 import { shareUrl } from '@/utils/share'
 import { DEFAULT_DESCRIPTION, SITE_NAME } from '@/utils/seo'
 import type { Arrival, FollowedMix, Mix, MixListResponse, AuthorSummary } from '@/types'
@@ -169,6 +170,15 @@ const featuredCredit = computed(() => (featuredMix.value ? mixCredit(featuredMix
 const { playRandom } = useRandomMix()
 const { fournee, ready } = useFournee()
 
+/** De quoi retrouver sa place dans une page encore vide. */
+const waitingHeight = computed(() =>
+  reservedScroll.value ? { minHeight: `calc(${reservedScroll.value}px + 100vh)` } : undefined,
+)
+/** Le squelette du menu peut être plus court que lui : la place reste gardée. */
+const contentHeight = computed(() =>
+  !isSearching.value && chargementDuFlux.value ? waitingHeight.value : undefined,
+)
+
 /** Les tags les plus portés par le menu — pas un classement, une porte d'entrée. */
 const trendingTags = computed(() => {
   const counts = new Map<string, number>()
@@ -273,8 +283,14 @@ onMounted(refresh)
 
   <!-- Le fond vide, le temps de savoir s'il y a une fournée : le bandeau
        pousserait tout ce qui serait déjà là. Une recherche n'en montre pas, donc
-       n'attend pas. La hauteur garde le bas de page hors de l'écran. -->
-  <div v-if="!isSearching && !ready" data-test="attente" class="min-h-screen" />
+       n'attend pas. La hauteur garde le bas de page hors de l'écran, y compris
+       quand on revient au milieu de la page. -->
+  <div
+    v-if="!isSearching && !ready"
+    data-test="attente"
+    class="min-h-screen"
+    :style="waitingHeight"
+  />
 
   <template v-else>
     <!-- Hors du conteneur paginé, délibérément : l'aplat de saison va d'un bord à
@@ -282,7 +298,10 @@ onMounted(refresh)
        Masqué pendant une recherche, où la home cède la place aux résultats. -->
     <FourneeBanner v-if="fournee && !isSearching" :fournee="fournee" />
 
-    <div class="mx-auto max-w-[1280px] min-[1600px]:max-w-[1900px] px-4 py-9">
+    <div
+      class="mx-auto max-w-[1280px] min-[1600px]:max-w-[1900px] px-4 py-9"
+      :style="contentHeight"
+    >
       <!-- Titre et filtres sur une seule ligne, posés sur le filet noir : c'est la
          barre qui donne son échelle à toute la page. -->
       <div

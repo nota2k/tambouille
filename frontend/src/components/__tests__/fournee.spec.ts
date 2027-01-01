@@ -36,7 +36,7 @@ describe('FourneeBanner', () => {
     async (layout) => {
       const { wrapper } = await banner({ layout, mixes: mixes(3) })
       expect(slots(wrapper)).toEqual({ filled: 3, empty: 0 })
-      expect(wrapper.get('.fournee-swiper').attributes('style')).toContain('--fournee-colonnes: 3')
+      expect(wrapper.get('.fournee-swiper').attributes('style')).toContain('--fournee-columns: 3')
     },
   )
 
@@ -52,7 +52,7 @@ describe('FourneeBanner', () => {
     const { wrapper } = await banner({ layout, mixes: mixes(count) }, true)
     expect(slots(wrapper)).toEqual({ filled: count, empty })
     expect(wrapper.get('.fournee-swiper').attributes('style')).toContain(
-      `--fournee-colonnes: ${layout === 'large' ? 4 : 5}`,
+      `--fournee-columns: ${layout === 'large' ? 4 : 5}`,
     )
   })
 

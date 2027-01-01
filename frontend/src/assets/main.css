@@ -715,7 +715,7 @@ h6,
  *
  * Les pourcentages reprennent les `slidesPerView` de chaque gabarit, avec
  * `spaceBetween: 0` : 100/n. Ils doivent suivre les `breakpoints` déclarés
- * dans FourneeTall.vue et FourneeLarge.vue, qui posent `--fournee-colonnes` :
+ * dans FourneeTall.vue et FourneeLarge.vue, qui posent `--fournee-columns` :
  * le nombre de colonnes au plus large, selon les mix restants. Le style en
  * ligne de Swiper les emporte dès l'initialisation, donc ils ne décident de
  * rien après elle — ils n'ont à être justes que le temps de la première
@@ -763,13 +763,13 @@ h6,
 @media (min-width: 1024px) {
   /* large : 4, ou moins */
   .fournee-swiper--large .swiper-slide {
-    width: calc(100% / var(--fournee-colonnes, 4));
+    width: calc(100% / var(--fournee-columns, 4));
   }
 }
 
 @media (min-width: 1280px) {
   /* tall : 5, ou moins */
   .fournee-swiper--tall .swiper-slide {
-    width: calc(100% / var(--fournee-colonnes, 5));
+    width: calc(100% / var(--fournee-columns, 5));
   }
 }
