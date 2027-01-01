@@ -393,10 +393,10 @@ export function apiFieldErrors(error: unknown): Record<string, string>
 
 **Files:**
 - Create: `docs/adr/local/ADR-0003-livraison-par-version-seule.md`
-- Modify: `docs/adr/local/ADR-0001-validation-zod.md`, `docs/glossary.md`, `README.md`, `backend/README.md`, `docs/architecture/arc42/04-solution-strategy.md`, `05-building-block-view.md`, `07-deployment-view.md`, `10-quality-requirements.md`, `openspec/config.yaml`
+- Modify: `docs/glossary.md`, `README.md`, `backend/README.md`, `docs/architecture/arc42/04-solution-strategy.md`, `05-building-block-view.md`, `07-deployment-view.md`, `10-quality-requirements.md`, `openspec/config.yaml`
 
 - [ ] **Step 1: Écrire l'ADR-0003** au format de l'ADR-0002, qu'elle remplace (`supersedes: [local/ADR-0002]`), avec `status: proposed`. Décision : la production est une version, et rien d'autre ; une fournée se publie en base. Mêmes `traits`. L'acceptation revient aux mainteneurs.
-- [ ] **Step 2: Amender l'ADR-0001** : la phrase sur la relecture des fournées par `vitest` cède la place à la validation par zod. Passer `revision` à 2.
+- [ ] **Step 2: Laisser l'ADR-0001 telle quelle.** Une décision acceptée ne se réécrit pas. L'ADR-0003 relève la phrase périmée, sur la relecture des fournées par `vitest`, et dit que zod les valide.
 - [ ] **Step 3: Mettre la documentation à jour.** Glossaire : `fournée`, « une sélection éditoriale numérotée, à dates choisies » ; ajouter `administrator | administrateur`. README du backend : retirer `FOURNEES_DIR` des réglages à faire, ajouter la commande ci-dessous, avec `--revoke` pour retirer le droit. Préciser que `FOURNEES_DIR` reste dans le `.env` du serveur tant qu'un retour à la v0.6.0 ou avant est possible : l'ancien flux RSS la lit.
 
 ```

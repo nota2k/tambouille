@@ -15,8 +15,8 @@ on:
   # Toujours lancé depuis `main`. Choisir l'étiquette v0.6.0, ou une plus ancienne,
   # dans le sélecteur de GitHub emploie le workflow de l'époque. Relancer une
   # exécution de ces versions aussi. Il prend les fournées dans les fichiers de
-  # `main`, qui n'en a plus. L'archive envoyée est incomplète et le serveur la
-  # refuse : la production ne bouge pas.
+  # `main`, qui n'en a plus. S'il envoie une archive, elle est incomplète et le
+  # serveur la refuse : la production ne bouge pas.
   workflow_dispatch:
     inputs:
       ref:

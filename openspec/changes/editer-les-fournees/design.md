@@ -102,7 +102,8 @@ Un conflit de numéro rend 409. Une règle non tenue rend 400, avec le champ en 
 
 ### 5. L'accueil ne saute pas
 
-L'accueil demande la fournée en même temps que le menu. Tant qu'elle n'a pas répondu, il ne montre que la
+L'accueil demande la fournée avant le menu, sans attendre le code de la page : le document ouvre déjà la
+connexion à l'API, et la demande part avec la première navigation. Tant que la fournée n'a pas répondu, il ne montre que la
 navigation du site et un fond vide : ni titre, ni onglets, ni squelette, que le bandeau pousserait vers
 le bas. Puis tout s'installe d'un coup. Au bout d'une seconde et demie, ou en cas d'échec,
 la page s'affiche sans bandeau, et il n'apparaît plus pendant cette visite.
@@ -174,7 +175,7 @@ existant, et la façon de tester la migration.
 
 ## Risks / Trade-offs
 
-- [L'accueil dépend d'une réponse de plus] → demandée en parallèle du menu, bornée dans le temps, mesurée avant la fusion.
+- [L'accueil dépend d'une réponse de plus] → demandée avant le menu, bornée dans le temps, mesurée avant la fusion.
 - [L'historique git des fournées s'arrête] → la base est la seule source : aucune sauvegarde n'est décrite dans le dépôt. Son existence est à confirmer avant la mise en ligne.
 - [Un compte administrateur volé peut changer l'accueil] → portée limitée aux fournées, et droit retiré sans délai.
 

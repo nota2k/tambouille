@@ -85,6 +85,9 @@ attendre "étiquette d'un autre commit" ERREUR
 
 lancer "${POUSSEE[@]}" GITHUB_SHA="$ATTENTE" bash "$SCRIPT" a-deployer
 attendre "poussée sans étiquette" ERREUR
+# Un autre contrôle échoue aussi sans étiquette : c'est ce message qui doit sortir.
+grep -q "aucune version" "$T/erreur" ||
+  { echo "  ÉCHEC : poussée sans étiquette : reçu : $(cat "$T/erreur")"; echecs=$((echecs + 1)); }
 
 echo "cas : assemblage"
 bash "$SCRIPT" assembler "$V1" "$T/ancienne" > /dev/null 2>&1
