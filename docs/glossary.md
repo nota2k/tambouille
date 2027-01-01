@@ -10,14 +10,18 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 
 | english | french | avoid french | definition |
 | --- | --- | --- | --- |
-| mix | mix | | un enregistrement audio publié par un membre, avec sa page |
+| account | compte | | une personne inscrite sur Tambouille, avec son profil |
+| contributor | contributeur | | un compte qui a publié au moins un mix |
+| owner | titulaire | | le compte à qui appartient un mix ou une playlist |
+| member | membre | | une personne du forum ou du club, jamais un compte Tambouille |
+| mix | mix | | un enregistrement audio publié par un compte, avec sa page |
 | source | source | | l'adresse précise où paraissent des mix : une page, un compte ou un flux |
 | site | site | | le service qui héberge des sources, comme Mixcloud ou LYL Radio |
 | importer | importeur | | le code qui lit les sources d'un même site ou format |
-| playlist | playlist | | des mix réunis par un membre, avec leur page, leur flux et leurs abonnés |
+| playlist | playlist | | des mix réunis par un compte, avec leur page, leur flux et leurs abonnés |
 | daily menu | menu du jour | | les six mix que l'accueil tire au sort chaque jour |
 | batch | fournée | | une sélection éditoriale numérotée, écrite en fichier |
-| watch | veille | | les sources qu'un membre suit, et leur dernière sortie |
+| watch | veille | | les sources qu'un compte suit, et leur dernière sortie |
 | tracklist | tracklist | | la liste minutée des morceaux d'un mix |
 | member card | carte de membre | | le compte Keycloak du club, qui permet de se connecter |
 | doorbell | sonnette | | l'appel de n8n qui annonce un nouveau message sur le forum |
