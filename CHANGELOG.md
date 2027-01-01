@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.2](https://github.com/nota2k/tambouille/compare/v0.10.1...v0.10.2) (2027-01-01)
+
+
+### Corrections
+
+* **frontend:** garder les traits décoratifs dans la marge ([#138](https://github.com/nota2k/tambouille/issues/138)) ([0dfe3ff](https://github.com/nota2k/tambouille/commit/0dfe3ffae75ec25ac60a809d2079ef68bc2aa177))
+
 ## [0.10.1](https://github.com/nota2k/tambouille/compare/v0.10.0...v0.10.1) (2027-01-01)
 
 
