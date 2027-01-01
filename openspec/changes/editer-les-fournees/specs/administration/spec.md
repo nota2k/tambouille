@@ -23,6 +23,19 @@ d'administrer. Ce droit MUST être vérifié à chaque appel.
 - **WHEN** le droit d'un compte est retiré pendant sa session
 - **THEN** son appel suivant est refusé
 
+### Requirement: Gestion dans l'espace personnel
+
+La gestion des fournées MUST se trouver dans les réglages du compte, et MUST NOT y apparaître pour un
+compte sans le droit d'administrer.
+
+#### Scenario: Réglages d'un administrateur
+- **WHEN** un administrateur ouvre ses réglages
+- **THEN** il y trouve ses fournées, et peut ouvrir l'éditeur
+
+#### Scenario: Réglages d'un compte ordinaire
+- **WHEN** un compte sans le droit ouvre ses réglages
+- **THEN** aucune section ni requête ne concerne les fournées
+
 ### Requirement: Attribution du droit
 
 Le droit d'administrer MUST se donner et se retirer par une commande sur le serveur. Les routes

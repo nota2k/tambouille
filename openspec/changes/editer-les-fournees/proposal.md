@@ -1,6 +1,6 @@
 ---
 summary: >-
-  Les fournées passent en base. Un écran réservé à l'administration permet de les composer, de les voir
+  Les fournées passent en base. Une section des réglages, réservée aux administrateurs, permet de les composer, de les voir
   avant publication et de les publier sans déploiement.
 ---
 
@@ -35,7 +35,7 @@ Les points suivants ont été proposés, puis validés le même jour avec la maq
 ## What Changes
 
 - Un compte peut être administrateur. Ce droit se donne par une commande sur le serveur.
-- `/admin/fournees` liste les fournées, et ouvre un éditeur avec aperçu du vrai bandeau.
+- Une section « Fournées » des réglages, réservée aux administrateurs, les liste et ouvre un éditeur avec aperçu du vrai bandeau.
 - L'accueil et le flux RSS d'une fournée lisent la base. L'adresse du flux de la 20 ne change pas.
 - Les fichiers de fournée, leurs deux analyseurs et leur déploiement à part disparaissent.
 

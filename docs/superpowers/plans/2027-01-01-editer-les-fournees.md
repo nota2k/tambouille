@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**But :** composer, prévisualiser et publier une fournée depuis `/admin/fournees`, sans commit ni déploiement.
+**But :** composer, prévisualiser et publier une fournée depuis les réglages d'un administrateur, sans commit ni déploiement.
 
-**Architecture :** les fournées vivent dans deux tables, reprises des fichiers par la migration. Un module Nest `fournees` sert la fournée du jour au public et l'édition aux administrateurs. Le frontend perd ses fichiers markdown et gagne deux écrans, dont l'aperçu emploie le vrai bandeau.
+**Architecture :** les fournées vivent dans deux tables, reprises des fichiers par la migration. Un module Nest `fournees` sert la fournée du jour au public et l'édition aux administrateurs. Le frontend perd ses fichiers markdown et gagne une section des réglages et un éditeur, dont l'aperçu emploie le vrai bandeau.
 
 **Technique :** NestJS 12, Prisma 7, PostgreSQL 16, zod, Vue 3, Pinia, Tailwind 4, Vitest. Aucune dépendance nouvelle.
 
@@ -27,7 +27,7 @@
 - **Double clic sur « Enregistrer » ou « Publier » :** une seule requête, une seule fournée créée (tâche 7).
 - **Session expirée ou panne pendant l'enregistrement :** la saisie reste à l'écran, avec un message (tâche 7).
 - **Mix supprimé entre l'ouverture et l'enregistrement :** refus clair sur les mix, pas d'erreur 500 (tâche 3).
-- **Droit tout juste donné, session déjà ouverte :** `/admin/fournees` s'ouvre sans se reconnecter (tâche 6).
+- **Droit tout juste donné, session déjà ouverte :** l'éditeur s'ouvre sans se reconnecter (tâche 6).
 
 ## Préparation
 
@@ -288,12 +288,12 @@ export function useFournee(): { fournee: Ref<Fournee | null>; ready: Ref<boolean
 
 ---
 
-### Task 6: L'accès et la liste
+### Task 6: La section « Fournées » des réglages
 
 **Files:**
-- Create: `frontend/src/views/AdminFourneesView.vue`
-- Modify: `frontend/src/router/routes.ts`, `frontend/src/router/index.ts`, `frontend/src/components/NavBar.vue`, `frontend/src/types/index.ts`, `frontend/src/utils/fournee.ts`, `frontend/src/__tests__/harness.ts`, `frontend/public/robots.txt`
-- Test: `frontend/src/router/__tests__/guards.spec.ts`, `frontend/src/components/__tests__/NavBar.spec.ts`, `frontend/src/views/__tests__/adminFournees.spec.ts`, `frontend/src/utils/__tests__/fournee.spec.ts`
+- Create: `frontend/src/components/SettingsFournees.vue`, `frontend/src/views/FourneeEditView.vue` (ébauche, remplacée en tâche 7)
+- Modify: `frontend/src/router/routes.ts`, `frontend/src/router/index.ts`, `frontend/src/views/SettingsView.vue`, `frontend/src/types/index.ts`, `frontend/src/utils/fournee.ts`, `frontend/src/__tests__/harness.ts`
+- Test: `frontend/src/router/__tests__/guards.spec.ts`, `frontend/src/views/__tests__/SettingsView.spec.ts`, `frontend/src/utils/__tests__/fournee.spec.ts`
 
 **Interfaces:**
 - Consumes: `GET /admin/fournees` (tâche 3).
@@ -311,26 +311,26 @@ export function statusLabel(f: Pick<AdminFournee, 'status' | 'startsOn' | 'endsO
 // harness.ts : anAccount() porte isAdmin: false ; aFournee(over?: Partial<AdminFournee>): AdminFournee
 ```
 
-  Routes : `admin-fournees` (`/admin/fournees`), `admin-fournee-new` (`/admin/fournees/nouvelle`), `admin-fournee` (`/admin/fournees/:id`), dans cet ordre, `meta: { requiresAuth: true, requiresAdmin: true }`. `/admin` redirige vers la première.
+  Routes : `fournee-new` (`/settings/fournees/nouvelle`) puis `fournee-edit` (`/settings/fournees/:id`), `meta: { requiresAuth: true, requiresAdmin: true }`. `/settings/fournees` redirige vers `/settings#fournees`, l'ancre de la section.
 
 - [ ] **Step 1: Écrire les tests.**
   - Gardes : sans session, `login` ; compte ordinaire, `not-found` ; administrateur, la page. Compte mémorisé sans droit alors que `GET /auth/me` rend `isAdmin: true` : la page s'ouvre.
-  - Menus ordinateur et téléphone : « Administration » pour un administrateur seulement.
+  - Réglages d'un compte ordinaire : pas de section « Fournées », et aucun appel à `/admin/fournees`. Administrateur : la section est là, juste après le profil. Droit perdu en cours de visite (`auth.user.isAdmin` devient faux) : elle disparaît.
   - `statusLabel` : `Brouillon`, `En veille`, `Publiée · programmée`, `Publiée · en ligne` (le dernier jour compris), `Publiée · terminée`.
-  - Liste : numéro, titre (`Sans titre` s'il est vide), dates (`Sans dates`), état, lien vers l'édition, bouton « Nouvelle fournée ». Liste vide : « Aucune fournée pour l'instant. » Réponse 403 : la page introuvable. Panne : message et bouton « Réessayer ».
-- [ ] **Step 2: Les voir échouer.** `npm test -- guards NavBar adminFournees utils/__tests__/fournee`
-- [ ] **Step 3: Implémenter.** La garde relit le compte par `fetchCurrentUser()` avant de refuser. Présentation : la liste de la maquette, avec les classes `tb-*` existantes. `useSeo({ noindex: true })`, et `Disallow: /admin` dans `robots.txt`.
+  - Liste : numéro, titre (`Sans titre` s'il est vide), dates (`Sans dates`), état, lien vers l'édition, bouton « Nouvelle fournée ». Liste vide : « Aucune fournée pour l'instant. » Réponse 403 : la section disparaît. Panne : message et bouton « Réessayer ».
+- [ ] **Step 2: Les voir échouer.** `npm test -- guards SettingsView utils/__tests__/fournee`
+- [ ] **Step 3: Implémenter.** La garde relit le compte par `fetchCurrentUser()` avant de refuser. Présentation : la liste de la maquette, avec les classes `tb-*` existantes. La section est un composant chargé à la demande, pour un administrateur seulement. `robots.txt` écarte déjà tout `/settings`.
 - [ ] **Step 4: Les voir passer.** Même commande.
-- [ ] **Step 5: Commit** `feat(fournées): lister les fournées dans l'administration`
+- [ ] **Step 5: Commit** `feat(fournées): lister les fournées dans les réglages des administrateurs`
 
 ---
 
 ### Task 7: L'éditeur
 
 **Files:**
-- Create: `frontend/src/views/AdminFourneeEditView.vue`, `frontend/src/components/FourneeMixPicker.vue`, `frontend/src/components/FourneePreview.vue`
-- Modify: `frontend/src/utils/fournee.ts`, `frontend/src/utils/apiError.ts`
-- Test: `frontend/src/views/__tests__/adminFourneeEdit.spec.ts`, `frontend/src/utils/__tests__/fournee.spec.ts`, `frontend/src/utils/__tests__/apiError.spec.ts`
+- Create: `frontend/src/components/FourneeMixPicker.vue`, `frontend/src/components/FourneePreview.vue`
+- Modify: `frontend/src/views/FourneeEditView.vue` (l'ébauche de la tâche 6), `frontend/src/utils/fournee.ts`, `frontend/src/utils/apiError.ts`
+- Test: `frontend/src/views/__tests__/FourneeEditView.spec.ts`, `frontend/src/utils/__tests__/fournee.spec.ts`, `frontend/src/utils/__tests__/apiError.spec.ts`
 
 **Interfaces:**
 - Consumes: routes d'administration (tâche 3), `FourneeBanner` avec `preview` (tâche 5), `AdminFournee`, `statusLabel`, `parisToday` (tâche 6).
@@ -349,7 +349,7 @@ export function apiFieldErrors(error: unknown): Record<string, string>
 
 - [ ] **Step 1: Tester les fonctions.** `publicationErrors` : mêmes règles et mêmes phrases que le tableau de la tâche 3, et `color : exemple : #2D5FA8` pour une couleur invalide. `overlapping` : bornes comprises, sans elle-même ni les brouillons. `apiFieldErrors` : un tableau, un texte seul, une panne sans corps.
 - [ ] **Step 2: Tester l'écran.**
-  - Nouvelle : numéro proposé, le plus grand plus un ; « Choisie par » vaut le nom affiché du compte ; rien n'est créé avant « Enregistrer », qui envoie `POST` puis ouvre `/admin/fournees/<id>`.
+  - Nouvelle : numéro proposé, le plus grand plus un ; « Choisie par » vaut le nom affiché du compte ; rien n'est créé avant « Enregistrer », qui envoie `POST` puis ouvre `/settings/fournees/<id>`.
   - Changer titre, couleur ou ordre change l'aperçu sans aucun appel d'écriture.
   - Mix : la recherche appelle `GET /mixes` avec `q` ; un mix déjà choisi n'est plus proposé ; monter, descendre, retirer ; « 3 mix sur 5 » ; passer de `tall` à `large` garde cinq mix et affiche « 5 mix sur 4 ».
   - « Publier » un brouillon incomplet : erreurs sous les champs, aucun appel. Complet : `PATCH` puis `POST …/publish`, dans cet ordre. Avec un début à venir, le bouton dit « Programmer ».
@@ -359,8 +359,8 @@ export function apiFieldErrors(error: unknown): Record<string, string>
   - Réponse 409 : message sous le numéro. Réponse 401 ou panne : message, et la saisie reste intacte.
   - Fournée en ligne à trois mix sur quatre : l'écran signale le mix manquant.
   - Quitter après une saisie appelle `confirm` ; refuser garde la page ; après enregistrement, pas de question. « Supprimer » demande aussi confirmation.
-- [ ] **Step 3: Les voir échouer.** `npm test -- adminFourneeEdit fournee apiError`
-- [ ] **Step 4: Implémenter** selon la maquette : formulaire à gauche, aperçu collant à droite, « Voir en grand », actions en haut. L'aperçu rend le bandeau dans un bloc `inert` de 1280 px réduit par `transform: scale()` à la largeur de la colonne ; sous `lg`, il suit le formulaire à sa largeur naturelle. Textes d'attente : « Titre de la fournée », « Période », « Le texte d'intention. » Sortie gardée par `onBeforeRouteLeave` et `beforeunload`.
+- [ ] **Step 3: Les voir échouer.** `npm test -- FourneeEditView fournee apiError`
+- [ ] **Step 4: Implémenter** selon la maquette : formulaire à gauche, aperçu collant à droite, « Voir en grand », actions en haut, retour par « ← Réglages » vers `/settings#fournees`. Appeler `forgetFournee()` après chaque écriture réussie, pour que l'accueil suive aussitôt. L'aperçu rend le bandeau dans un bloc `inert` de 1280 px réduit par `transform: scale()` à la largeur de la colonne ; sous `lg`, il suit le formulaire à sa largeur naturelle. Textes d'attente : « Titre de la fournée », « Période », « Le texte d'intention. » Sortie gardée par `onBeforeRouteLeave` et `beforeunload`.
 - [ ] **Step 5: Les voir passer**, puis `npm run type-check`.
 - [ ] **Step 6: Essayer dans le navigateur**, à 1400, 1024 et 375 px, avec l'API locale : créer, programmer, mettre en veille, republier, supprimer un brouillon. Attendu : aucun débordement horizontal, aperçu identique au bandeau de l'accueil.
 - [ ] **Step 7: Commit** `feat(fournées): composer une fournée avec son aperçu`

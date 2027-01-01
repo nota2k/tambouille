@@ -12,7 +12,7 @@ Le détail de chaque tâche est dans `docs/superpowers/plans/2027-01-01-editer-l
 ## 2. Site
 
 - [ ] 2.1 Demander la fournée du jour à l'API, sans faire sauter l'accueil ; vérifier la réponse lente et la panne
-- [ ] 2.2 Ouvrir `/admin/fournees` aux administrateurs ; vérifier la liste et les refus
+- [ ] 2.2 Ajouter la section « Fournées » aux réglages des administrateurs ; vérifier la liste, et son absence pour les autres
 - [ ] 2.3 Ajouter l'éditeur et son aperçu ; vérifier par test et au navigateur, sur ordinateur et téléphone
 
 ## 3. Livraison et documentation

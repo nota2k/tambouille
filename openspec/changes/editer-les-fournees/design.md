@@ -44,7 +44,7 @@ La base a été choisie parce que les comptes et les mix suivront.
 droit retiré cesse aussitôt, sans attendre la fin du jeton. Sans session, la réponse est 401 ; sans le
 droit, 403.
 
-`GET /auth/me` rend `isAdmin`, pour afficher le lien « Administration » dans le menu du compte. Le site
+`GET /auth/me` rend `isAdmin`, pour afficher la section « Fournées » dans les réglages du compte. Le site
 ne fait que masquer : c'est l'API qui protège. Un compte sans droit voit la page introuvable.
 
 Un script, `set-admin`, donne ou retire le droit à un compte. En production, il se lance par `node` sur
@@ -116,13 +116,13 @@ actuel et dans les mêmes conditions :
 ### 6. L'éditeur
 
 ```text
-/admin/fournees
+/settings, section « Fournées », pour un administrateur seulement
   [ Nouvelle fournée ]
   N°21  Sous la neige     Brouillon                       Modifier
   N°20  I want WANT !     Publiée · terminée le 12 déc.   Modifier
 
-/admin/fournees/:id
-  ← Fournées   Fournée n°21  [Brouillon]      Supprimer  [Enregistrer]  [Publier]
+/settings/fournees/:id
+  ← Réglages   Fournée n°21  [Brouillon]      Supprimer  [Enregistrer]  [Publier]
   ───────────────────────────────────────────────────────────────────────────────
   Le propos                     Aperçu                          Voir en grand
    numéro, choisie par,         ┌──────────────────────────────────────────┐
@@ -136,6 +136,7 @@ actuel et dans les mêmes conditions :
    du, au, période affichée
 ```
 
+- La gestion des fournées vit dans l'espace personnel, sans écran d'administration à part (demandé le 1er janvier 2027, après la maquette). Un autre compte ne voit ni la section ni l'éditeur.
 - L'aperçu emploie `FourneeBanner` et suit la saisie, sans enregistrer. Un champ vide y laisse un texte d'attente.
 - L'aperçu reste visible à droite pendant la saisie. « Voir en grand » le passe en pleine largeur. Sur téléphone, il suit le formulaire.
 - Les actions restent en haut de l'écran. Une fournée publiée propose « Mettre en veille » au lieu de « Publier », et une fournée en veille « Republier ».
