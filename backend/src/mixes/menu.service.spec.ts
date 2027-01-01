@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../common/upload.utils', () => ({ deleteFromR2: vi.fn() }));
 
 import type { PrismaService } from '../prisma/prisma.service';
-import { MenuService, parisDay } from './menu.service';
+import { parisDay } from '../common/paris-day';
+import { MenuService } from './menu.service';
 
 describe('parisDay', () => {
   it.each([
