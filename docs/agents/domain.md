@@ -10,7 +10,7 @@ Ce que les skills lisent avant d'explorer le code. Le dépôt n'a qu'un contexte
 | architecture | `docs/architecture/` |
 | comportement attendu | `openspec/specs/` |
 
-Lire les ADR qui touchent la zone de travail. Ne pas créer de `GLOSSARY.md` à la racine.
+Lire les ADR qui touchent la zone de travail. Ne créer ni `CONTEXT.md` ni `GLOSSARY.md` à la racine.
 
 ## Le glossaire
 
