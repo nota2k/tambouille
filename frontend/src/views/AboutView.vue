@@ -138,8 +138,8 @@ useSeo({
     <h2 class="mt-12 font-display text-2xl font-bold">Le compte</h2>
     <p class="mt-3 leading-relaxed">
       Écouter ne demande rien. Un compte sert à déposer, commenter, mettre en favori, faire des
-      playlists et s'abonner. On peut le créer avec une adresse et un mot de passe, avec Google, ou
-      avec la carte de membre du club.
+      playlists et suivre des comptes. On peut le créer avec une adresse et un mot de passe, avec
+      Google, ou avec la carte de membre du club.
     </p>
 
     <div class="mt-12 flex flex-wrap gap-4 border-t-2 border-tambouille-rule pt-8">

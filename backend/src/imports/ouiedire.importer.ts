@@ -202,7 +202,7 @@ export class OuiedireImporter implements SourceImporter {
       // but carries no audio, so "no such show" and "page we cannot read" are
       // the same observation from here.
       throw new NotFoundException(
-        'Cette page Ouïedire ne correspond à aucune émission lisible',
+        'Cette page Ouïedire ne correspond à aucun épisode lisible',
       );
     }
 
