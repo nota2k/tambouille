@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePlayerStore } from '@/stores/player'
-import { mediaSrcset, mediaUrl } from '@/utils/media'
+import { coverSrc, mediaSrcset } from '@/utils/media'
 import CoverImage from '@/components/CoverImage.vue'
 import { formatDuration } from '@/utils/time'
 import { mixRoute } from '@/utils/routes'
@@ -40,15 +40,7 @@ function play(event: Event) {
     :class="isCurrent ? 'bg-tambouille-accent-wash' : 'hover:bg-tambouille-surface-hover'"
   >
     <div class="relative h-16 w-16 shrink-0 overflow-hidden bg-tambouille-surface-hover">
-      <CoverImage :src="mediaUrl(mix.coverUrl)" :srcset="mediaSrcset(mix.coverUrl)" sizes="64px">
-        <template #vide>
-          <div class="flex h-full w-full items-center justify-center text-tambouille-faint">
-            <svg viewBox="0 0 24 24" class="h-6 w-6 fill-current">
-              <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z" />
-            </svg>
-          </div>
-        </template>
-      </CoverImage>
+      <CoverImage :src="coverSrc(mix.coverUrl)" :srcset="mediaSrcset(mix.coverUrl)" sizes="64px" />
 
       <!-- Le bouton couvre la pochette entière plutôt que de s'y poser dans un
            coin : à cette taille, une pastille de 44 px n'en laisserait presque

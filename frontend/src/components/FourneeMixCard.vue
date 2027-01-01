@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { usePlayerStore } from '@/stores/player'
-import { mediaSrcset, mediaUrl } from '@/utils/media'
+import { coverSrc, mediaSrcset } from '@/utils/media'
 import { mixRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
 import { formatDuration } from '@/utils/time'
@@ -74,9 +74,9 @@ const inkHover = computed(() => `color-mix(in srgb, ${props.zone.ink} 75%, trans
       tabindex="-1"
     >
       <!-- Duotone : l'aplat clair donne la teinte, la pochette n'apporte que sa
-           luminance. Sans pochette il ne reste que l'aplat. -->
+           luminance. L'image de remplacement suit la même règle. -->
       <CoverImage
-        :src="mediaUrl(mix.coverUrl)"
+        :src="coverSrc(mix.coverUrl)"
         :srcset="mediaSrcset(mix.coverUrl)"
         sizes="(min-width: 1280px) 20vw, (min-width: 800px) 34vw, (min-width: 450px) 67vw, 100vw"
         :priority="priority"

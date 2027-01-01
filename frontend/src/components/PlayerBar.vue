@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { usePlayerStore } from '@/stores/player'
 import { mixRoute } from '@/utils/routes'
 import { apiClient } from '@/api/client'
-import { mediaUrl } from '@/utils/media'
+import { coverSrc, mediaUrl } from '@/utils/media'
 import { formatTime } from '@/utils/time'
 import { loadMixcloudWidgetApi, mixcloudIframeSrc, type MixcloudWidget } from '@/utils/mixcloud'
 import {
@@ -653,14 +653,12 @@ function onEnded() {
            ferait que prendre la largeur qui manque au titre. -->
       <template v-if="!enCadre">
         <img
-          v-if="playerStore.currentMix.coverUrl"
-          :src="mediaUrl(playerStore.currentMix.coverUrl)"
+          :src="coverSrc(playerStore.currentMix.coverUrl)"
           loading="lazy"
           decoding="async"
           class="h-12 w-12 shrink-0 rounded-none object-cover"
           alt=""
         />
-        <div v-else class="h-12 w-12 shrink-0 rounded-none bg-neutral-700"></div>
       </template>
 
       <!--

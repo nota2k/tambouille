@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayerStore } from '@/stores/player'
-import { feedUrl, mediaSrcset, mediaUrl } from '@/utils/media'
+import { coverSrc, feedUrl, mediaSrcset, mediaUrl } from '@/utils/media'
 import { mixRoute, playlistRoute } from '@/utils/routes'
 import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
@@ -546,7 +546,7 @@ onMounted(refresh)
                      mis en avant a deux liens vers le même mix, la pochette et
                      le titre, et chacun doit répondre pour lui seul. -->
                   <CoverImage
-                    :src="mediaUrl(featuredMix.coverUrl)"
+                    :src="coverSrc(featuredMix.coverUrl)"
                     :srcset="mediaSrcset(featuredMix.coverUrl)"
                     sizes="(min-width: 640px) 380px, 100vw"
                     priority

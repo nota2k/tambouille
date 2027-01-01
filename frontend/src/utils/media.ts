@@ -1,3 +1,5 @@
+import placeholder from '@/assets/img/placeholder.png'
+
 const RAW_MEDIA_BASE_URL = import.meta.env.VITE_R2_PUBLIC_URL as string | undefined
 
 if (!RAW_MEDIA_BASE_URL) {
@@ -17,6 +19,11 @@ export function mediaUrl(path: string | null | undefined): string | undefined {
   if (!path) return undefined
   if (path.startsWith('/uploads/')) return `${API_BASE_URL}${path}`
   return `${MEDIA_BASE_URL}/${path}`
+}
+
+/** La pochette d'un mix, ou l'image de remplacement de Tambouille s'il n'en a pas. */
+export function coverSrc(path: string | null | undefined): string {
+  return mediaUrl(path) ?? placeholder
 }
 
 /**

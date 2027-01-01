@@ -81,16 +81,23 @@ describe('les cartes de mix', () => {
 })
 
 describe('CoverImage', () => {
-  it('montre l’emplacement vide sans image, puis charge celle qui arrive', async () => {
-    const { wrapper } = await render(CoverImage, { slots: { vide: 'rien' } })
-    expect(wrapper.text()).toBe('rien')
-
-    await wrapper.setProps({ src: 'https://media.test/a.webp', priority: true })
+  it('charge l’image tout de suite quand elle est prioritaire, et suit celle qui la remplace', async () => {
+    const { wrapper } = await render(CoverImage, {
+      props: { src: 'https://media.test/a.webp', priority: true },
+    })
     const img = wrapper.get('img')
     expect(img.attributes('loading')).toBe('eager')
     await img.trigger('load')
     await img.trigger('error')
-    expect(wrapper.text()).toBe('')
+    await wrapper.setProps({ src: 'https://media.test/b.webp' })
+    expect(img.attributes('src')).toBe('https://media.test/b.webp')
+  })
+
+  it('une carte sans pochette montre l’image de remplacement, sans srcset', async () => {
+    const { wrapper } = await render(MixGrid, { props: { mixes: [aMix({ coverUrl: null })] } })
+    const img = wrapper.get('img')
+    expect(img.attributes('src')).toContain('placeholder')
+    expect(img.attributes('srcset')).toBeUndefined()
   })
 })
 

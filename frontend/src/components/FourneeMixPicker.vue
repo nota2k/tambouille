@@ -3,7 +3,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { apiClient } from '@/api/client'
 import { mixCredit } from '@/composables/useMixCredit'
 import type { Mix, MixListResponse } from '@/types'
-import { mediaUrl } from '@/utils/media'
+import { coverSrc } from '@/utils/media'
 import FormField from './FormField.vue'
 
 /** Les mix d'une fournée, dans l'ordre du bandeau : chercher, ranger, retirer. */
@@ -119,14 +119,12 @@ async function remove(index: number) {
       >
         <span class="w-5 shrink-0 text-sm tabular-nums text-tambouille-muted">{{ index + 1 }}</span>
         <img
-          v-if="mix.coverUrl"
-          :src="mediaUrl(mix.coverUrl)"
+          :src="coverSrc(mix.coverUrl)"
           loading="lazy"
           decoding="async"
           class="h-11 w-11 shrink-0 object-cover"
           alt=""
         />
-        <span v-else class="h-11 w-11 shrink-0 bg-tambouille-surface-hover"></span>
         <span class="min-w-0 flex-1">
           <span class="line-clamp-2 leading-tight font-bold break-words">{{ mix.title }}</span>
           <span class="block truncate text-xs text-tambouille-muted">{{
