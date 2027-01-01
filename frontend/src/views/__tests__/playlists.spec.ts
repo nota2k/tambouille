@@ -15,7 +15,7 @@ import {
   useHarness,
 } from '@/__tests__/harness'
 import PlaylistSelect from '@/components/PlaylistSelect.vue'
-import type { Playlist } from '@/types'
+import type { Mix, Playlist } from '@/types'
 import AboutView from '../AboutView.vue'
 import DiscoverView from '../DiscoverView.vue'
 import EditPlaylistView from '../EditPlaylistView.vue'
@@ -60,6 +60,25 @@ describe('PlaylistDetailView', () => {
     expect(jsonLd()).toMatchObject({ '@type': 'PodcastSeries' })
     await click('Suivant')
     expect(api.last(MIXES).params).toMatchObject({ page: 2 })
+  })
+
+  it('continue la lecture sur la page suivante', async () => {
+    const { wrapper, player } = await open()
+    await wrapper.get('[aria-label="Lire ce mix"]').trigger('click')
+    player.queue = []
+    await player.prepareNext()
+    expect(api.last(MIXES).params).toMatchObject({ page: 2, limit: 25 })
+  })
+
+  it('tient pour finie une liste dont la page suivante n’apporte rien', async () => {
+    const played = aMix({ id: 'm1' })
+    api.on('GET /mixes/random', { mix: aMix({ id: 'hasard' }) })
+    const { player } = await open()
+    const more = vi.fn<() => Promise<Mix[]>>().mockResolvedValue([played])
+    player.play(played, { mixes: [played], more })
+    await player.prepareNext()
+    expect(more).toHaveBeenCalledOnce()
+    expect(player.nextMix?.id).toBe('hasard')
   })
 
   it('décrit une sélection et ses morceaux aux moteurs', async () => {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, onBeforeUnmount } from 'vue'
-import { usePlayerStore } from '@/stores/player'
+import { usePlayerStore, type Suite } from '@/stores/player'
 import type { Mix } from '@/types'
 
-const props = defineProps<{ mix: Mix; barCount?: number }>()
+const props = defineProps<{ mix: Mix; barCount?: number; suite?: Suite }>()
 const playerStore = usePlayerStore()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const containerRef = ref<HTMLDivElement | null>(null)
@@ -168,7 +168,7 @@ function onSeek(event: MouseEvent) {
   const dur = playerStore.duration || props.mix.durationSec
   if (!dur) return
   const seconds = ratio * dur
-  playerStore.playAt(props.mix, seconds)
+  playerStore.playAt(props.mix, seconds, props.suite)
 }
 
 function onToggle(event: Event) {
@@ -177,7 +177,7 @@ function onToggle(event: Event) {
   if (isThisMixPlaying.value) {
     playerStore.toggle()
   } else {
-    playerStore.play(props.mix)
+    playerStore.play(props.mix, props.suite)
   }
 }
 </script>

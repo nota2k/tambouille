@@ -1,4 +1,5 @@
 import { apiClient } from '@/api/client'
+import type { Suite } from '@/stores/player'
 import type {
   Mix,
   MixListResponse,
@@ -44,6 +45,17 @@ export const MIX_PAR_REQUETE = 50
 export async function fetchPlaylistMixes(id: string, params: Page) {
   const { data } = await apiClient.get<MixListResponse>(`/playlists/${id}/mixes`, { params })
   return data
+}
+
+/** De quoi continuer la lecture après les mix affichés, page après page. */
+export function playlistSuite(id: string, mixes: Mix[], page: number, limit: number): Suite {
+  return {
+    mixes,
+    more: async (step) => {
+      const { items } = await fetchPlaylistMixes(id, { page: page + step + 1, limit })
+      return items.length ? items : null
+    },
+  }
 }
 
 /** Tous ses mix, pour en changer l'ordre : la place d'un mix se dit parmi tous les autres. */

@@ -127,6 +127,7 @@ describe('PlayerBar, un mix hébergé', () => {
     expect(player.currentTime).toBe(120)
 
     await audio.trigger('ended')
+    await flushPromises()
     expect(player.isPlaying).toBe(false)
   })
 
@@ -189,6 +190,7 @@ describe('PlayerBar, un mix hébergé', () => {
     player.play(mix)
     await flushPromises()
     await wrapper.get('audio').trigger('error')
+    await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain(message)
     expect(player.isPlaying).toBe(false)
   })
@@ -365,5 +367,103 @@ describe('PlayerBar, un mix SoundCloud', () => {
     player.play(SOUNDCLOUD)
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('Le lecteur SoundCloud')
+  })
+})
+
+describe('PlayerBar, l’enchaînement', () => {
+  const NEXT = aMix({ id: 'm2', title: 'Le suivant', audioUrl: 'audio/m2.mp3' })
+  const noGesture = () =>
+    Object.defineProperty(navigator, 'userActivation', {
+      value: { isActive: false },
+      configurable: true,
+    })
+
+  beforeEach(() => {
+    api.on('POST /mixes/m2/play', {})
+  })
+
+  it('annonce le suivant et y passe d’un clic', async () => {
+    const { wrapper, player } = await render(PlayerBar)
+    player.play(HOSTED, { mixes: [HOSTED, NEXT] })
+    await flushPromises()
+    expect(wrapper.get('[data-test="a-suivre"]').text()).toBe('À suivre : Le suivant')
+
+    await wrapper.get('[aria-label="Mix suivant : Le suivant"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('audio').attributes('src')).toContain('m2.mp3')
+    expect(wrapper.find('[data-test="a-suivre"]').exists()).toBe(false)
+  })
+
+  it('tire la suite au hasard dès que le dernier mix connu commence', async () => {
+    api.on('GET /mixes/random', { mix: NEXT })
+    const { wrapper, player } = await render(PlayerBar)
+    player.play(HOSTED)
+    await flushPromises()
+    expect(player.nextMix?.id).toBe('m2')
+    await wrapper.get('audio').trigger('ended')
+    await flushPromises()
+    expect(player).toMatchObject({ currentMix: { id: 'm2' }, isPlaying: true })
+  })
+
+  it('passe de l’audio à Mixcloud puis à SoundCloud sans nouveau clic', async () => {
+    const mixcloud = fakeMixcloud()
+    const soundcloud = fakeSoundcloud()
+    const { wrapper, player } = await render(PlayerBar)
+    player.play(HOSTED, { mixes: [HOSTED, MIXCLOUD, SOUNDCLOUD, NEXT] })
+    await flushPromises()
+    noGesture()
+
+    await wrapper.get('audio').trigger('ended')
+    await flushPromises()
+    expect(mixcloud.widget.play).toHaveBeenCalled()
+
+    // Mixcloud annonce une pause juste avant la fin.
+    await mixcloud.fire('play')
+    await mixcloud.fire('pause')
+    await mixcloud.fire('ended')
+    expect(soundcloud.raw.play).toHaveBeenCalled()
+
+    await soundcloud.fire('play')
+    await soundcloud.fire('finish')
+    expect(wrapper.get('audio').attributes('src')).toContain('m2.mp3')
+    expect(player.isPlaying).toBe(true)
+  })
+
+  it('passe un mix illisible et le nomme', async () => {
+    const { wrapper, player } = await render(PlayerBar)
+    player.play(HOSTED, { mixes: [HOSTED, NEXT] })
+    await flushPromises()
+    await wrapper.get('audio').trigger('error')
+    await flushPromises()
+    expect(player).toMatchObject({ currentMix: { id: 'm2' }, isPlaying: true })
+    expect(wrapper.get('[role="status"]').text()).toContain('Fond de casserole')
+  })
+
+  it('renonce après cinq mix illisibles de suite', async () => {
+    const many = Array.from({ length: 8 }, (_, i) => aMix({ id: `x${i}`, audioUrl: null }))
+    const { wrapper, player } = await render(PlayerBar)
+    player.play(many[0]!, { mixes: many })
+    await flushPromises()
+    expect(player).toMatchObject({ currentMix: { id: 'x5' }, isPlaying: false })
+    expect(wrapper.get('[role="alert"]').text()).toContain('pas de source audio')
+  })
+
+  it('se remet en pause quand le navigateur refuse un départ sans clic', async () => {
+    vi.useFakeTimers()
+    try {
+      const { wrapper, player } = await render(PlayerBar)
+      player.play(HOSTED, { mixes: [HOSTED, NEXT, MIXCLOUD] })
+      await flushPromises()
+      await wrapper.get('audio').trigger('ended')
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(29_000)
+      expect(player.isPlaying).toBe(true)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(player.isPlaying).toBe(false)
+      await wrapper.get('[aria-label="Lecture"]').trigger('click')
+      expect(player).toMatchObject({ currentMix: { id: 'm2' }, isPlaying: true })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

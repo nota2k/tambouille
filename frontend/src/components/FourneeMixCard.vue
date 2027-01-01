@@ -12,6 +12,8 @@ import type { Mix } from '@/types'
 const props = defineProps<{
   mix: Mix
   zone: FourneeZone
+  /** Tous les mix de la fournée, pour que la lecture y continue. */
+  suite: Mix[]
   layout?: 'large' | 'tall'
   /**
    * Vrai pour les cartes visibles dès l'arrivée : leur pochette part sans
@@ -115,7 +117,7 @@ const inkHover = computed(() => `color-mix(in srgb, ${props.zone.ink} 75%, trans
           ? { backgroundColor: zone.season, color: zone.inkOnSeason }
           : { border: `2px solid ${ink}`, color: ink }
       "
-      @click="playerStore.play(mix)"
+      @click="playerStore.play(mix, { mixes: suite })"
     >
       {{ isPlaying ? 'En lecture' : 'Lire' }}
     </button>

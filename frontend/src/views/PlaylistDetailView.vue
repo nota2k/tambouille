@@ -21,6 +21,7 @@ import {
   fetchPlaylist,
   fetchPlaylistAt,
   fetchPlaylistMixes,
+  playlistSuite,
   removeMixFromPlaylist,
 } from '@/utils/playlists'
 import { playlistEditRoute, playlistRoute } from '@/utils/routes'
@@ -42,6 +43,9 @@ const ordering = ref(false)
 const adding = ref(false)
 
 const isOwner = computed(() => !!playlist.value && authStore.user?.id === playlist.value.userId)
+const suite = computed(() =>
+  playlist.value ? playlistSuite(playlist.value.id, mixes.value, page.value, PAR_PAGE) : undefined,
+)
 const byDate = computed(() => playlist.value?.order === 'date')
 
 async function loadMixes(id: string) {
@@ -286,7 +290,12 @@ watch(
           </div>
           <ul>
             <li v-for="mix in mixes" :key="mix.id" class="flex items-center gap-2">
-              <MixListItem :mix="mix" :show-published="byDate" class="min-w-0 flex-1" />
+              <MixListItem
+                :mix="mix"
+                :show-published="byDate"
+                :suite="suite"
+                class="min-w-0 flex-1"
+              />
               <button
                 v-if="isOwner"
                 type="button"

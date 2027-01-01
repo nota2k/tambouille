@@ -613,7 +613,9 @@ onMounted(refresh)
                   </p>
 
                   <div class="mt-auto flex flex-wrap items-center gap-4">
-                    <button class="tb-btn" @click="playerStore.play(featuredMix)">Écouter</button>
+                    <button class="tb-btn" @click="playerStore.play(featuredMix, { mixes: menu })">
+                      Écouter
+                    </button>
                     <!-- Les trois mêmes commandes qu'ailleurs, à la suite du
                        bouton principal — l'ordre de la page d'un mix. -->
                     <div class="flex items-center gap-3">
@@ -640,7 +642,12 @@ onMounted(refresh)
 
             <section v-if="restOfMenu.length" class="pt-8">
               <p class="tb-eyebrow">Au menu aujourd'hui</p>
-              <MixListItem v-for="mix in restOfMenu" :key="mix.id" :mix="mix" />
+              <MixListItem
+                v-for="mix in restOfMenu"
+                :key="mix.id"
+                :mix="mix"
+                :suite="{ mixes: menu }"
+              />
             </section>
 
             <p v-if="menuLoaded && !menu.length" class="py-10 text-center text-tambouille-muted">

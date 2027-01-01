@@ -27,6 +27,9 @@ la source les donne, et laisse le choix de copier l'audio ou de le laisser chez
 elle. Une source déjà importée est refusée, avec un lien vers le mix existant.
 
 **Écouter** — lecteur persistant en bas de page, qui survit aux navigations.
+Le son ne s'arrête pas entre deux mix : la lecture continue dans le menu, la
+playlist ou la fournée, puis avec des mix tirés au hasard. Chez un hôte, elle
+s'arrête à la fin de la playlist ou du mix intégré.
 Trois moteurs derrière la même barre : `<audio>` pour les fichiers adressables,
 les widgets Mixcloud et SoundCloud pour le reste. Forme d'onde cliquable,
 tracklist minutée, et commentaires accrochés à un instant du mix — le minutage
