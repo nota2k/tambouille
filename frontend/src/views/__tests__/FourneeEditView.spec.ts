@@ -15,6 +15,12 @@ import {
 import FourneePreview from '@/components/FourneePreview.vue'
 import { useFournee } from '@/composables/useFournee'
 import type { AdminFournee } from '@/types'
+import {
+  couvrirLaPage,
+  reinitialiserPourTest,
+  useTransitionDePage,
+} from '@/composables/useTransitionDePage'
+import { positionDeDefilement } from '@/router/scroll'
 import FourneeEditView from '../FourneeEditView.vue'
 
 useHarness()
@@ -54,10 +60,12 @@ beforeEach(() => {
 async function mountAt(at: string) {
   const view = await render(FourneeEditView, { as: admin, at, asPage: true })
   const { wrapper, router } = view
-  // La même vue sert les deux adresses, comme dans l'application.
+  // La même vue sert les deux adresses, comme dans l'application. L'autre seulement :
+  // remplacer la route ouverte ferait prendre un changement de fournée pour une sortie.
+  const isNew = at.endsWith('/nouvelle')
   router.addRoute({
-    path: '/settings/fournees/:id',
-    name: 'fournee-edit',
+    path: isNew ? '/settings/fournees/:id' : '/settings/fournees/nouvelle',
+    name: isNew ? 'fournee-edit' : 'fournee-new',
     component: FourneeEditView,
   })
   const field = (name: string) =>
@@ -675,5 +683,179 @@ describe('FourneeEditView et l’accueil', () => {
     const { click } = await open({ status: 'published' })
     await click('Mettre en veille')
     expect(await homeAsks()).toBe(1)
+  })
+})
+
+describe('FourneeEditView, d’une fournée à l’autre dans l’historique', () => {
+  const B = '/settings/fournees/fo2'
+  const SAVE_B = 'PATCH /admin/fournees/fo2'
+
+  async function openA() {
+    const second = aFournee({ id: 'fo2', number: 22, title: 'La seconde' })
+    const view = await open({}, [n20(), second])
+    api.on('GET /admin/fournees/fo2', second).on(SAVE_B, second)
+    const go = async (to: string) => {
+      await view.router.push(to)
+      await flushPromises()
+    }
+    return { ...view, go }
+  }
+
+  it('garde l’adresse et la saisie quand on refuse de la perdre', async () => {
+    const { go, type, field, route } = await openA()
+    await type('title', 'Pas fini')
+    confirm.mockReturnValue(false)
+    await go(B)
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(route().params.id).toBe('fo1')
+    expect(field('title').element.value).toBe('Pas fini')
+  })
+
+  it('charge l’autre une fois la perte acceptée, et n’enregistre plus qu’elle', async () => {
+    const { go, type, field, route, click, wrapper } = await openA()
+    await type('title', 'Abandonné')
+    await go(B)
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(route().params.id).toBe('fo2')
+    expect(field('title').element.value).toBe('La seconde')
+    expect(wrapper.text()).not.toContain('Modifications non enregistrées')
+
+    await type('title', 'Corrigée')
+    await click('Enregistrer')
+    expect(api.to(SAVE)).toHaveLength(0)
+    expect(api.last(SAVE_B).body).toMatchObject({ number: 22, title: 'Corrigée' })
+  })
+
+  it('ne demande rien sans saisie', async () => {
+    const { go, field } = await openA()
+    await go(B)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(field('title').element.value).toBe('La seconde')
+  })
+
+  it('passe d’une fournée à une nouvelle, et retour', async () => {
+    const { go, field, type, route } = await openA()
+    await go('/settings/fournees/nouvelle')
+    expect(field('title').element.value).toBe('')
+    expect(field('number').element.value).toBe('23')
+    await type('title', 'Nouvelle')
+    confirm.mockReturnValue(false)
+    await go(B)
+    expect(route().name).toBe('fournee-new')
+    confirm.mockReturnValue(true)
+    await go(B)
+    expect(field('title').element.value).toBe('La seconde')
+  })
+
+  it('quitte aussi, sans charger autre chose, une fournée tout juste créée', async () => {
+    const { router, click, field } = await openNew()
+    await click('Enregistrer')
+    api.on('GET /admin/fournees/fo2', aFournee({ id: 'fo2', title: 'La seconde' }))
+    await router.push(B)
+    await flushPromises()
+    expect(field('title').element.value).toBe('La seconde')
+  })
+})
+
+describe('FourneeEditView, les reprises de relecture', () => {
+  it('garde le dernier numéro valide dans l’avertissement de dates', async () => {
+    const { wrapper, type } = await open({ startsOn: '2026-11-14' }, [n20()])
+    await type('number', '')
+    const text = wrapper.get('[data-overlap]').text()
+    expect(text).not.toContain('NaN')
+    expect(text).toContain('Les dates de la n°21')
+    expect(text).toMatch(/montrera la n°21\.$/)
+  })
+
+  it('ne se dit pas nouvelle quand elle se charge, ou n’y arrive pas', async () => {
+    const answer = deferred<unknown>()
+    api.on(LIST, () => answer.promise).on(ONE, aFournee())
+    await mountAt('/settings/fournees/fo1')
+    expect(document.title).toBe('Fournée — Tambouille')
+    answer.resolve(failure(500))
+    await flushPromises()
+    expect(document.title).toBe('Fournée — Tambouille')
+  })
+
+  it('dit son numéro une fois chargée, et « Nouvelle fournée » avant la création', async () => {
+    await open()
+    expect(document.title).toBe('Fournée n°21 — Tambouille')
+    await openNew()
+    expect(document.title).toBe('Nouvelle fournée — Tambouille')
+  })
+
+  it('ne ramène pas qui a accepté de partir, même avant la fin de la navigation', async () => {
+    const { router, route, button, type } = await openNew()
+    const answer = deferred<unknown>()
+    const slow = deferred<void>()
+    api.on(CREATE, () => answer.promise)
+    await type('title', 'Partie')
+    void button('Enregistrer').trigger('click')
+    await flushPromises()
+    // La page suivante se charge encore quand la création répond.
+    router.beforeEach(async (to) => {
+      if (to.name === 'settings') await slow.promise
+    })
+    const leaving = router.push('/settings')
+    await flushPromises()
+    answer.resolve(aFournee())
+    await flushPromises()
+    slow.resolve()
+    await leaving
+    expect(route().name).toBe('settings')
+  })
+
+  it('prend quand même son adresse si la sortie, acceptée, n’a pas abouti', async () => {
+    const { router, route, button, type } = await openNew()
+    const answer = deferred<unknown>()
+    api.on(CREATE, () => answer.promise)
+    await type('title', 'Restée')
+    void button('Enregistrer').trigger('click')
+    await flushPromises()
+    const release = router.beforeEach(() => false)
+    await router.push('/settings')
+    release()
+    answer.resolve(aFournee())
+    await flushPromises()
+    expect(route().fullPath).toBe('/settings/fournees/fo1')
+  })
+
+  it('ne tait que sa propre navigation, même quand elle échoue', async () => {
+    const { router, click } = await openNew()
+    const release = router.beforeEach(() => false)
+    await click('Enregistrer')
+    release()
+
+    reinitialiserPourTest()
+    couvrirLaPage()
+    expect(useTransitionDePage().visible.value).toBe(true)
+    reinitialiserPourTest()
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    await positionDeDefilement({ hash: '' }, { hash: '' }, null)
+    expect(scrollTo).toHaveBeenCalled()
+  })
+
+  it('cesse d’observer l’aperçu en partant', async () => {
+    const observed: Element[][] = []
+    const stopped: Element[][] = []
+    class Observer {
+      targets: Element[] = []
+      observe(el: Element) {
+        if (!this.targets.length) observed.push(this.targets)
+        this.targets.push(el)
+      }
+      unobserve() {}
+      disconnect() {
+        stopped.push(this.targets)
+      }
+    }
+    vi.stubGlobal('ResizeObserver', Observer)
+    const { click, preview } = await open()
+    const content = preview().get('[inert]').element
+    const ours = observed.find((targets) => targets.includes(content))
+    expect(ours).toBeDefined()
+    expect(stopped).not.toContain(ours)
+    await click('← Réglages')
+    expect(stopped).toContain(ours)
   })
 })

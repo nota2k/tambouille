@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useLastValid } from '@/composables/useLastValid'
 import type { Fournee } from '@/types'
 import { isFourneeNumber, isHexColor, type FourneeDraft } from '@/utils/fournee'
 import FourneeBanner from './FourneeBanner.vue'
@@ -14,16 +15,8 @@ const props = defineProps<{ draft: FourneeDraft }>()
 const WIDTH = 1280
 
 // Une valeur en cours de frappe n'est pas encore une couleur, ni un numéro.
-const color = ref('#ff2d6f')
-const number = ref(1)
-watch(
-  () => [props.draft.color, props.draft.number] as const,
-  ([newColor, newNumber]) => {
-    if (isHexColor(newColor)) color.value = newColor
-    if (isFourneeNumber(newNumber)) number.value = newNumber
-  },
-  { immediate: true },
-)
+const color = useLastValid(() => props.draft.color, isHexColor, '#ff2d6f')
+const number = useLastValid(() => props.draft.number, isFourneeNumber, 1)
 
 const fournee = computed<Fournee>(() => {
   const { layout, title, period, curator, intro, inverted, mixes } = props.draft

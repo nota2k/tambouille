@@ -150,9 +150,12 @@ let navigationSilencieuse = false
  * Un drapeau à usage unique plutôt qu'un paramètre de `couvrirLaPage` : c'est
  * le routeur qui appelle `couvrirLaPage`, pas la vue, et la vue est la seule à
  * savoir que sa navigation est cosmétique.
+ *
+ * `false` y renonce, quand cette navigation n'a pas abouti : la suivante ne doit
+ * pas en hériter.
  */
-export function taireLeProchainVoile() {
-  navigationSilencieuse = true
+export function taireLeProchainVoile(taire = true) {
+  navigationSilencieuse = taire
 }
 
 /**

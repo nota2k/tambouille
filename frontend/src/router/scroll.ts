@@ -81,9 +81,12 @@ let keepNext = false
 /**
  * Laisse la page où elle est à la prochaine navigation : l'adresse change, mais
  * pas l'écran. Le pendant de `taireLeProchainVoile`, pour la même raison.
+ *
+ * `false` y renonce, quand cette navigation n'a pas abouti : la suivante ne doit
+ * pas en hériter.
  */
-export function keepNextScroll(): void {
-  keepNext = true
+export function keepNextScroll(keep = true): void {
+  keepNext = keep
 }
 
 export async function positionDeDefilement(
