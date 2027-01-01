@@ -279,6 +279,12 @@ describe('les champs du formulaire de dépôt', () => {
   })
 })
 
+/** jsdom ne met rien en page : la largeur utile y vaut toujours zéro. */
+function setWindowWidth(width: number) {
+  vi.stubGlobal('innerWidth', width)
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
+}
+
 describe('le décor', () => {
   it('EcoutezAilleurs coupe la lecture avant de partir ailleurs', async () => {
     const { wrapper, player } = await render(EcoutezAilleurs)
@@ -302,6 +308,7 @@ describe('le décor', () => {
 
   it('TraitsLateraux suit le défilement, sauf si le mouvement est réduit', async () => {
     const media = setMatchMedia(false)
+    setWindowWidth(1456)
     vi.stubGlobal('scrollY', 100)
     const { wrapper } = await render(TraitsLateraux)
     const shift = () => wrapper.get('img').element.parentElement!.parentElement!.style.transform
@@ -312,5 +319,17 @@ describe('le décor', () => {
     onPreference({ matches: true })
     await flushPromises()
     expect(shift()).not.toContain('-35px')
+  })
+
+  it('TraitsLateraux s’efface quand la marge est trop étroite', async () => {
+    setMatchMedia(false)
+    setWindowWidth(1456)
+    const { wrapper } = await render(TraitsLateraux)
+    expect(wrapper.findAll('img')).toHaveLength(20)
+
+    setWindowWidth(1300)
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(wrapper.findAll('img')).toHaveLength(0)
   })
 })
