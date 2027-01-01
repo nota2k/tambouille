@@ -52,6 +52,12 @@
        l'image qui décide du Largest Contentful Paint. L'URL suit celle du
        bucket, Vite substituant la variable au build. -->
   <link rel="preconnect" href="%VITE_R2_PUBLIC_URL%">
+  <!-- L'accueil attend la fournée de l'API pour s'afficher. En production elle
+       est sur une autre origine : la connexion s'ouvre ici, avant que le code ne
+       la demande. `crossorigin`, car la requête part en mode CORS sans cookie ;
+       sans lui, une seconde connexion serait ouverte. Une adresse relative ou
+       absente désigne le site lui-même, déjà connecté : sans effet. -->
+  <link rel="preconnect" href="%VITE_API_BASE_URL%" crossorigin>
   <!-- Google Tag Manager -->
   <script>(function (w, d, s, l, i) {
       w[l] = w[l] || []; w[l].push({

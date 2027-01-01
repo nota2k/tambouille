@@ -1,6 +1,14 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { anAccount, api, failure, render, setMatchMedia, useHarness } from '@/__tests__/harness'
+import {
+  anAccount,
+  api,
+  deferred,
+  failure,
+  render,
+  setMatchMedia,
+  useHarness,
+} from '@/__tests__/harness'
 import App from '@/App.vue'
 import TraitsLateraux from '@/components/TraitsLateraux.vue'
 import { reinitialiserPourTest, useTransitionDePage } from '@/composables/useTransitionDePage'
@@ -149,5 +157,63 @@ describe('App', () => {
     await expect
       .poll(() => document.querySelector('#app main')?.textContent, { timeout: 5000 })
       .toContain('Un endroit pour déposer des mix')
+  })
+})
+
+describe('la fournée demandée en avance', () => {
+  /** Un routeur neuf : seule la première navigation de la visite est concernée. */
+  async function arrive(path: string, user?: ReturnType<typeof anAccount>) {
+    vi.resetModules()
+    const harness = await import('@/__tests__/harness')
+    const { createPinia, setActivePinia } = await import('pinia')
+    const { useAuthStore } = await import('@/stores/auth')
+    const { default: fresh } = await import('../index')
+    setActivePinia(createPinia())
+    if (user) useAuthStore().setSession({ accessToken: 'jeton', user })
+    const asked = () => harness.api.to('GET /fournees/current').length
+    return { router: fresh, asked, arrival: fresh.push(path) }
+  }
+
+  it.each(['/', '/?q=', '/#menu'])('part avant que l’accueil ne soit chargé : %s', async (path) => {
+    const view = deferred<{ default: object }>()
+    vi.doMock('@/views/DiscoverView.vue', () => view.promise)
+    const { router, asked, arrival } = await arrive(path)
+    await expect.poll(asked).toBe(1)
+    expect(router.currentRoute.value.matched).toHaveLength(0)
+    view.resolve({ default: { template: '<div />' } })
+    await arrival
+    vi.doUnmock('@/views/DiscoverView.vue')
+    expect(router.currentRoute.value.name).toBe('discover')
+    expect(asked()).toBe(1)
+  })
+
+  it.each([
+    ['une recherche', '/?q=dub', undefined],
+    ['une autre page', '/a-propos', undefined],
+    ['un compte encore sans pseudo', '/', anAccount({ username: null })],
+  ])('ne part pas pour %s', async (_case, path, user) => {
+    const { asked, arrival } = await arrive(path, user)
+    await arrival
+    expect(asked()).toBe(0)
+  })
+
+  it('ne part pas en revenant à l’accueil : la page la demande elle-même', async () => {
+    const { router, asked, arrival } = await arrive('/a-propos')
+    await arrival
+    await router.push('/')
+    expect(asked()).toBe(0)
+  })
+
+  it('n’est demandée qu’une fois par l’application entière', async () => {
+    vi.resetModules()
+    const harness = await import('@/__tests__/harness')
+    harness.api.on('GET /fournees/current', { fournee: harness.aFournee() })
+    document.body.innerHTML = '<div id="app"></div>'
+    window.history.replaceState(null, '', '/')
+    await import('@/main')
+    await expect
+      .poll(() => document.querySelector('#app main')?.textContent, { timeout: 5000 })
+      .toContain('Sous la neige')
+    expect(harness.api.to('GET /fournees/current')).toHaveLength(1)
   })
 })

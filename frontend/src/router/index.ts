@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { askFourneeEarly } from '@/composables/useFournee'
 import { resetSeo } from '@/composables/useSeo'
 import { couvrirLaPage } from '@/composables/useTransitionDePage'
 import { positionDeDefilement } from './scroll'
@@ -66,6 +67,15 @@ router.beforeEach(async (to) => {
       hash: to.hash,
     }
   }
+})
+
+/**
+ * La visite s'ouvre sur l'accueil : sa fournée est demandée tout de suite, sans
+ * attendre le code de la page. Après les autres gardes, qui peuvent mener
+ * ailleurs. Une recherche ne montre pas de bandeau : elle n'a rien à avancer.
+ */
+router.beforeEach((to, from) => {
+  if (from === START_LOCATION && to.name === 'discover' && !to.query.q) askFourneeEarly()
 })
 
 /**

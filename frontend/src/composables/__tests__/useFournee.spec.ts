@@ -2,7 +2,13 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { aFournee, anAccount, api, deferred, failure, useHarness } from '@/__tests__/harness'
 import { useAuthStore } from '@/stores/auth'
-import { FOURNEE_MEMORY_MS, FOURNEE_TIMEOUT_MS, forgetFournee, useFournee } from '../useFournee'
+import {
+  askFourneeEarly,
+  FOURNEE_MEMORY_MS,
+  FOURNEE_TIMEOUT_MS,
+  forgetFournee,
+  useFournee,
+} from '../useFournee'
 
 useHarness()
 
@@ -175,5 +181,84 @@ describe('useFournee, au retour sur l’accueil', () => {
     await flushPromises()
     useAuthStore().setSession({ accessToken: 'jeton', user: anAccount() })
     expect(start().ready.value).toBe(false)
+  })
+})
+
+describe('useFournee, après une demande faite en avance', () => {
+  const asked = () => api.to('GET /fournees/current').length
+
+  it('reprend la demande en route, sans la refaire', async () => {
+    const answer = hold()
+    askFourneeEarly()
+    const { fournee, ready } = start()
+    await flushPromises()
+    expect(ready.value).toBe(false)
+    answer.resolve({ fournee: aFournee() })
+    await flushPromises()
+    expect(fournee.value?.number).toBe(21)
+    expect(asked()).toBe(1)
+  })
+
+  it.each([
+    ['la fournée', { fournee: aFournee() }, 21],
+    ['une panne', failure(500), undefined],
+  ])('n’attend pas quand %s est déjà connue', async (_case, reply, number) => {
+    api.on('GET /fournees/current', reply)
+    askFourneeEarly()
+    await flushPromises()
+    const { fournee, ready } = start()
+    expect(ready.value).toBe(true)
+    expect(fournee.value?.number).toBe(number)
+    await flushPromises()
+    expect(asked()).toBe(1)
+  })
+
+  it('compte le délai depuis l’attente de la page, et ignore la réponse ensuite', async () => {
+    vi.useFakeTimers()
+    const answer = hold()
+    askFourneeEarly()
+    await vi.advanceTimersByTimeAsync(FOURNEE_TIMEOUT_MS)
+    const { ready } = start()
+    await vi.advanceTimersByTimeAsync(FOURNEE_TIMEOUT_MS - 1)
+    expect(ready.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(ready.value).toBe(true)
+    answer.resolve({ fournee: aFournee() })
+    await flushPromises()
+    expect(start().fournee.value).toBeNull()
+    expect(asked()).toBe(1)
+  })
+
+  it('redemande une fois la réponse périmée', async () => {
+    vi.useFakeTimers()
+    api.on('GET /fournees/current', { fournee: aFournee() })
+    askFourneeEarly()
+    await flushPromises()
+    vi.advanceTimersByTime(FOURNEE_MEMORY_MS)
+    expect(start().ready.value).toBe(false)
+    await flushPromises()
+    expect(asked()).toBe(2)
+  })
+
+  it.each([
+    ['une modification', () => forgetFournee()],
+    [
+      'un changement de session',
+      () => useAuthStore().setSession({ accessToken: 'jeton', user: anAccount() }),
+    ],
+  ])('ne reprend pas la demande après %s', async (_case, change) => {
+    const before = hold()
+    askFourneeEarly()
+    await flushPromises()
+    change()
+    const after = hold()
+    const { fournee, ready } = start()
+    before.resolve({ fournee: aFournee({ number: 20 }) })
+    await flushPromises()
+    expect(ready.value).toBe(false)
+    after.resolve({ fournee: aFournee() })
+    await flushPromises()
+    expect(fournee.value?.number).toBe(21)
+    expect(asked()).toBe(2)
   })
 })

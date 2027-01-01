@@ -26,9 +26,13 @@ let memory: Outcome | null = null
 /** Change à chaque oubli, pour écarter les réponses demandées avant lui. */
 let generation = 0
 
+/** Une demande partie avant la page, tant que personne ne l'a reprise. */
+let early: { answer: Promise<Fournee | null>; session: string | null } | null = null
+
 /** À appeler quand une fournée vient de changer : l'accueil la redemandera. */
 export function forgetFournee(): void {
   memory = null
+  early = null
   generation++
 }
 
@@ -58,6 +62,36 @@ function readFournee(body: unknown): Fournee | null {
   return readable ? (fournee as unknown as Fournee) : null
 }
 
+/** La fournée du jour. Une panne vaut une absence : l'accueil se passe de bandeau. */
+function ask(): Promise<Fournee | null> {
+  return apiClient.get<unknown>('/fournees/current').then(
+    ({ data }) => readFournee(data),
+    () => null,
+  )
+}
+
+/**
+ * Demande la fournée pendant que le code de l'accueil se charge encore : son
+ * bandeau n'attend alors que le reste de la réponse. `useFournee` la reprend.
+ */
+export function askFourneeEarly(): void {
+  const request = { answer: ask(), session: useAuthStore().accessToken }
+  early = request
+  void request.answer.then((fournee) => {
+    // Reprise par la page, qui en décide, ou oubliée depuis.
+    if (early !== request) return
+    early = null
+    memory = { fournee, at: Date.now(), session: request.session }
+  })
+}
+
+/** La demande partie en avance, si elle est de cette session. Elle ne sert qu'une fois. */
+function takeEarly(session: string | null): Promise<Fournee | null> | null {
+  const request = early
+  early = null
+  return request?.session === session ? request.answer : null
+}
+
 /**
  * La fournée du jour, et le moment où l'on sait s'il y en a une.
  *
@@ -67,6 +101,9 @@ function readFournee(body: unknown): Fournee | null {
  * La première issue l'emporte : réponse, panne ou délai. Une réponse tardive ne
  * change plus rien, sans quoi elle ferait sauter une page déjà lue. L'issue est
  * retenue quelques minutes, en mémoire seulement.
+ *
+ * Le délai court depuis l'attente de la page, même si la demande est partie
+ * avant : sur une connexion lente, le code peut mettre plus longtemps que lui.
  */
 export function useFournee(): { fournee: Ref<Fournee | null>; ready: Ref<boolean> } {
   const session = useAuthStore().accessToken
@@ -95,10 +132,7 @@ export function useFournee(): { fournee: Ref<Fournee | null>; ready: Ref<boolean
   onUnmounted(() => clearTimeout(timer))
 
   // Dès le `setup`, sans attendre le montage : chaque milliseconde compte ici.
-  apiClient.get<unknown>('/fournees/current').then(
-    ({ data }) => receive(readFournee(data)),
-    () => receive(null),
-  )
+  void (takeEarly(session) ?? ask()).then(receive)
 
   return { fournee, ready }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, ref } from 'vue'
+import { defineAsyncComponent, h, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { apiClient } from '@/api/client'
@@ -22,7 +22,17 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 // Chargée à part : seuls les administrateurs la voient.
-const SettingsFournees = defineAsyncComponent(() => import('@/components/SettingsFournees.vue'))
+const SettingsFournees = defineAsyncComponent({
+  loader: () => import('@/components/SettingsFournees.vue'),
+  // Une coupure, ou une version publiée entre-temps : sans cela, il ne resterait
+  // que le titre. Recharger règle les deux.
+  errorComponent: () =>
+    h(
+      'p',
+      { class: 'text-sm text-red-500' },
+      "La section n'a pas pu être chargée. Recharge la page pour réessayer.",
+    ),
+})
 
 // Tenu ici et non déduit du compte relu : si celui-ci se disait encore
 // administrateur, la section reviendrait redemander la liste, sans fin.
