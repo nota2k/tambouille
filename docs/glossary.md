@@ -22,6 +22,9 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 | daily menu | menu du jour | | les six mix que l'accueil tire au sort chaque jour |
 | batch | fournée | | une sélection éditoriale numérotée, écrite en fichier |
 | watch | veille | | les sources qu'un compte suit, et leur dernière sortie |
+| follow | suivre | | garder un compte, une playlist ou une source à l'œil depuis Tambouille |
+| follower | abonné | | un compte qui suit un autre compte ou une playlist |
+| subscribe | s'abonner | | ajouter un flux RSS à une application de podcast, sans compte |
 | tracklist | tracklist | | la liste minutée des morceaux d'un mix |
 | member card | carte de membre | | le compte Keycloak du club, qui permet de se connecter |
 | doorbell | sonnette | | l'appel de n8n qui annonce un nouveau message sur le forum |
