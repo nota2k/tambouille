@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.7.0](https://github.com/nota2k/tambouille/compare/v0.6.0...v0.7.0) (2027-01-01)
+
+
+### Nouveautés
+
+* **auth:** réserver des routes aux comptes administrateurs ([5aedc47](https://github.com/nota2k/tambouille/commit/5aedc47e39635855056d9313f467e640bfbeb86e))
+* **deploy:** ne plus livrer les fournées à part ([fbfc16d](https://github.com/nota2k/tambouille/commit/fbfc16d03208c661fe7e0c1cbbe2b1c7899037d2))
+* **flux:** lire les fournées en base ([8a2a58d](https://github.com/nota2k/tambouille/commit/8a2a58dce9a3e2481b6a1cf5ade0be17e2d72616))
+* **fournées:** composer et publier les fournées depuis les réglages ([6ce4ac9](https://github.com/nota2k/tambouille/commit/6ce4ac9c0fbfab7c98daff1d3f7e09af5b1ab428))
+* **fournées:** composer et publier une fournée par l'API ([b45cd85](https://github.com/nota2k/tambouille/commit/b45cd85eeb173d19b87778d0f86d34d221fd8f12))
+* **fournées:** composer une fournée avec son aperçu ([ce0568c](https://github.com/nota2k/tambouille/commit/ce0568cc35871d565228d1893336788de05fa624))
+* **fournées:** lister les fournées dans les réglages des administrateurs ([f2f89e7](https://github.com/nota2k/tambouille/commit/f2f89e71bcd0f96c227d9ea1a54b6d2e0225b3b3))
+* **fournées:** ranger les fournées en base et reprendre les 18, 19 et 20 ([ed78d6f](https://github.com/nota2k/tambouille/commit/ed78d6f7abd38287869baff5ff4ad98895bedc0d))
+* **frontend:** demander la fournée du jour à l'API ([def6e2e](https://github.com/nota2k/tambouille/commit/def6e2e2210c8364683bf23ed6a53941e9dc62c1))
+
+
+### Corrections
+
+* **flux:** répondre 404 sur un numéro de fournée impossible ([efbddce](https://github.com/nota2k/tambouille/commit/efbddcec05569a3450f7382e1369f02785b96a91))
+* **fournées:** ne plus interbloquer la suppression d'un mix cité ([d1f2387](https://github.com/nota2k/tambouille/commit/d1f23879797eb1746fb8cbb22b3263a321368180))
+* **fournées:** ouvrir la bonne fournée en sautant dans l'historique ([f4dec3e](https://github.com/nota2k/tambouille/commit/f4dec3e0d31488b8e468fa1f6e74c74a4fb04665))
+* **frontend:** ne plus sauter en rechargeant l'accueil à mi-page ([c437dd9](https://github.com/nota2k/tambouille/commit/c437dd9bdd73533ba6d4f7be6a5a240d5c7d0940))
+* **frontend:** retrouver le défilement au retour sur l'accueil ([2bf7f54](https://github.com/nota2k/tambouille/commit/2bf7f5475163f418b0a16d5f50600de23e8ba071))
+
+
+### Performances
+
+* **accueil:** demander la fournée avant de charger la page ([bb29e62](https://github.com/nota2k/tambouille/commit/bb29e62d7bbcec15faf2985ea2b52871c4b94e60))
+
 ## [0.6.0](https://github.com/nota2k/tambouille/compare/v0.5.0...v0.6.0) (2027-01-01)
 
 
