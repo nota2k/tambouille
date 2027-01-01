@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/nota2k/tambouille/compare/v0.7.0...v0.8.0) (2027-01-01)
+
+
+### Nouveautés
+
+* **pochettes:** montrer une image de remplacement aux mix sans pochette ([#128](https://github.com/nota2k/tambouille/issues/128)) ([43e1b5f](https://github.com/nota2k/tambouille/commit/43e1b5f39997f017e565ca97809c6a58cadb6de2))
+
 ## [0.7.0](https://github.com/nota2k/tambouille/compare/v0.6.0...v0.7.0) (2027-01-01)
 
 
