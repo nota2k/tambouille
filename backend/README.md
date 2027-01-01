@@ -32,15 +32,16 @@ chaque mise à jour. Il faut le droit d'écriture sur le dépôt.
 
 ```
 push sur main ──▶ backend · frontend · e2e          les trois vérifications
-                    │
+                  construire                        en même temps, pour une version :
+                    │                                 assemble (deploy/version.sh), construit
+                    │                                 les deux paquets, garde l'archive
                     ▼  needs
               release              tient la proposition de version,
                     │              crée l'étiquette si elle est fusionnée
                     ▼  si une version est créée, ou par Run workflow
               deploy
                     │
-     assemble la version (deploy/version.sh)
-     construit les deux paquets sur le runner
+     reprend l'archive de `construire`, y écrit version.txt
                     │
      tar czf - (artefacts + deploy/plesk-deploy.sh)
                     │

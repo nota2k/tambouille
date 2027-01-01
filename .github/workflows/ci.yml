@@ -238,6 +238,62 @@ jobs:
         env:
           DATABASE_URL: postgresql://tambouille:tambouille@localhost:5432/tambouille?schema=public
 
+  # Construit ce que `deploy` enverra, en même temps que les vérifications : une
+  # version n'attend donc pas sa construction après les tests. Aucun secret ici, et
+  # les scripts npm ne tournent plus à côté de la clé du serveur.
+  construire:
+    name: construire
+    needs: cible
+    if: needs.cible.outputs.version == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      archive: ${{ steps.archive.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          # Ce que ce job construit part en production : aucun cache, même implicite (ADR-0030).
+          package-manager-cache: false
+
+      - name: Installer npm 12
+        run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
+
+      # Vide sur une poussée : c'est alors le commit poussé, et `deploy` vérifie que
+      # l'étiquette désigne bien celui-là.
+      - name: Assembler la version
+        env:
+          SHA: ${{ needs.cible.outputs.sha || github.sha }}
+        run: bash deploy/version.sh assembler "$SHA" "$RUNNER_TEMP/version"
+
+      - name: Construire le backend
+        run: cd "$RUNNER_TEMP/version/backend" && npm ci && npm run build
+
+      - name: Construire le frontend
+        run: cd "$RUNNER_TEMP/version/frontend" && npm ci && npm run build
+
+      # Une archive tar et non les dossiers : `upload-artifact` écarte les fichiers
+      # cachés, dont le `.htaccess` du site.
+      - name: Archiver
+        run: |
+          set -euo pipefail
+          bash deploy/version.sh contenu "$RUNNER_TEMP/version" > "$RUNNER_TEMP/contenu"
+          tar czf "$RUNNER_TEMP/version.tar.gz" -C "$RUNNER_TEMP/version" -T "$RUNNER_TEMP/contenu"
+
+      - id: archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: version
+          path: ${{ runner.temp }}/version.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
   # Tient à jour la proposition de version et, quand elle vient d'être fusionnée,
   # crée l'étiquette. Dans ce workflow et non à part : une étiquette créée avec le
   # jeton de GitHub Actions ne déclenche aucun autre workflow.
@@ -287,9 +343,9 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   deploy:
     name: deploy
-    needs: [cible, backend, frontend, e2e, release]
+    needs: [cible, backend, frontend, e2e, construire, release]
     if: >-
-      !cancelled() && (
+      !cancelled() && needs.construire.result == 'success' && (
         (github.event_name == 'workflow_dispatch' &&
           needs.backend.result == 'success' &&
           needs.frontend.result == 'success' &&
@@ -308,17 +364,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          # Ce job lit des secrets : aucun cache, même implicite (ADR-0030).
-          package-manager-cache: false
-
-      - name: Installer npm 12
-        run: npm install -g "npm@$NPM_VERSION" # zizmor: ignore[adhoc-packages] version exacte, npm ne peut pas venir du verrou
 
       - name: Choisir la version
         id: version
@@ -329,29 +375,25 @@ jobs:
           CHOIX_NOM: ${{ needs.cible.outputs.nom }}
         run: bash deploy/version.sh a-deployer >> "$GITHUB_OUTPUT"
 
-      - name: Assembler la version
-        env:
-          SHA: ${{ steps.version.outputs.sha }}
-          NOM: ${{ steps.version.outputs.nom }}
-        run: |
-          bash deploy/version.sh assembler "$SHA" "$RUNNER_TEMP/version"
-          echo "Déploiement de $NOM ($SHA)" >> "$GITHUB_STEP_SUMMARY"
+      # Par identifiant et non par nom : c'est l'archive de `construire`, et aucune autre.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.construire.outputs.archive }}
+          path: ${{ runner.temp }}/archive
+          merge-multiple: true
 
-      - name: Construire le backend
-        run: cd "$RUNNER_TEMP/version/backend" && npm ci && npm run build
-
-      - name: Construire le frontend
+      - name: Déballer et nommer la version
         env:
           SHA: ${{ steps.version.outputs.sha }}
           NOM: ${{ steps.version.outputs.nom }}
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/version/frontend"
-          npm ci
-          npm run build
+          mkdir "$RUNNER_TEMP/version"
+          tar xzf "$RUNNER_TEMP/archive/version.tar.gz" -C "$RUNNER_TEMP/version"
           # Servi à la racine du site : il dit quel commit tourne, et la dernière
           # étape le relit.
-          echo "$SHA $NOM" > dist/version.txt
+          echo "$SHA $NOM" > "$RUNNER_TEMP/version/frontend/dist/version.txt"
+          echo "Déploiement de $NOM ($SHA)" >> "$GITHUB_STEP_SUMMARY"
 
       # ── Envoi ────────────────────────────────────────────────────────────
       #
