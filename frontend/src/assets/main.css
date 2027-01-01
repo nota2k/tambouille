@@ -715,10 +715,11 @@ h6,
  *
  * Les pourcentages reprennent les `slidesPerView` de chaque gabarit, avec
  * `spaceBetween: 0` : 100/n. Ils doivent suivre les `breakpoints` déclarés
- * dans FourneeTall.vue et FourneeLarge.vue. Le style en ligne de Swiper les
- * emporte dès l'initialisation, donc ils ne décident de rien après elle — ils
- * n'ont à être justes que le temps de la première peinture, et c'est
- * précisément là que ça se joue.
+ * dans FourneeTall.vue et FourneeLarge.vue, qui posent `--fournee-colonnes` :
+ * le nombre de colonnes au plus large, selon les mix restants. Le style en
+ * ligne de Swiper les emporte dès l'initialisation, donc ils ne décident de
+ * rien après elle — ils n'ont à être justes que le temps de la première
+ * peinture, et c'est précisément là que ça se joue.
  */
 .fournee-swiper .swiper-slide {
   width: 100%;
@@ -730,14 +731,9 @@ h6,
  * La diapo est en `display: flex` (règle ci-dessus) : la carte y est un élément
  * flex, donc sa largeur suit son contenu. Les vraies cartes ne s'en sortaient
  * que par accident — leurs titres débordent, puis `flex-shrink` les ramène à la
- * largeur de la diapo. Une carte fantôme n'a rien qui déborde, ses enfants
- * étant tous en pourcentage : elle mesurait zéro, sa pochette en `aspect-3/2`
- * réservait donc zéro de haut, et les cinq cartes se réduisaient à leur filet
- * vertical.
- *
- * La bande gagnait ainsi ~170 px à l'arrivée des mix. Ce que le bandeau est en
- * `min-h-[80vh] justify-center` transformait en déplacement des DEUX côtés : le
- * contenu déjà lisible remontait de la moitié de ce qui venait de pousser.
+ * largeur de la diapo. Un emplacement vide (`FourneeMixSkeleton`) n'a rien qui
+ * déborde, ses enfants étant tous en pourcentage : il mesurait zéro, sa
+ * pochette en `aspect-3/2` aussi, et il n'en restait que le filet vertical.
  *
  * Accessoirement, cela répare un défaut latent : un mix au titre très court
  * donnait une carte étroite au milieu des autres.
@@ -765,15 +761,15 @@ h6,
 }
 
 @media (min-width: 1024px) {
-  /* large : 4 */
+  /* large : 4, ou moins */
   .fournee-swiper--large .swiper-slide {
-    width: 25%;
+    width: calc(100% / var(--fournee-colonnes, 4));
   }
 }
 
 @media (min-width: 1280px) {
-  /* tall : 5 */
+  /* tall : 5, ou moins */
   .fournee-swiper--tall .swiper-slide {
-    width: 20%;
+    width: calc(100% / var(--fournee-colonnes, 5));
   }
 }

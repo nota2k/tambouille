@@ -20,8 +20,8 @@ import { useTransitionDePage } from '@/composables/useTransitionDePage'
  * reste cliquable, ce qui vaut mieux qu'une page morte pendant une seconde.
  *
  * `aria-hidden` : il n'y a rien à annoncer. Ce que fait la page se lit dans la
- * page — c'est le rôle des squelettes de fournée et des boîtes réservées, pas
- * celui d'un aplat de couleur.
+ * page — c'est le rôle des squelettes et des boîtes réservées, pas celui
+ * d'un aplat de couleur.
  */
 const { visible, sortie, dureeDeLaMontee, dureeDeLaSortie } = useTransitionDePage()
 </script>

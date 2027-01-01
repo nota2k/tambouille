@@ -12,6 +12,7 @@ import type {
   AuthorSummary,
   AuthUser,
   Comment,
+  Fournee,
   Mix,
   MixListResponse,
   Playlist,
@@ -185,6 +186,21 @@ export function aPlaylist(over: Partial<Playlist> = {}): Playlist {
     followersCount: 0,
     isFollowing: false,
     source: null,
+    ...over,
+  }
+}
+
+export function aFournee(over: Partial<Fournee> = {}): Fournee {
+  return {
+    number: 21,
+    layout: 'tall',
+    title: 'Sous la neige',
+    period: "Tout l'hiver",
+    color: '#2D5FA8',
+    inverted: false,
+    curator: 'la rédaction',
+    intro: 'Une phrase.',
+    mixes: ['f1', 'f2', 'f3', 'f4', 'f5'].map((id) => aMix({ id, title: `Mix ${id}` })),
     ...over,
   }
 }
