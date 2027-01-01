@@ -1,0 +1,125 @@
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import { aMix, api, chooseFile, deferred, failure, render, useHarness } from '@/__tests__/harness'
+import MixForm from '../MixForm.vue'
+
+useHarness()
+
+const PATCH = 'PATCH /admin/mixes/m1'
+const SOURCE = 'POST /admin/mixes/m1/source'
+const mix = aMix({
+  tags: ['dub'],
+  sourcePageUrl: 'https://src.test/12',
+  tracklist: [{ id: 't1', artist: 'A', title: 'Un', timecodeSec: 65 }],
+})
+const fromSource = {
+  title: 'Titre source',
+  description: 'D',
+  tags: ['ska'],
+  tracklist: [],
+  coverSourceUrl: 'https://src.test/c.jpg',
+}
+
+async function open() {
+  const view = await render(MixForm, { props: { mix, endpoint: '/admin/mixes/m1' } })
+  const dirty = () => view.wrapper.emitted('update:dirty')?.at(-1)?.[0]
+  const title = () => view.wrapper.get<HTMLInputElement>('input')
+  return { ...view, dirty, title }
+}
+
+describe('MixForm', () => {
+  it('enregistre et relit la source à l’adresse qu’on lui donne', async () => {
+    const { click, submit, dirty, wrapper } = await open()
+    api.on(SOURCE, fromSource).on(PATCH, {})
+
+    await click('Récupérer depuis la source')
+    expect(api.to(SOURCE)).toHaveLength(1)
+    expect(dirty()).toBe(true)
+
+    await submit()
+    expect(api.to(PATCH)).toHaveLength(1)
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+    // Ce qui vient d'être enregistré devient l'origine, pochette comprise.
+    expect(dirty()).toBe(false)
+    expect(wrapper.get('img').attributes('src')).toBe('https://src.test/c.jpg')
+  })
+
+  it('dit quand la saisie s’écarte du mix', async () => {
+    const { wrapper, dirty, title } = await open()
+    expect(dirty()).toBe(false)
+
+    await title().setValue('Autre')
+    expect(dirty()).toBe(true)
+    await title().setValue(mix.title)
+    expect(dirty()).toBe(false)
+
+    await wrapper.get('input[placeholder="mm:ss"]').setValue('2:00')
+    expect(dirty()).toBe(true)
+    await wrapper.get('input[placeholder="mm:ss"]').setValue('1:05')
+    expect(dirty()).toBe(false)
+
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:c')
+    await chooseFile(wrapper.get('input[type="file"]'), new File(['c'], 'c.png'))
+    expect(dirty()).toBe(true)
+  })
+
+  it('n’a plus rien en attente après un fichier choisi par-dessus la source', async () => {
+    const { wrapper, click, submit, dirty } = await open()
+    api.on(SOURCE, fromSource).on(PATCH, {})
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:c')
+
+    await click('Récupérer depuis la source')
+    await chooseFile(wrapper.get('input[type="file"]'), new File(['c'], 'c.png'))
+    await submit()
+    expect(dirty()).toBe(false)
+    expect(wrapper.get('img').attributes('src')).toBe('blob:c')
+  })
+
+  it('n’envoie qu’une requête pour deux envois de suite', async () => {
+    const { wrapper, submit } = await open()
+    const reply = deferred<object>()
+    api.on(PATCH, () => reply.promise)
+
+    await submit()
+    await submit()
+    expect(api.to(PATCH)).toHaveLength(1)
+    expect(wrapper.emitted('update:saving')).toEqual([[true]])
+
+    reply.resolve({})
+    await flushPromises()
+    expect(wrapper.emitted('update:saving')).toEqual([[true], [false]])
+  })
+
+  it('reste ouvert quand seule la pochette manque, sans rien de perdu à signaler', async () => {
+    const { wrapper, click, submit, dirty } = await open()
+    api.on(SOURCE, fromSource).on(PATCH, { pochetteNonImportee: true })
+
+    await click('Récupérer depuis la source')
+    await submit()
+    expect(wrapper.text()).toContain('Enregistré, sauf la pochette')
+    expect(wrapper.emitted('saved')).toBeUndefined()
+    expect(dirty()).toBe(false)
+  })
+
+  it('garde la saisie comme non enregistrée après un échec', async () => {
+    const { wrapper, submit, dirty, title } = await open()
+    api.on(PATCH, failure(400, 'Titre vide'))
+
+    await title().setValue('Autre')
+    await submit()
+    expect(wrapper.text()).toContain('Titre vide')
+    expect(dirty()).toBe(true)
+  })
+
+  it('repart du mix quand il change, mais pas pour un objet aux mêmes valeurs', async () => {
+    const { wrapper, dirty, title } = await open()
+    await title().setValue('Autre')
+
+    await wrapper.setProps({ mix: { ...mix, playsCount: 12 } })
+    expect(title().element.value).toBe('Autre')
+
+    await wrapper.setProps({ mix: { ...mix, title: 'Relu' } })
+    expect(title().element.value).toBe('Relu')
+    expect(dirty()).toBe(false)
+  })
+})
