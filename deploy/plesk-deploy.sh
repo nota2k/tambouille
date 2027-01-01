@@ -32,7 +32,8 @@
 #    échouent, on s'arrête : rien n'a encore été touché sur le serveur, l'ancien
 #    code continue de tourner sur un schéma qu'il connaît.
 # 5. Le code, puis l'échange de `node_modules` (un `mv`, quasi instantané),
-#    puis le front, puis le redémarrage.
+#    puis le site public, puis le backoffice, puis le redémarrage. Le backoffice
+#    est le seul dont l'échec n'arrête rien : il donne un avertissement.
 #
 # Sur o2switch, Prisma 7 ne tenait pas dans la limite mémoire des processus
 # cPanel et les migrations se lançaient à la main. Sur ce serveur, elles
@@ -44,6 +45,7 @@ SOURCE="$(cd "$SOURCE" && pwd)"
 HOME_TAMBOUILLE="${TAMBOUILLE_HOME:-/var/www/vhosts/tambouille.pantagruweb.club}"
 API="$HOME_TAMBOUILLE/api.tambouille.pantagruweb.club"
 WEB="$HOME_TAMBOUILLE/httpdocs"
+ADMIN="$HOME_TAMBOUILLE/admin.tambouille.pantagruweb.club"
 # Le Node que Passenger exécute, pas celui du PATH par défaut.
 export PATH="${NODE_BIN:-/opt/plesk/node/22/bin}:$PATH"
 
@@ -72,9 +74,10 @@ done
 
 remplacer() {
   local src=$1 dst=$2
-  rm -rf "${dst:?}"
-  cp -R "$src" "$dst"
-  echo "  remplacé : $dst"
+  # Enchaîné par `&&` : voir poser_site, où `set -e` peut ne pas jouer.
+  rm -rf "${dst:?}" &&
+    cp -R "$src" "$dst" &&
+    echo "  remplacé : $dst"
 }
 
 # ── 2. Les dépendances, dans l'archive ────────────────────────────────────────
@@ -140,19 +143,44 @@ if [ "$NOUVEAUX_MODULES" = 1 ]; then
   echo "  échangé  : node_modules"
 fi
 
-# ── Le front ──────────────────────────────────────────────────────────────────
-for dossier in assets fonts; do
-  if [ -d "$SOURCE/frontend/dist/$dossier" ]; then
-    remplacer "$SOURCE/frontend/dist/$dossier" "$WEB/$dossier"
-  fi
-done
-# Les fichiers de premier niveau, un par un — `.htaccess` compris, qui porte
-# le repli de l'application monopage.
-find "$SOURCE/frontend/dist" -maxdepth 1 -type f -print0 |
-  while IFS= read -r -d '' fichier; do
-    cp -f "$fichier" "$WEB/"
-    echo "  copié    : $WEB/$(basename "$fichier")"
+# ── Les sites ─────────────────────────────────────────────────────────────────
+# Pose un site construit dans sa racine web. Les dossiers sont nommés un par un,
+# puis viennent les fichiers de premier niveau — `.htaccess` compris, qui porte
+# le repli de l'application monopage. La racine elle-même n'est jamais supprimée,
+# et ce que la version n'apporte pas y reste.
+#
+# `set -e` ne joue pas dans une fonction appelée avec `||` ou `if`, ce que fait le
+# backoffice : chaque échec est donc rendu explicitement.
+poser_site() {
+  local src=$1 racine=$2 dossier
+  for dossier in assets fonts; do
+    if [ -d "$src/$dossier" ]; then
+      remplacer "$src/$dossier" "$racine/$dossier" || return 1
+    fi
   done
+  find "$src" -maxdepth 1 -type f -print0 |
+    while IFS= read -r -d '' fichier; do
+      # `exit` quitte la boucle, qui tourne dans son propre processus.
+      cp -f "$fichier" "$racine/" || exit 1
+      echo "  copié    : $racine/$(basename "$fichier")"
+    done
+}
+
+poser_site "$SOURCE/frontend/dist" "$WEB"
+
+# Le backoffice ne doit jamais bloquer un correctif du site : tout échec donne un
+# avertissement, et le déploiement continue. Le droit d'écriture se vérifie avant,
+# pour ne pas vider `assets/` dans un dossier où rien ne pourrait être reposé.
+# Une version sans backoffice laisse le dossier tel quel.
+if [ -d "$SOURCE/frontend/dist-admin" ]; then
+  if [ ! -d "$ADMIN" ] || [ ! -w "$ADMIN" ]; then
+    echo "AVERTISSEMENT : $ADMIN absent ou en lecture seule — backoffice non livré" >&2
+  elif poser_site "$SOURCE/frontend/dist-admin" "$ADMIN"; then
+    echo "  backoffice en ligne"
+  else
+    echo "AVERTISSEMENT : copie du backoffice interrompue — il peut être incomplet" >&2
+  fi
+fi
 
 # ── 6. Le redémarrage ─────────────────────────────────────────────────────────
 mkdir -p "$API/tmp"

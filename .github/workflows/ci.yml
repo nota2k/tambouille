@@ -394,6 +394,10 @@ jobs:
           # Servi à la racine du site : il dit quel commit tourne, et la dernière
           # étape le relit.
           echo "$SHA $NOM" > "$RUNNER_TEMP/version/frontend/dist/version.txt"
+          # Une version d'avant le backoffice n'a pas ce dossier.
+          if [ -d "$RUNNER_TEMP/version/frontend/dist-admin" ]; then
+            echo "$SHA $NOM" > "$RUNNER_TEMP/version/frontend/dist-admin/version.txt"
+          fi
           echo "Déploiement de $NOM ($SHA)" >> "$GITHUB_STEP_SUMMARY"
 
       # ── Envoi ────────────────────────────────────────────────────────────
@@ -441,3 +445,9 @@ jobs:
           curl -fsS -o /dev/null -w 'API  %{http_code}\n' https://api.tambouille.pantagruweb.club/api/mixes
           curl -fsS -o /dev/null -w 'site %{http_code}\n' https://tambouille.pantagruweb.club/
           curl -fsS "https://tambouille.pantagruweb.club/version.txt?$SHA" | grep "^$SHA "
+          # Le backoffice ne bloque jamais le site : il avertit, sans faire échouer
+          # la livraison. `--max-time` : un serveur muet ne doit pas la retenir non plus.
+          if [ -d "$RUNNER_TEMP/version/frontend/dist-admin" ]; then
+            curl -fsS --max-time 30 "https://admin.tambouille.pantagruweb.club/version.txt?$SHA" | grep "^$SHA " ||
+              echo "::warning::Le backoffice ne répond pas avec la bonne version"
+          fi

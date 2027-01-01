@@ -108,7 +108,9 @@ contenir() {
   fi
 }
 contenir "version avec ses fournées" "$T/ancienne" "$CONTENU $F"
-contenir "version sans fournées" "$T/recente" "$CONTENU"
+contenir "version sans fournées ni backoffice" "$T/recente" "$CONTENU"
+mkdir -p "$T/recente/frontend/dist-admin"
+contenir "version avec son backoffice" "$T/recente" "$CONTENU frontend/dist-admin"
 lancer bash "$SCRIPT" contenu "$T/absent"
 attendre "dossier absent" ERREUR
 

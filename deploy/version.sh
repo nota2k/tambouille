@@ -73,6 +73,8 @@ contenu() {
     backend/package.json backend/package-lock.json \
     frontend/dist \
     deploy/plesk-deploy.sh deploy/prisma.deploy.config.mjs
+  # Une version d'avant le backoffice n'en construit pas.
+  if [ -d "$dossier/frontend/dist-admin" ]; then echo frontend/dist-admin; fi
   # Retour arrière : avant de vivre en base, les fournées étaient des fichiers, et
   # le plesk-deploy.sh de ces versions refuse une archive qui ne les a pas.
   if [ -d "$dossier/$fournees" ]; then echo "$fournees"; fi
