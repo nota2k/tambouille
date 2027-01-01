@@ -402,6 +402,9 @@ model TracklistEntry {
   artist      String
   title       String
   timecodeSec Int
+  /// Le rang dans la tracklist. Départage les morceaux de même minutage : une
+  /// source qui n'en donne aucun les met tous à zéro.
+  position    Int    @default(0)
 
   mixId String
   mix   Mix    @relation(fields: [mixId], references: [id], onDelete: Cascade)

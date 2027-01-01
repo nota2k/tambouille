@@ -442,6 +442,27 @@ Relancé, le script saute les épisodes de même titre et de même date déjà d
 Il affiche l'adresse de chaque mix créé. S'il crée la playlist, elle est rangée par date.
 `--channel` reste accepté à la place de `--playlist`.
 
+### Importer toute une source
+
+`src/scripts/import-source.ts` crée un mix par épisode que liste une adresse : un site, une
+émission, un flux. L'audio reste chez la source, sauf avec `--copy-audio`, qui le
+copie sur R2. L'adresse de la page passe alors dans la description. **Il ne fait rien sans
+`--apply`** : à blanc, il lit chaque épisode et affiche ce qu'il créerait. En root sur le serveur, depuis le
+dossier de l'API :
+
+```
+sudo -u tambouille /opt/plesk/node/22/bin/node dist/src/scripts/import-source.js \
+  --url=https://emissionzero.be/ \
+  --user=compte --playlist="Emission Zéro" --copy-audio --limit=3 \
+  --cover=https://tambouille.pantagruweb.club/pochette-emission-zero.png
+```
+
+`--cover`, un fichier ou une adresse https, habille la playlist créée et les épisodes sans
+pochette.
+
+Relancé, il ne recrée pas un mix que le compte a déjà : il le range dans la playlist, et
+son audio reste où il est.
+
 ### Reprendre les images déjà stockées
 
 `src/scripts/backfill-webp.ts` convertit l'existant : les pochettes de mix, les

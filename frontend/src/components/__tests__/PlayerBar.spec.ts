@@ -158,6 +158,21 @@ describe('PlayerBar, un mix hébergé', () => {
     expect(audio.element.currentTime).toBe(400)
   })
 
+  it('ne nomme aucun morceau quand la tracklist n’a pas de minutage', async () => {
+    const { wrapper, player } = await render(PlayerBar)
+    player.play(
+      aMix({
+        tracklist: [
+          { id: 't1', artist: 'A', title: 'Premier', timecodeSec: 0 },
+          { id: 't2', artist: 'B', title: 'Dernier', timecodeSec: 0 },
+        ],
+      }),
+    )
+    player.setCurrentTime(70)
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Dernier')
+  })
+
   it('nomme le morceau en cours', async () => {
     const { wrapper, player } = await render(PlayerBar)
     player.play(

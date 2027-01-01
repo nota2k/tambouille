@@ -3,11 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { apiClient } from '@/api/client'
 import { mediaUrl } from '@/utils/media'
 import { formatTime } from '@/utils/time'
-import { buildTracklist, type TrackRow } from '@/utils/tracklist'
+import { buildTracklist, toRows, type TrackRow } from '@/utils/tracklist'
 import TracklistEditor from '@/components/TracklistEditor.vue'
 import MixAudioPreview from '@/components/MixAudioPreview.vue'
 import TagsField from '@/components/TagsField.vue'
-import type { Mix, MixImport, TracklistEntry } from '@/types'
+import type { Mix, MixImport } from '@/types'
 import { apiErrorMessage } from '@/utils/apiError'
 
 // Partagé entre le site et le backoffice : ni routeur, ni `useSeo`, que ce
@@ -66,15 +66,6 @@ const champPochette = ref<HTMLInputElement | null>(null)
  * choisi à la main, qui l'emporte, comme à l'import.
  */
 const coverSourceUrl = ref<string | null>(null)
-
-function toRows(tracklist: Omit<TracklistEntry, 'id'>[]): TrackRow[] {
-  if (tracklist.length === 0) return [{ timecode: '', artist: '', title: '' }]
-  return tracklist.map((entry) => ({
-    timecode: formatTime(entry.timecodeSec),
-    artist: entry.artist,
-    title: entry.title,
-  }))
-}
 
 /** Ce que les champs montrent pour un mix. */
 function valuesOf(mix: EditableMix) {

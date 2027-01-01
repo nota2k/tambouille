@@ -33,7 +33,7 @@ export class ImportsService {
     const importer = this.importers.find((candidate) => candidate.matches(url));
     if (!importer) {
       throw new BadRequestException(
-        'Lien non reconnu. Sources gérées : Mixcloud, SoundCloud, Archive.org, Ouïedire, LYL Radio, The Brain Radioshow, Musiques Incongrues, flux RSS, lien direct vers un fichier audio.',
+        'Lien non reconnu. Sources gérées : Mixcloud, SoundCloud, Archive.org, Ouïedire, LYL Radio, The Brain Radioshow, Emission Zéro, Musiques Incongrues, flux RSS, lien direct vers un fichier audio.',
       );
     }
     return importer;

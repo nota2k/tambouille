@@ -130,6 +130,14 @@ export function parseTracklist(tracklist?: string): TracklistEntryInput[] {
   return cleanTracklist(raw);
 }
 
+/**
+ * Le rang de chaque morceau, à écrire avec lui. Sans lui, la base rend dans un
+ * ordre quelconque les morceaux qui partagent un minutage.
+ */
+export function withPositions(tracklist: TracklistEntryInput[]) {
+  return tracklist.map((entry, position) => ({ ...entry, position }));
+}
+
 function cleanTracklist(raw: unknown): TracklistEntryInput[] {
   if (!Array.isArray(raw)) {
     throw new BadRequestException('tracklist must be a JSON array');

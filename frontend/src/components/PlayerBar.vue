@@ -6,6 +6,7 @@ import { mixRoute } from '@/utils/routes'
 import { apiClient } from '@/api/client'
 import { coverSrc, mediaUrl } from '@/utils/media'
 import { formatTime } from '@/utils/time'
+import { isTimed } from '@/utils/tracklist'
 import { loadMixcloudWidgetApi, mixcloudIframeSrc, type MixcloudWidget } from '@/utils/mixcloud'
 import {
   createSoundcloudWidget,
@@ -98,7 +99,7 @@ const credit = computed(() =>
 
 const currentTrack = computed(() => {
   const tracklist = playerStore.currentMix?.tracklist
-  if (!tracklist || tracklist.length === 0) return null
+  if (!tracklist || !isTimed(tracklist)) return null
 
   let active = null
   for (const entry of tracklist) {
