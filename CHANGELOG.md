@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/nota2k/tambouille/compare/v0.4.0...v0.5.0) (2027-01-01)
+
+
+### Nouveautés
+
+* **playlists:** relier une playlist à un membre du forum ([#114](https://github.com/nota2k/tambouille/issues/114)) ([0f6e66e](https://github.com/nota2k/tambouille/commit/0f6e66ebe8f41aa3ab7dbae56dd51ea0cc18dc64))
+
+
+### Corrections
+
+* **backend:** passer à NestJS 12 ([#117](https://github.com/nota2k/tambouille/issues/117)) ([06e0347](https://github.com/nota2k/tambouille/commit/06e0347e4cdab1b85f4ae3549996e4b95792204d))
+* **frontend:** aligner les textes du site sur le glossaire ([#119](https://github.com/nota2k/tambouille/issues/119)) ([61ecc94](https://github.com/nota2k/tambouille/commit/61ecc947fb46c723146c147c095a2df688374d46))
+
 ## [0.4.0](https://github.com/nota2k/tambouille/compare/v0.3.0...v0.4.0) (2026-12-31)
 
 
