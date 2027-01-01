@@ -157,6 +157,8 @@ const searchResults = ref<Mix[]>([])
 const userResults = ref<AuthorSummary[]>([])
 const page = ref(1)
 const totalPages = ref(1)
+/** Tous les mix trouvés, et non ceux de la page affichée. */
+const totalResults = ref(0)
 
 /** Recharge ce que la page montre : l'accueil, ou la liste. */
 function refresh() {
@@ -263,6 +265,7 @@ async function loadSearchResults() {
     const [mixesRes, usersRes] = await Promise.all([mixesPromise, usersPromise])
     searchResults.value = mixesRes.data.items
     totalPages.value = mixesRes.data.totalPages
+    totalResults.value = mixesRes.data.total
     userResults.value = usersRes?.data.items ?? []
   } finally {
     loading.value = false
@@ -514,7 +517,7 @@ onMounted(refresh)
         </div>
 
         <div v-if="searchResults.length > 0" class="mt-9">
-          <p class="tb-eyebrow">{{ searchResults.length }} mix</p>
+          <p class="tb-eyebrow">{{ totalResults }} mix</p>
           <MixListItem v-for="mix in searchResults" :key="mix.id" :mix="mix" />
         </div>
 
