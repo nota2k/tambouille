@@ -10,10 +10,10 @@ import { routes } from '@/router/routes'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayerStore } from '@/stores/player'
 import type {
+  AdminFournee,
   AuthorSummary,
   AuthUser,
   Comment,
-  Fournee,
   Mix,
   MixListResponse,
   Playlist,
@@ -191,8 +191,12 @@ export function aPlaylist(over: Partial<Playlist> = {}): Playlist {
   }
 }
 
-export function aFournee(over: Partial<Fournee> = {}): Fournee {
+export function aFournee(over: Partial<AdminFournee> = {}): AdminFournee {
   return {
+    id: 'fo1',
+    status: 'draft',
+    startsOn: '2027-01-04',
+    endsOn: '2027-01-31',
     number: 21,
     layout: 'tall',
     title: 'Sous la neige',
@@ -251,6 +255,7 @@ export function anAccount(over: Partial<AuthUser> = {}): AuthUser {
     hasGoogle: false,
     hasKeycloak: false,
     incongruesUsername: null,
+    isAdmin: false,
     ...over,
   }
 }

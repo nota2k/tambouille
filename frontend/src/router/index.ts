@@ -46,6 +46,29 @@ router.beforeEach((to) => {
 })
 
 /**
+ * Les écrans des administrateurs. Le site ne fait que masquer : c'est l'API qui
+ * protège, et qui arrête un compte dont le droit a été retiré depuis.
+ */
+router.beforeEach(async (to) => {
+  const authStore = useAuthStore()
+  if (!to.meta.requiresAdmin || authStore.user?.isAdmin) return
+
+  // Le droit a pu être donné depuis la dernière lecture du compte.
+  await authStore.fetchCurrentUser().catch(() => {})
+  // Session expirée : le client d'API vient de la fermer.
+  if (!authStore.isAuthenticated) return { name: 'login', query: { redirect: to.fullPath } }
+  if (!authStore.user?.isAdmin) {
+    // La page introuvable, à l'adresse demandée.
+    return {
+      name: 'not-found',
+      params: { unknown: to.path.slice(1).split('/') },
+      query: to.query,
+      hash: to.hash,
+    }
+  }
+})
+
+/**
  * Le `<head>` repart des valeurs du site à chaque navigation.
  *
  * `afterEach` court avant que la vue suivante ne soit montée, donc avant son

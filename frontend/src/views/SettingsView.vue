@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { apiClient } from '@/api/client'
@@ -20,6 +20,18 @@ useSeo({
 
 const router = useRouter()
 const authStore = useAuthStore()
+
+// Chargée à part : seuls les administrateurs la voient.
+const SettingsFournees = defineAsyncComponent(() => import('@/components/SettingsFournees.vue'))
+
+// Tenu ici et non déduit du compte relu : si celui-ci se disait encore
+// administrateur, la section reviendrait redemander la liste, sans fin.
+const fourneesDenied = ref(false)
+
+function onFourneesDenied() {
+  fourneesDenied.value = true
+  authStore.fetchCurrentUser().catch(() => {})
+}
 
 const editDisplayName = ref(authStore.user?.displayName ?? '')
 const editBio = ref(authStore.user?.bio ?? '')
@@ -373,6 +385,17 @@ async function submitDelete() {
           <p v-if="profileError" class="text-sm text-red-500">{{ profileError }}</p>
         </form>
       </div>
+    </section>
+
+    <!-- L'ancre est ici et non dans le composant : elle existe avant qu'il ne
+         soit chargé, et `#fournees` y mène. La marge laisse la place de l'en-tête. -->
+    <section
+      v-if="authStore.user?.isAdmin && !fourneesDenied"
+      id="fournees"
+      class="mb-10 scroll-mt-20"
+    >
+      <h2 class="mb-4 text-lg font-semibold">Fournées</h2>
+      <SettingsFournees @denied="onFourneesDenied" />
     </section>
 
     <!-- Sources suivies -->

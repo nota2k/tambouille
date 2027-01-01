@@ -178,6 +178,8 @@ export interface AuthUser {
   hasGoogle: boolean
   /** Idem pour la carte de membre du club : jamais le sujet, seulement s'il y en a une. */
   hasKeycloak: boolean
+  /** Le droit de gérer les fournées. Le site masque seulement : c'est l'API qui protège. */
+  isAdmin: boolean
   /**
    * Le pseudo forum lié, vu du titulaire lui-même. Absent de `UserProfile`
    * (rendu par `getPublicProfile`) : ce champ-là part vers n'importe quel
@@ -280,6 +282,17 @@ export interface Fournee {
    * (`MIXES_BY_LAYOUT`) ; un mix supprimé depuis la publication manque ici.
    */
   mixes: Mix[]
+}
+
+export type FourneeStatus = 'draft' | 'published' | 'paused'
+
+/** La fournée telle que l'administration la lit. Un brouillon peut être incomplet. */
+export interface AdminFournee extends Fournee {
+  id: string
+  status: FourneeStatus
+  /** Des jours sans heure, `AAAA-MM-JJ`. */
+  startsOn: string | null
+  endsOn: string | null
 }
 
 export interface VeilleItem {

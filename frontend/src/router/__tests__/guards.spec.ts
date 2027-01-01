@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { anAccount, api, render, setMatchMedia, useHarness } from '@/__tests__/harness'
+import { anAccount, api, failure, render, setMatchMedia, useHarness } from '@/__tests__/harness'
 import App from '@/App.vue'
 import { useAuthStore } from '@/stores/auth'
 import router from '../index'
@@ -34,6 +34,61 @@ describe('les gardes du routeur', () => {
     expect((await go('/settings', incomplete)).name).toBe('choose-username')
     expect((await go('/reinitialiser-mot-de-passe')).name).toBe('reset-password')
     expect((await go('/auth/callback')).name).toBe('oidc-callback')
+  })
+})
+
+describe('les routes des administrateurs', () => {
+  beforeEach(() => router.push('/a-propos'))
+
+  const admin = () => anAccount({ isAdmin: true })
+
+  it('demandent une connexion, en gardant la page visée', async () => {
+    expect(await go('/settings/fournees/fo1')).toMatchObject({
+      name: 'login',
+      query: { redirect: '/settings/fournees/fo1' },
+    })
+  })
+
+  it.each(['/settings/fournees/nouvelle', '/settings/fournees/fo1'])(
+    'sont introuvables pour un compte ordinaire, à l’adresse demandée : %s',
+    async (path) => {
+      api.on('GET /auth/me', anAccount())
+      expect(await go(path, anAccount())).toMatchObject({ name: 'not-found', fullPath: path })
+    },
+  )
+
+  it('s’ouvrent à un administrateur, sans relire son compte', async () => {
+    expect((await go('/settings/fournees/nouvelle', admin())).name).toBe('fournee-new')
+    expect((await go('/settings/fournees/fo1')).name).toBe('fournee-edit')
+    expect(api.to('GET /auth/me')).toHaveLength(0)
+  })
+
+  it('relisent le compte avant de refuser, le droit ayant pu être donné depuis', async () => {
+    api.on('GET /auth/me', admin())
+    // Une session d'avant cette version ne dit rien du droit.
+    const stored = anAccount({ isAdmin: undefined })
+    expect((await go('/settings/fournees/fo1', stored)).name).toBe('fournee-edit')
+    expect(useAuthStore().user?.isAdmin).toBe(true)
+  })
+
+  it('refusent quand le compte ne peut pas être relu', async () => {
+    api.on('GET /auth/me', failure(500))
+    expect((await go('/settings/fournees/fo1', anAccount())).name).toBe('not-found')
+  })
+
+  it('demandent une connexion quand la session a expiré', async () => {
+    api.on('GET /auth/me', failure(401))
+    expect(await go('/settings/fournees/fo1', anAccount())).toMatchObject({
+      name: 'login',
+      query: { redirect: '/settings/fournees/fo1' },
+    })
+  })
+
+  it('renvoient la liste à sa section des réglages', async () => {
+    expect(await go('/settings/fournees', admin())).toMatchObject({
+      name: 'settings',
+      hash: '#fournees',
+    })
   })
 })
 
