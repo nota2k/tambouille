@@ -12,4 +12,129 @@
     outline: 3px solid var(--color-tambouille-accent);
     outline-offset: 2px;
   }
+
+  .tb-admin-btn {
+    display: inline-block;
+    border: 1px solid #000;
+    background: #fff;
+    padding: 11px 18px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #000;
+  }
+  .tb-admin-btn:hover {
+    background: #000;
+    color: #fff;
+  }
+  .tb-admin-btn-primary {
+    border-color: var(--color-tambouille-accent-dark);
+    background: var(--color-tambouille-accent-dark);
+    color: #fff;
+  }
+  .tb-admin-btn-primary:hover {
+    border-color: #000;
+  }
+  .tb-admin-btn-danger {
+    border-color: #b3123f;
+    color: #b3123f;
+  }
+  .tb-admin-btn-danger:hover {
+    background: #b3123f;
+  }
+  .tb-admin-btn:disabled {
+    border-color: #000;
+    background: #fff;
+    color: #000;
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .tb-admin-tag {
+    display: inline-block;
+    background: #000;
+    padding: 2px 7px;
+    font-size: 13px;
+    white-space: nowrap;
+    color: #fff;
+  }
+  .tb-admin-tag-warning {
+    background: var(--color-tambouille-jaune);
+    color: #000;
+  }
+
+  .tb-admin-warning {
+    border-left: 5px solid var(--color-tambouille-jaune);
+    background: #fff3cf;
+    padding: 10px 12px;
+  }
+
+  /* Les faits d'une fiche, à côté de son formulaire. */
+  .tb-admin-facts {
+    margin-bottom: 26px;
+  }
+  .tb-admin-facts dt {
+    font-size: 14px;
+    color: var(--color-tambouille-muted);
+  }
+  .tb-admin-facts dd {
+    margin-bottom: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .tb-admin-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .tb-admin-table th {
+    border-bottom: 1px solid #000;
+    padding: 8px 10px;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--color-tambouille-muted);
+  }
+  .tb-admin-table th:not(.text-right) {
+    text-align: left;
+  }
+  .tb-admin-table td {
+    border-bottom: 1px solid var(--color-tambouille-border);
+    padding: 9px 10px;
+    vertical-align: middle;
+  }
+  .tb-admin-table tbody tr:hover {
+    background: var(--color-tambouille-bg-vector);
+  }
+
+  /* Sur téléphone, une ligne du tableau s'empile : les cellules `wide` prennent toute
+     la largeur, et `data-label` remplace l'en-tête de colonne. */
+  @media (max-width: 800px) {
+    .tb-admin-table thead {
+      display: none;
+    }
+    .tb-admin-table,
+    .tb-admin-table tbody {
+      display: block;
+    }
+    .tb-admin-table tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 14px;
+      border-bottom: 1px solid var(--color-tambouille-border);
+      padding: 12px 0;
+    }
+    .tb-admin-table td {
+      border: 0;
+      padding: 0;
+    }
+    .tb-admin-table .wide {
+      flex-basis: 100%;
+    }
+    .tb-admin-table .action {
+      margin-left: auto;
+    }
+    .tb-admin-table [data-label]::before {
+      content: attr(data-label) ' ';
+      font-size: 14px;
+      color: var(--color-tambouille-muted);
+    }
+  }
 }

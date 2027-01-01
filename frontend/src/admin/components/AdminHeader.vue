@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { siteUrl } from '../siteUrl'
 import { useAdminSession } from '../useAdminSession'
+import { confirmLeaving } from '../useUnsavedGuard'
 
 /** `bare` : le bandeau de l'écran de connexion, réduit au nom. */
 defineProps<{ bare?: boolean }>()
@@ -13,6 +14,10 @@ const route = useRoute()
 const { signOut } = useAdminSession()
 
 const name = computed(() => auth.user?.username ?? auth.user?.displayName)
+
+async function quit() {
+  if (await confirmLeaving()) signOut()
+}
 
 const sections = [
   { to: 'home', label: 'Accueil' },
@@ -61,7 +66,7 @@ const LINK =
 
       <div class="flex items-center gap-3.5 text-[15px]">
         {{ name }}
-        <button type="button" class="py-2 underline" @click="signOut">Quitter</button>
+        <button type="button" class="py-2 underline" @click="quit">Quitter</button>
       </div>
     </template>
   </header>

@@ -3,6 +3,8 @@ import { useAdminSession } from './useAdminSession'
 import HomeView from './views/HomeView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 import PlaceholderView from './views/PlaceholderView.vue'
+import UsersView from './views/UsersView.vue'
+import UserView from './views/UserView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -17,13 +19,13 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/utilisateurs',
     name: 'users',
-    component: PlaceholderView,
+    component: UsersView,
     meta: { title: 'Utilisateurs' },
   },
   {
     path: '/utilisateurs/:id',
     name: 'user',
-    component: PlaceholderView,
+    component: UserView,
     meta: { title: 'Utilisateur' },
   },
   { path: '/mix', name: 'mixes', component: PlaceholderView, meta: { title: 'Mixs' } },

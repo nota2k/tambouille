@@ -39,7 +39,11 @@ void start()
     <div v-if="visitor" v-show="open" :key="visitor">
       <AdminHeader />
       <main ref="main" tabindex="-1" class="mx-auto max-w-[1240px] px-5 pt-7 pb-20 outline-none">
-        <RouterView />
+        <!-- La clé donne à chaque fiche sa page : passer de l'une à l'autre ne doit
+             pas garder la saisie. Les filtres d'une liste, eux, ne la remontent pas. -->
+        <RouterView v-slot="{ Component, route }">
+          <component :is="Component" :key="route.path" />
+        </RouterView>
       </main>
     </div>
 
