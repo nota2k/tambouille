@@ -111,15 +111,108 @@ describe('MixForm', () => {
     expect(dirty()).toBe(true)
   })
 
-  it('repart du mix quand il change, mais pas pour un objet aux mêmes valeurs', async () => {
+  it('repart du mix relu tant que rien n’est en attente', async () => {
+    const { wrapper, dirty, title } = await open()
+
+    await title().setValue('Autre')
+    await wrapper.setProps({ mix: { ...mix, playsCount: 12 } })
+    expect(title().element.value).toBe('Autre')
+    await wrapper.setProps({ mix: { ...mix, title: 'Relu' } })
+    expect(title().element.value).toBe('Autre')
+
+    await title().setValue(mix.title)
+    await wrapper.setProps({ mix: { ...mix, title: 'Relu encore' } })
+    expect(title().element.value).toBe('Relu encore')
+    expect(dirty()).toBe(false)
+  })
+
+  it('repart toujours d’un autre mix', async () => {
     const { wrapper, dirty, title } = await open()
     await title().setValue('Autre')
 
-    await wrapper.setProps({ mix: { ...mix, playsCount: 12 } })
-    expect(title().element.value).toBe('Autre')
+    await wrapper.setProps({ mix: { ...mix, id: 'm2' } })
+    expect(title().element.value).toBe(mix.title)
+    expect(dirty()).toBe(false)
+  })
 
-    await wrapper.setProps({ mix: { ...mix, title: 'Relu' } })
-    expect(title().element.value).toBe('Relu')
+  it('garde ce qui a été saisi pendant l’envoi quand la fiche est relue', async () => {
+    const { wrapper, submit, dirty, title } = await open()
+    const reply = deferred<object>()
+    api.on(PATCH, () => reply.promise)
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:c')
+
+    await title().setValue('B')
+    await submit()
+    await title().setValue('BC')
+    await chooseFile(wrapper.get('input[type="file"]'), new File(['c'], 'c.png'))
+    reply.resolve({})
+    await flushPromises()
+    await wrapper.setProps({ mix: { ...mix, title: 'B', coverUrl: 'covers/b.jpg' } })
+
+    expect(title().element.value).toBe('BC')
+    expect(wrapper.get('img').attributes('src')).toBe('blob:c')
+    expect(dirty()).toBe(true)
+  })
+
+  it('laisse en aperçu le fichier choisi pendant l’envoi de la pochette de la source', async () => {
+    const { wrapper, click, submit, dirty } = await open()
+    const reply = deferred<object>()
+    api.on(SOURCE, fromSource).on(PATCH, () => reply.promise)
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:c')
+
+    await click('Récupérer depuis la source')
+    await submit()
+    await chooseFile(wrapper.get('input[type="file"]'), new File(['c'], 'c.png'))
+    reply.resolve({})
+    await flushPromises()
+
+    expect(wrapper.get('img').attributes('src')).toBe('blob:c')
+    expect(dirty()).toBe(true)
+  })
+
+  it('ne compte pas une ligne de tracklist laissée vide', async () => {
+    const { wrapper, click, dirty } = await open()
+
+    await click('+ Ajouter un morceau')
+    expect(wrapper.findAll('input[placeholder="mm:ss"]')).toHaveLength(2)
+    expect(dirty()).toBe(false)
+  })
+
+  it.each([
+    ['réussit', {}],
+    ['échoue', failure(400, 'Erreur du premier')],
+  ])('ignore l’envoi d’un mix quitté entre-temps, qu’il %s', async (_, answer) => {
+    const { wrapper, submit, dirty, title } = await open()
+    const reply = deferred<unknown>()
+    api.on(PATCH, () => reply.promise)
+
+    await title().setValue('B')
+    await submit()
+    await wrapper.setProps({ mix: { ...mix, id: 'm2' }, endpoint: '/admin/mixes/m2' })
+    reply.resolve(answer)
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Erreur du premier')
+    expect(wrapper.emitted('saved')).toBeUndefined()
+    expect(title().element.value).toBe(mix.title)
+    expect(dirty()).toBe(false)
+  })
+
+  it.each([
+    ['réussit', fromSource],
+    ['échoue', failure(502, 'Erreur du premier')],
+  ])('ignore la source d’un mix quitté entre-temps, qu’elle %s', async (_, answer) => {
+    const { wrapper, click, dirty, title } = await open()
+    const reply = deferred<unknown>()
+    api.on(SOURCE, () => reply.promise)
+
+    await click('Récupérer depuis la source')
+    await wrapper.setProps({ mix: { ...mix, id: 'm2' }, endpoint: '/admin/mixes/m2' })
+    reply.resolve(answer)
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Erreur du premier')
+    expect(title().element.value).toBe(mix.title)
     expect(dirty()).toBe(false)
   })
 })

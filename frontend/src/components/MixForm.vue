@@ -79,7 +79,8 @@ function snapshot() {
     artist: artist.value,
     description: description.value,
     tags: tags.value,
-    rows: trackRows.value,
+    // Les lignes vides ne sont pas envoyées : en ajouter une ne change rien.
+    rows: trackRows.value.filter((row) => Object.values(row).some((value) => value.trim())),
   })
 }
 
@@ -89,7 +90,11 @@ const dirty = computed(
   () => coverFile.value !== null || coverSourceUrl.value !== null || snapshot() !== saved.value,
 )
 
+/** Le mix dont viennent les champs. */
+let shownId = ''
+
 function reset() {
+  shownId = props.mix.id
   const values = valuesOf(props.mix)
   title.value = values.title
   artist.value = values.artist
@@ -106,14 +111,16 @@ function reset() {
   saved.value = snapshot()
 }
 
-// Sur les valeurs, et non sur l'objet : une fiche relue à l'identique ne doit
-// pas effacer une saisie en cours.
+// Sur les valeurs, et non sur l'objet : une fiche relue à l'identique ne change
+// rien. Et tant qu'une saisie attend, la fiche relue du même mix ne l'efface pas.
 watch(
   () => {
     const { id, audioUrl, coverUrl, sourcePageUrl } = props.mix
     return JSON.stringify([id, audioUrl, coverUrl, sourcePageUrl, valuesOf(props.mix)])
   },
-  reset,
+  () => {
+    if (props.mix.id !== shownId || !dirty.value) reset()
+  },
   { immediate: true },
 )
 
@@ -156,6 +163,7 @@ async function recupererDepuisLaSource() {
         'Attention : la source désigne un autre fichier audio que celui de ce mix. Vérifiez que ce sont bien ses infos avant d’enregistrer.'
     }
   } catch (err) {
+    if (mixId !== props.mix.id) return
     erreurSource.value = apiErrorMessage(err, 'La source n’a pas pu être relue')
   } finally {
     recuperation.value = false
@@ -173,7 +181,8 @@ function onCoverChange(event: Event) {
 }
 
 async function onSubmit() {
-  // Le bouton se grise, mais la touche Entrée envoie encore le formulaire.
+  // Un bouton d'envoi grisé retient déjà la touche Entrée. La garde sert à
+  // l'écran qui ne griserait pas le sien.
   if (saving.value) return
   error.value = ''
   const tracklist = buildTracklist(trackRows.value)
@@ -213,7 +222,10 @@ async function onSubmit() {
     // Un fichier envoyé écarte aussi la pochette de la source.
     if (coverSourceUrl.value === sourceUrl) {
       coverSourceUrl.value = null
-      if (!sentFile && sourceUrl && !data.pochetteNonImportee) coverPreview.value = sourceUrl
+      // Un fichier choisi pendant l'envoi garde l'aperçu.
+      if (!sentFile && coverFile.value === null && sourceUrl && !data.pochetteNonImportee) {
+        coverPreview.value = sourceUrl
+      }
     }
     // Le reste est enregistré, mais la pochette montrée en aperçu n'a pas été
     // prise : on reste ici pour le dire, plutôt que de repartir en silence sur
@@ -225,6 +237,7 @@ async function onSubmit() {
     }
     emit('saved')
   } catch (err) {
+    if (mixId !== props.mix.id) return
     error.value = apiErrorMessage(err, 'Échec de la mise à jour')
   } finally {
     saving.value = false
