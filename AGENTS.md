@@ -241,6 +241,7 @@ pipeline:
 
 ### Not yet decided
 
+- Livraison par version seule (local/ADR-0003-livraison-par-version-seule)
 - Review and merge (ontrack-engineering/ADR-0022-review-and-merge)
 - License (ontrack-engineering/ADR-0023-license)
 
