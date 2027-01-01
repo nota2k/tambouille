@@ -1,10 +1,41 @@
 import { onUnmounted, ref, type Ref } from 'vue'
 import { apiClient } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
 import type { Fournee } from '@/types'
 import { MIXES_BY_LAYOUT } from '@/utils/fournee'
 
 /** Au-delà, l'accueil se passe de bandeau plutôt que de faire attendre. */
 export const FOURNEE_TIMEOUT_MS = 1500
+
+/**
+ * Le temps où l'on revient sur l'accueil sans redemander. Attendre à nouveau y
+ * perdrait le défilement : la page, encore vide, serait trop courte pour le
+ * retrouver.
+ */
+export const FOURNEE_MEMORY_MS = 300_000
+
+/** La dernière issue connue, « aucune fournée » comprise. */
+interface Outcome {
+  fournee: Fournee | null
+  at: number
+  /** La session qui l'a demandée : les favoris des mix sont ceux d'un compte. */
+  session: string | null
+}
+
+let memory: Outcome | null = null
+/** Change à chaque oubli, pour écarter les réponses demandées avant lui. */
+let generation = 0
+
+/** À appeler quand une fournée vient de changer : l'accueil la redemandera. */
+export function forgetFournee(): void {
+  memory = null
+  generation++
+}
+
+function recall(session: string | null): Outcome | null {
+  const fresh = memory && memory.session === session && Date.now() - memory.at < FOURNEE_MEMORY_MS
+  return fresh ? memory : null
+}
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -34,17 +65,30 @@ function readFournee(body: unknown): Fournee | null {
  * pousserait vers le bas. La page attend donc `ready` pour s'afficher d'un coup.
  *
  * La première issue l'emporte : réponse, panne ou délai. Une réponse tardive ne
- * change plus rien, sans quoi elle ferait sauter une page déjà lue.
+ * change plus rien, sans quoi elle ferait sauter une page déjà lue. L'issue est
+ * retenue quelques minutes, en mémoire seulement.
  */
 export function useFournee(): { fournee: Ref<Fournee | null>; ready: Ref<boolean> } {
-  const fournee = ref<Fournee | null>(null)
-  const ready = ref(false)
+  const session = useAuthStore().accessToken
+  const known = recall(session)
+  const fournee = ref<Fournee | null>(known?.fournee ?? null)
+  const ready = ref(known !== null)
+  if (known) return { fournee, ready }
+
+  const startedAt = Date.now()
+  const askedIn = generation
 
   function settle(answer: Fournee | null) {
     if (ready.value) return
     clearTimeout(timer)
     fournee.value = answer
     ready.value = true
+    if (askedIn === generation) memory = { fournee: answer, at: Date.now(), session }
+  }
+
+  /** Page quittée, le délai ne court plus : l'heure seule écarte le retard. */
+  function receive(answer: Fournee | null) {
+    if (Date.now() - startedAt < FOURNEE_TIMEOUT_MS) settle(answer)
   }
 
   const timer = setTimeout(() => settle(null), FOURNEE_TIMEOUT_MS)
@@ -52,8 +96,8 @@ export function useFournee(): { fournee: Ref<Fournee | null>; ready: Ref<boolean
 
   // Dès le `setup`, sans attendre le montage : chaque milliseconde compte ici.
   apiClient.get<unknown>('/fournees/current').then(
-    ({ data }) => settle(readFournee(data)),
-    () => settle(null),
+    ({ data }) => receive(readFournee(data)),
+    () => receive(null),
   )
 
   return { fournee, ready }

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import type { Component } from 'vue'
 import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-router'
 import { apiClient } from '@/api/client'
+import { forgetFournee } from '@/composables/useFournee'
 import { routes } from '@/router/routes'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayerStore } from '@/stores/player'
@@ -362,6 +363,7 @@ export function setMatchMedia(matches: boolean) {
 export function useHarness() {
   beforeEach(() => {
     api.reset()
+    forgetFournee()
     setActivePinia(createPinia())
   })
   afterEach(() => {

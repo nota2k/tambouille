@@ -357,4 +357,13 @@ describe('DiscoverView, la fournée du jour', () => {
     expect(wrapper.find('h1').exists()).toBe(true)
     expect(wrapper.find(BANNER).exists()).toBe(false)
   })
+
+  it('revient d’un coup, sans attente, quand on rouvre l’accueil', async () => {
+    api.on('GET /fournees/current', { fournee: aFournee() })
+    await render(DiscoverView)
+    holdFournee()
+    const { wrapper } = await render(DiscoverView)
+    expect(wrapper.find(WAITING).exists()).toBe(false)
+    expect(wrapper.find(BANNER).exists()).toBe(true)
+  })
 })
