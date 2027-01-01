@@ -35,6 +35,7 @@ export default defineConfig({
       VITE_GOOGLE_CLIENT_ID: 'google-client-test',
       VITE_KEYCLOAK_ISSUER: 'https://realm.test/realms/club',
       VITE_KEYCLOAK_CLIENT_ID: 'tambouille-test',
+      VITE_SITE_URL: 'https://site.test',
     },
     environmentOptions: {
       // Aucun test ne doit sortir sur le réseau : ni script tiers, ni iframe.

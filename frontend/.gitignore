@@ -28,6 +28,7 @@ node_modules
 # `production`, que le serveur récupère. Cette branche-ci ne porte plus que des
 # sources.
 dist
+dist-admin
 dist-ssr
 coverage
 *.local

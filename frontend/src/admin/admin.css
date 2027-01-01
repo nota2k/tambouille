@@ -1,0 +1,6 @@
+/* La feuille du backoffice. Sa construction part de `frontend/admin/`, où Tailwind
+   ne trouverait aucune classe : les dossiers à lire sont donc nommés ici. */
+@import '../assets/main.css';
+
+@source '.';
+@source '../components';

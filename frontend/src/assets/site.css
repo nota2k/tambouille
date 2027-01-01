@@ -1,0 +1,5 @@
+/* La feuille du site public. Tailwind lit de lui-même tout `frontend/` : sans
+   cette exclusion, les visiteurs recevraient les classes du backoffice. */
+@import './main.css';
+
+@source not '../admin';
