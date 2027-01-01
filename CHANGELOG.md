@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/nota2k/tambouille/compare/v0.10.3...v0.11.0) (2027-01-01)
+
+
+### Nouveautés
+
+* **imports:** importer les émissions d'Emission Zéro ([#142](https://github.com/nota2k/tambouille/issues/142)) ([b28e9a2](https://github.com/nota2k/tambouille/commit/b28e9a2c9e995928deddc503e46fb79f7a92e34f))
+
 ## [0.10.3](https://github.com/nota2k/tambouille/compare/v0.10.2...v0.10.3) (2027-01-01)
 
 
