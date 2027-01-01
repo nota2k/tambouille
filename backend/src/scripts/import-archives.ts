@@ -23,6 +23,7 @@ import { putStreamToR2 } from '../common/upload.utils';
 import { FlarumClient, FORUM_ORIGIN } from '../imports/flarum.client';
 import { CoverImportService } from '../mixes/cover-import.service';
 import { findAccount } from '../users/account-by-name';
+import { fitTitle, fromImport } from '../mixes/mix-entry';
 import { MixesService } from '../mixes/mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { R2FileStore } from '../stored-files/r2-file-store';
@@ -228,11 +229,12 @@ async function importer(options: Options, episodes: Episode[]) {
         }
         // Certains messages écrivent « Épisode 7.1 », ou l'adresse seule.
         const duForum = message?.title;
-        const title = duForum
-          ?.toLowerCase()
-          .startsWith(options.playlist.toLowerCase())
-          ? duForum
-          : episode.title;
+        // Raccourci dès ici : c'est le titre enregistré qu'on cherche en base.
+        const title = fitTitle(
+          duForum?.toLowerCase().startsWith(options.playlist.toLowerCase())
+            ? duForum
+            : episode.title,
+        );
         const publishedAt = episode.publishedAt
           ? new Date(episode.publishedAt)
           : undefined;
@@ -269,21 +271,23 @@ async function importer(options: Options, episodes: Episode[]) {
             '.mp3',
           );
           const mix = await storedFiles.eraseOnFailure([audioUrl], () =>
-            mixes.create(
+            mixes.add(
               user.id,
-              {
-                title,
-                description:
-                  message && episode.post
-                    ? describeEpisode(message.description, episode.post)
-                    : undefined,
-                artist: options.playlist,
-                tags: 'radio',
-                tracklist: JSON.stringify(message?.tracklist ?? []),
-                publishedAt: episode.publishedAt,
-                playlistId: playlist.id,
-              },
-              { audioUrl },
+              fromImport(
+                {
+                  title,
+                  description:
+                    message && episode.post
+                      ? describeEpisode(message.description, episode.post)
+                      : undefined,
+                  artist: options.playlist,
+                  tags: ['radio'],
+                  tracklist: message?.tracklist ?? [],
+                  publishedAt: episode.publishedAt,
+                },
+                audioUrl,
+              ),
+              { playlistId: playlist.id },
             ),
           );
           console.log(`    /mixes/${user.username}/${mix.slug}`);

@@ -81,7 +81,7 @@ export function decodeRef(ref: string): { importer: string; value: string } {
 /**
  * Place le nom de l'artiste **en tête** des tags, jamais à la suite.
  *
- * `MixesService.parseTags` tronque à 10 tags à la création : ajouté en dernier, le nom
+ * `parseTags` tronque à 10 tags à la création : ajouté en dernier, le nom
  * de l'artiste serait le premier perdu sur un mix qui porte déjà 10 tags — précisément
  * les mix les mieux renseignés.
  *

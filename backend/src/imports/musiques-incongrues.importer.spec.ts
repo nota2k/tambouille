@@ -224,7 +224,7 @@ describe('MusiquesIncongruesImporter', () => {
     expect(mix.tags).toEqual(['SEER Radio', 'japanese', 'boogie']);
   });
 
-  // `MixesService.parseTags` tronque à 10. En queue, « Radio » — l'une des
+  // `parseTags` tronque à 10. En queue, « Radio » — l'une des
   // trois assertions qui portent la conception — serait le premier perdu, et
   // précisément sur les mix les mieux renseignés.
   it('garde le terme du forum quand le délégué apporte déjà 10 tags', async () => {

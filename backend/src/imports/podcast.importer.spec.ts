@@ -73,6 +73,16 @@ describe('parseFeed', () => {
     expect(parsed.channelAuthor).toBe('Radio Canut');
   });
 
+  it('passe un audio http en https, sans changer le repère de l’épisode', () => {
+    const parsed = parseFeed(`<rss><channel><title>T</title>
+      <item><title>A</title><enclosure url="http://x.test/a.mp3" type="audio/mpeg"/></item>
+    </channel></rss>`);
+    expect(parsed.items[0]).toMatchObject({
+      audioUrl: 'https://x.test/a.mp3',
+      guid: 'http://x.test/a.mp3',
+    });
+  });
+
   it('drops items with no enclosure', () => {
     const parsed =
       parseFeed(`<?xml version="1.0"?><rss><channel><title>T</title>

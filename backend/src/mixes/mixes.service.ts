@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -13,138 +12,18 @@ import { dateDeParution } from '../common/date-de-parution';
 import { CreateMixDto } from './dto/create-mix.dto';
 import { UpdateMixDto } from './dto/update-mix.dto';
 import { QueryMixesDto } from './dto/query-mixes.dto';
+import {
+  assertExactlyOneAudioSource,
+  assertPlayable,
+  assertSourcePageHasASource,
+  fromForm,
+  fromImport,
+  parseTags,
+  parseTracklist,
+  type MixEntry,
+} from './mix-entry';
 import { CoverImportService } from './cover-import.service';
 import type { MixImport } from '../imports/source-importer';
-
-function parseTags(tags?: string): string[] {
-  if (!tags) return [];
-  return Array.from(
-    new Set(
-      tags
-        .split(',')
-        .map((tag) => tag.trim().toLowerCase())
-        .filter(Boolean),
-    ),
-  ).slice(0, 10);
-}
-
-/** Les tags d'un import, en la chaîne que le DTO transporte, bornée à ses
- *  `@MaxLength(300)`. La coupe se fait entre deux tags et jamais au milieu de
- *  l'un d'eux : `parseTags` en tronque déjà 10, ce qui suffit à tenir la borne
- *  dans tous les cas réels — cette découpe est le filet pour les autres. */
-function joindreTags(tags: string[]): string {
-  let chaine = '';
-  for (const tag of tags) {
-    const candidat = chaine ? `${chaine},${tag}` : tag;
-    if (candidat.length > 300) break;
-    chaine = candidat;
-  }
-  return chaine;
-}
-
-interface TracklistEntryInput {
-  artist: string;
-  title: string;
-  timecodeSec: number;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function parseTracklist(tracklist?: string): TracklistEntryInput[] {
-  if (!tracklist) return [];
-
-  let raw: unknown;
-  try {
-    raw = JSON.parse(tracklist);
-  } catch {
-    throw new BadRequestException('tracklist must be valid JSON');
-  }
-
-  if (!Array.isArray(raw)) {
-    throw new BadRequestException('tracklist must be a JSON array');
-  }
-
-  const entries = (raw as unknown[])
-    .slice(0, 200)
-    .map((entry, index): TracklistEntryInput => {
-      if (
-        !isRecord(entry) ||
-        typeof entry.artist !== 'string' ||
-        typeof entry.title !== 'string' ||
-        typeof entry.timecodeSec !== 'number'
-      ) {
-        throw new BadRequestException(
-          `Invalid tracklist entry at index ${index}`,
-        );
-      }
-      const artist = entry.artist.trim().slice(0, 200);
-      const title = entry.title.trim().slice(0, 200);
-      const timecodeSec = Math.max(0, Math.round(entry.timecodeSec));
-      // Neither name is required. Imported tracklists carry rows a source left
-      // half-filled — "Intro" with nobody to credit — and rejecting the request
-      // over one of them lost the entire mix. An absent name is stored as the
-      // empty string; the shape of the entry is what is checked above.
-      return { artist, title, timecodeSec };
-    });
-
-  return entries.sort((a, b) => a.timecodeSec - b.timecodeSec);
-}
-
-/**
- * A mix carries exactly one audio source: an R2 object key, or a
- * `sourceType`/`sourceRef` pair naming somewhere else. Prisma cannot express
- * that, so the rule lives here — the single door every write goes through.
- *
- * Three states are refusable and each gets its own message, because each is
- * something a caller can genuinely ask for: with no source the mix is
- * unplayable; with both it is ambiguous about which the player should use;
- * with half a pair it names a player engine with nothing to hand it.
- *
- * Exported so `MixesController` can reject a hopeless create *before* it
- * imports a cover into R2, which nothing in this codebase can delete. That
- * early call is a cheap gate in front of this rule, never a replacement for
- * it: this remains the guarantee for every caller, including later ones.
- */
-export function assertExactlyOneAudioSource(
-  audioUrl: string | null,
-  sourceType: string | null,
-  sourceRef: string | null,
-): void {
-  if (Boolean(sourceType) !== Boolean(sourceRef)) {
-    throw new BadRequestException(
-      'A remote source needs both sourceType and sourceRef',
-    );
-  }
-  const hasRemote = Boolean(sourceType);
-  if (!audioUrl && !hasRemote) {
-    throw new BadRequestException(
-      'A mix must have either an audio file or a remote source',
-    );
-  }
-  if (audioUrl && hasRemote) {
-    throw new BadRequestException(
-      'A mix cannot have both an audio file and a remote source',
-    );
-  }
-}
-
-/**
- * La page d'origine décrit une source ; sans source, elle ne décrit rien.
- *
- * Refusée plutôt que silencieusement ignorée : un appelant qui l'envoie sur un
- * mix déposé à la main s'est trompé de champ, et la laisser tomber sans un mot
- * lui ferait croire qu'elle est enregistrée.
- */
-export function assertSourcePageHasASource(
-  sourceRef: string | null,
-  sourcePageUrl: string | null,
-): void {
-  if (sourcePageUrl && !sourceRef) {
-    throw new BadRequestException('A source page needs a remote source');
-  }
-}
 
 /** Mix include shape. When `currentUserId` is set, also fetches whether that user favorited each mix. */
 /**
@@ -310,110 +189,77 @@ export class MixesService {
     return rows.map((r) => r.tag);
   }
 
+  /** Un mix déposé par le formulaire : hors bornes, il est refusé. */
   async create(
     userId: string,
     dto: CreateMixDto,
     files: { audioUrl?: string; coverUrl?: string },
-    importedAutomatically = false,
   ) {
-    const audioUrl = files.audioUrl || null;
-    const sourceType = dto.sourceType || null;
-    const sourceRef = dto.sourceRef || null;
-    const sourcePageUrl = dto.sourcePageUrl?.trim() || null;
-    assertExactlyOneAudioSource(audioUrl, sourceType, sourceRef);
-    assertSourcePageHasASource(sourceRef, sourcePageUrl);
-    await this.assertOwnPlaylist(userId, dto.playlistId);
-
-    const mix = await this.prisma.mix.create({
-      data: {
-        title: dto.title,
-        slug: await this.slugLibrePour(userId, dto.title),
-        description: dto.description,
-        // Normalisé à NULL plutôt qu'à une chaîne vide : `UploadView` n'envoie
-        // le champ que non vide, mais un import peut fournir des espaces
-        // seuls, et la colonne doit rester dans le même état que si rien
-        // n'avait été donné.
-        artist: dto.artist?.trim() || null,
-        tags: parseTags(dto.tags),
-        audioUrl,
-        sourceType,
-        sourceRef,
-        sourcePageUrl,
-        // Archive.org reports each file's length and an RSS item carries
-        // <itunes:duration>, so an imported mix knows its own duration where an
-        // uploaded one does not (nothing probes the file server-side). This is
-        // what lights up "1 h 12 · 18 morceaux" in the feed.
-        durationSec: dto.durationSec ?? null,
-        coverUrl: files.coverUrl,
-        // `undefined` laisse le défaut de la base : la date de dépôt.
-        publishedAt: dateDeParution(dto.publishedAt),
-        importedAutomatically,
-        userId,
-        // Dans la même écriture : un mix ne paraît jamais hors de la playlist
-        // demandée, fût-ce un instant.
-        playlistItems: dto.playlistId
-          ? {
-              create: {
-                playlistId: dto.playlistId,
-                position: await this.nextPosition(dto.playlistId),
-                byOwner: true,
-              },
-            }
-          : undefined,
-        tracklist: { create: parseTracklist(dto.tracklist) },
-      },
-      ...buildMixInclude(userId),
+    return this.add(userId, fromForm(dto, files), {
+      playlistId: dto.playlistId,
     });
-    return toMixResponse(mix);
   }
 
   /**
-   * Crée un mix depuis un `MixImport`, sans passer par le formulaire.
-   *
-   * `CreateMixDto` n'est appliqué qu'aux requêtes HTTP : ce chemin appelle le
-   * service directement, donc aucun `ValidationPipe` ne le protège. Les
-   * contraintes du DTO sont donc reproduites ici, pas supposées.
+   * Un mix lu chez une source : hors bornes, il est ramené dedans.
    *
    * `playlistId` n'est donné que par la source reliée d'une playlist, et marque le
    * mix comme arrivé seul : il ne bloquera pas les autres comptes.
    */
   async createFromImport(userId: string, imp: MixImport, playlistId?: string) {
+    const entry = fromImport(imp);
+    // Avant la pochette : inutile de la télécharger pour un mix refusé.
+    assertPlayable(entry);
     const coverUrl = await this.coverImport.resolveCoverUrl(
       undefined,
       imp.coverSourceUrl,
     );
-
     return this.storedFiles.eraseOnFailure([coverUrl], () =>
-      this.create(
+      this.add(
         userId,
-        {
-          // `@MaxLength(120)` côté DTO. Tronqué plutôt que refusé : un titre long
-          // est un mix qu'on veut, pas une erreur à remonter.
-          title: imp.title.slice(0, 120),
-          // Mêmes bornes que le DTO : `@MaxLength(2000)` et `@MaxLength(120)`.
-          // Un champ qui les dépasse ici passerait quand même — rien ne valide ce
-          // chemin —, mais le mix deviendrait INÉDITABLE : le `PATCH` suivant
-          // renverrait la main sur un champ que la personne n'a pas touché.
-          description: imp.description?.slice(0, 2000),
-          artist: imp.artist?.slice(0, 120),
-          // Le DTO transporte les tags en chaîne séparée par des virgules et la
-          // tracklist en JSON : c'est `parseTags` et `parseTracklist` qui les
-          // relisent, et ils n'acceptent que cette forme. La chaîne est bornée à
-          // `@MaxLength(300)` par découpe sur la virgule, jamais au milieu d'un
-          // tag : une moitié de mot n'est pas un tag qu'on veut garder.
-          tags: joindreTags(imp.tags),
-          tracklist: JSON.stringify(imp.tracklist),
-          sourceType: imp.sourceType,
-          sourceRef: imp.sourceRef,
-          sourcePageUrl: imp.sourcePageUrl,
-          durationSec: imp.durationSec,
-          publishedAt: imp.publishedAt,
-          playlistId,
-        },
-        { coverUrl },
-        playlistId !== undefined,
+        { ...entry, coverUrl },
+        { playlistId, importedAutomatically: playlistId !== undefined },
       ),
     );
+  }
+
+  /** L'écriture, commune à tous les chemins. Rien d'autre ne crée de mix. */
+  async add(
+    userId: string,
+    entry: MixEntry,
+    {
+      playlistId,
+      importedAutomatically = false,
+    }: { playlistId?: string; importedAutomatically?: boolean } = {},
+  ) {
+    assertPlayable(entry);
+    await this.assertOwnPlaylist(userId, playlistId);
+
+    const { tracklist, publishedAt, ...fields } = entry;
+    const mix = await this.prisma.mix.create({
+      data: {
+        ...fields,
+        slug: await this.slugLibrePour(userId, entry.title),
+        // `undefined` laisse le défaut de la base : la date de dépôt.
+        publishedAt: dateDeParution(publishedAt),
+        importedAutomatically,
+        userId,
+        // Dans la même écriture : un mix ne paraît jamais hors de la playlist
+        // demandée, fût-ce un instant.
+        playlistItems: playlistId
+          ? {
+              create: {
+                playlistId,
+                position: await this.nextPosition(playlistId),
+                byOwner: true,
+              },
+            }
+          : undefined,
+        tracklist: { create: tracklist },
+      },
+      ...buildMixInclude(userId),
+    });
+    return toMixResponse(mix);
   }
 
   /**

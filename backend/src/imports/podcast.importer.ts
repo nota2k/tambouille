@@ -76,6 +76,14 @@ function attribute(node: unknown, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/**
+ * Un vieux flux donne encore ses fichiers en `http://`. Une page en https ne les
+ * lirait pas tels quels : le navigateur tente https de lui-même, ou refuse.
+ */
+function enHttps(url: string): string {
+  return url.replace(/^http:\/\//i, 'https://');
+}
+
 export function parseFeed(xml: string): {
   channelTitle: string;
   channelAuthor?: string;
@@ -116,10 +124,11 @@ export function parseFeed(xml: string): {
     const link = text(raw.link);
 
     items.push({
+      // L'adresse d'origine : ce repère sert à reconnaître un épisode déjà lu.
       guid: text(raw.guid) || audioUrl,
       title: text(raw.title) || 'Sans titre',
       description: stripHtml(description),
-      audioUrl,
+      audioUrl: enHttps(audioUrl),
       durationSec: parseItunesDuration(raw['itunes:duration']),
       publishedAt: text(raw.pubDate) || undefined,
       imageUrl: attribute(raw['itunes:image'], 'href') ?? channelImage,
