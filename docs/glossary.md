@@ -22,6 +22,10 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 | daily menu | menu du jour | | les six mix que l'accueil tire au sort chaque jour |
 | batch | fournée | | une sélection éditoriale numérotée, écrite en fichier |
 | watch | veille | | les sources qu'un compte suit, et leur dernière sortie |
+| show | émission | | une série qui paraît chez une source, jamais un seul numéro |
+| release | sortie | | ce qui paraît chez une source, album compris |
+| episode | épisode | | une sortie d'une émission |
+| new arrival | nouveauté | | un mix qui vient d'arriver sur Tambouille, quelle que soit sa date de parution |
 | follow | suivre | | garder un compte, une playlist ou une source à l'œil depuis Tambouille |
 | follower | abonné | | un compte qui suit un autre compte ou une playlist |
 | subscribe | s'abonner | | ajouter un flux RSS à une application de podcast, sans compte |
