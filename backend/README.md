@@ -319,7 +319,7 @@ Les deux chemins d'entrée y passent, pour que ce qui est stocké ne dépende pa
 du chemin emprunté :
 
 - le formulaire d'upload, via le moteur de stockage de `src/common/upload.utils.ts` ;
-- les pochettes que le serveur va chercher lui-même à la source, via `CoverImportService`.
+- les pochettes que le serveur va chercher lui-même à la source, via `CoverImportService` et `StoredFilesService`.
 
 **L'audio n'est pas concerné et ne doit pas l'être** : le moteur n'intercepte
 que les types `image/*` et laisse le reste à `multer-s3`, qui streame le fichier
@@ -331,6 +331,22 @@ sur le dépôt d'un mix, qui n'a de sens que pour l'audio.
 L'orientation EXIF est appliquée aux pixels avant l'encodage : le WebP produit
 ne porte plus la consigne, et une photo prise de travers resterait couchée pour
 toujours.
+
+### Effacer les fichiers que rien ne désigne
+
+Avant le module `src/stored-files/`, un compte supprimé, une photo remplacée ou un envoi refusé
+laissaient leurs fichiers sur R2. `src/scripts/clean-stored-files.ts` les retrouve. **Il ne fait que
+les lister sans `--apply`**, et un fichier effacé ne se récupère pas. En root sur le serveur, depuis
+le dossier de l'API :
+
+```
+sudo -u tambouille /opt/plesk/node/22/bin/node dist/src/scripts/clean-stored-files.js
+```
+
+Lire la liste, puis relancer avec `--apply`. Le script garde les fichiers de moins de 24 heures. Il
+refuse `--apply` si `FRONTEND_URL` n'est pas en `https`, et s'arrête si la base ne désigne aucun
+fichier. Un site local qui partage le stockage de la production verra ses propres essais dans la
+liste.
 
 ### Importer des archives dans une playlist
 

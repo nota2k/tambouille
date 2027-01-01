@@ -34,6 +34,7 @@ import { MixesController } from './mixes.controller';
 import { MixesService, assertExactlyOneAudioSource } from './mixes.service';
 import { ForbiddenException } from '@nestjs/common';
 import { CoverImportService } from './cover-import.service';
+import { storedFilesOn } from '../../test/memory-file-store';
 import type { MixSourceService } from './mix-source.service';
 import { QueryMixesDto } from './dto/query-mixes.dto';
 import type { UploadedFile as R2File } from '../common/upload.utils';
@@ -94,10 +95,14 @@ function createIncongruesMock() {
  * est simulée : `resolveCoverUrl` s'exécute pour de vrai par-dessus.
  */
 function createCoverImportMock() {
-  const service = new CoverImportService();
+  const service = new CoverImportService(storedFilesOn({}));
   vi.spyOn(service, 'importFromUrl').mockResolvedValue('covers/imported.jpg');
   return service;
 }
+
+/** Une base où rien ne désigne aucun fichier. */
+const aucune = { findMany: () => Promise.resolve([]) };
+const base = { mix: aucune, user: aucune, playlist: aucune };
 
 const USER_ID = 'user-id';
 const SOURCE_TYPE = 'mixcloud';
@@ -133,6 +138,7 @@ describe('MixesController', () => {
       incongrues as unknown as IncongruesSyncService,
       {} as unknown as MixSourceService,
       playlistSync as unknown as PlaylistSyncService,
+      storedFilesOn(base),
     );
   });
 

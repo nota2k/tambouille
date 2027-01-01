@@ -12,11 +12,13 @@ import { FeedsModule } from './feeds/feeds.module';
 import { SeoModule } from './seo/seo.module';
 import { VeilleModule } from './veille/veille.module';
 import { IncongruesModule } from './incongrues/incongrues.module';
+import { StoredFilesModule } from './stored-files/stored-files.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    StoredFilesModule,
     AuthModule,
     UsersModule,
     MixesModule,

@@ -1,13 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../common/upload.utils', () => ({ deleteFromR2: vi.fn() }));
-
 import {
   BadRequestException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { deleteFromR2 } from '../common/upload.utils';
+import { MemoryFileStore, storedFilesOn } from '../../test/memory-file-store';
 import { tagsLesPlusFrequents, UsersService } from './users.service';
 
 // Le profil public est la frontière de fuite du dispositif de vérification :
@@ -42,7 +40,10 @@ describe('UsersService.getPublicProfile', () => {
       },
       follow: { findUnique: vi.fn().mockResolvedValue(null) },
     };
-    return { sujet: new UsersService(prisma as never), prisma };
+    return {
+      sujet: new UsersService(prisma as never, storedFilesOn(prisma)),
+      prisma,
+    };
   }
 
   it('ne publie ni le jeton ni le pseudo Musiques Incongrues', async () => {
@@ -108,6 +109,8 @@ describe('UsersService', () => {
   const COMPTE = {
     id: 'u1',
     username: 'nota',
+    avatarUrl: 'avatars/vieux.webp',
+    coverUrl: 'banners/vieille.webp',
     _count: { mixes: 2, followedBy: 3, following: 4 },
   };
 
@@ -135,7 +138,16 @@ describe('UsersService', () => {
         findMany: vi.fn().mockResolvedValue([{ coverUrl: 'covers/c.webp' }]),
       },
     };
-    return { sujet: new UsersService(prisma as never), prisma };
+    const store = new MemoryFileStore(
+      'covers/c.webp',
+      'avatars/vieux.webp',
+      'banners/vieille.webp',
+    );
+    const sujet = new UsersService(
+      prisma as never,
+      storedFilesOn(prisma, store),
+    );
+    return { sujet, prisma, store };
   }
 
   it('écarte de la recherche les comptes Google sans pseudo', async () => {
@@ -302,10 +314,18 @@ describe('UsersService', () => {
     );
   });
 
-  it('supprime le compte, et les pochettes de ses playlists', async () => {
-    const { sujet, prisma } = harnais();
+  it('supprime le compte avec ses fichiers', async () => {
+    const { sujet, prisma, store } = harnais();
     await sujet.deleteAccount('u1');
-    expect(deleteFromR2).toHaveBeenCalledWith(['covers/c.webp']);
+    expect(store.keys()).toEqual([]);
     expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: 'u1' } });
+  });
+
+  it('efface la photo et la bannière qu’il remplace', async () => {
+    const { sujet, store } = harnais();
+    await sujet.updateAvatar('u1', 'avatars/neuve.webp');
+    expect(store.keys()).toEqual(['covers/c.webp', 'banners/vieille.webp']);
+    await sujet.updateCover('u1', 'banners/neuve.webp');
+    expect(store.keys()).toEqual(['covers/c.webp']);
   });
 });

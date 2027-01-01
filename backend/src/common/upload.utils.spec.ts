@@ -129,6 +129,14 @@ describe('deleteFromR2', () => {
     expect(input.Delete.Objects).toEqual([{ Key: 'audio/a.mp3' }]);
   });
 
+  it('coupe en plusieurs demandes au-delà de mille fichiers', async () => {
+    await deleteFromR2(Array.from({ length: 1001 }, (_, i) => `audio/${i}`));
+    const tailles = (
+      send.mock.calls as [{ input: { Delete: { Objects: unknown[] } } }][]
+    ).map(([{ input }]) => input.Delete.Objects.length);
+    expect(tailles).toEqual([1000, 1]);
+  });
+
   it('sends nothing at all when no key survives filtering', async () => {
     await deleteFromR2([null, undefined, '/uploads/covers/old.jpg']);
     expect(send).not.toHaveBeenCalled();

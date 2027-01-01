@@ -28,6 +28,7 @@ import {
   assertExactlyOneAudioSource,
   assertSourcePageHasASource,
 } from './mixes.service';
+import { StoredFilesService } from '../stored-files/stored-files.service';
 import { CoverImportService } from './cover-import.service';
 import { MixSourceService } from './mix-source.service';
 import { IncongruesSyncService } from '../incongrues/incongrues.sync.service';
@@ -69,6 +70,7 @@ export class MixesController {
     private readonly mixSource: MixSourceService,
     @Inject(forwardRef(() => PlaylistSyncService))
     private readonly playlistSync: PlaylistSyncService,
+    private readonly storedFiles: StoredFilesService,
   ) {}
 
   @Get()
@@ -273,23 +275,11 @@ export class MixesController {
     @Body() dto: CreateMixDto,
     @UploadedFiles() files: UploadedFilesShape,
   ) {
-    // No audio file is no longer an error by itself: a Mixcloud-hosted mix has
-    // none by design. But the audio source is checked *here*, before the cover
-    // import below, and not left to `MixesService` alone — importing a cover
-    // writes an object to R2, and nothing in this codebase deletes R2 objects,
-    // so a refused create would leave one behind for good.
-    //
-    // What this check protects is exactly that: the cover import, and nothing
-    // else. It does NOT protect the audio upload. Multer-s3 streams the audio
-    // body straight to R2 during interception, before this method is entered,
-    // so a create carrying both an audio file and a remote source has already
-    // written up to 250 MB by the time the request is refused — an orphan
-    // nothing ever deletes. Known gap: closing it means restaging uploads
-    // (buffer, or write then delete on failure), which is a separate job.
-    //
-    // This is the same function the service calls, imported rather than
-    // restated, so the two cannot drift. The service keeps its own check: that
-    // is the real guarantee, and this is only a cheap gate in front of it.
+    // Un mix hébergé ailleurs n'a pas de fichier audio, c'est normal. La source
+    // est pourtant vérifiée dès ici : inutile de télécharger une pochette pour
+    // une création refusée. Le service garde son propre contrôle, avec la même
+    // fonction. Les fichiers envoyés, eux, sont déjà rangés : en cas de refus,
+    // `RefusedUploadInterceptor` les efface.
     const audioFile = files.audio?.[0];
     assertExactlyOneAudioSource(
       audioFile?.key ?? null,
@@ -311,10 +301,12 @@ export class MixesController {
       dto.coverSourceUrl,
     );
 
-    return this.mixesService.create(userId, dto, {
-      audioUrl: audioFile?.key,
-      coverUrl,
-    });
+    return this.storedFiles.eraseOnFailure([coverUrl], () =>
+      this.mixesService.create(userId, dto, {
+        audioUrl: audioFile?.key,
+        coverUrl,
+      }),
+    );
   }
 
   @Patch(':id')
@@ -340,7 +332,9 @@ export class MixesController {
       file?.key,
       dto.coverSourceUrl,
     );
-    const mix = await this.mixesService.update(id, userId, dto, coverUrl);
+    const mix = await this.storedFiles.eraseOnFailure([coverUrl], () =>
+      this.mixesService.update(id, userId, dto, coverUrl),
+    );
     // Dit au formulaire que la pochette qu'il montrait en aperçu n'a pas été
     // prise : sans ça, l'ancienne reste en silence alors que l'écran
     // promettait la nouvelle.

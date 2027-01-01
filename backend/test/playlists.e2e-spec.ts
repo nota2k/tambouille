@@ -5,6 +5,7 @@ import { Client } from 'pg';
 import type { MixesService as Mixes } from '../src/mixes/mixes.service';
 import type { PlaylistsService as Playlists } from '../src/playlists/playlists.service';
 import type { PrismaService as Prisma } from '../src/prisma/prisma.service';
+import { MemoryFileStore, storedFilesOn } from './memory-file-store';
 
 /**
  * Ce qui, dans les playlists, n'est vrai que dans la base : la copie des
@@ -103,8 +104,8 @@ describe('Playlists, sur une vraie base (e2e)', () => {
       await import('../src/playlists/playlists.service.js');
     const { MixesService } = await import('../src/mixes/mixes.service.js');
     prisma = new PrismaService();
-    playlists = new PlaylistsService(prisma);
-    mixes = new MixesService(prisma, {} as never);
+    playlists = new PlaylistsService(prisma, storedFilesOn(prisma));
+    mixes = new MixesService(prisma, {} as never, storedFilesOn(prisma));
   }, 60_000);
 
   afterAll(async () => {
@@ -229,5 +230,31 @@ describe('Playlists, sur une vraie base (e2e)', () => {
     expect(await prisma.playlistFollow.count()).toBe(0);
     expect(await prisma.playlistSource.count()).toBe(0);
     expect(await prisma.mix.count()).toBe(6);
+  });
+
+  it('un compte supprimé emporte ses fichiers, pas ceux des autres', async () => {
+    await prisma.mix.update({
+      where: { id: 'm1' },
+      data: { audioUrl: 'audio/1.mp3', coverUrl: 'covers/1.webp' },
+    });
+    await prisma.mix.update({
+      where: { id: 'm6' },
+      data: { audioUrl: 'audio/6.mp3' },
+    });
+    const store = new MemoryFileStore(
+      'audio/1.mp3',
+      'covers/1.webp',
+      'covers/1-400.webp',
+      'audio/6.mp3',
+    );
+    const files = storedFilesOn(prisma, store);
+    await files.eraseUnreferenced(['audio/1.mp3']);
+    expect((await files.orphans()).orphans).toEqual([]);
+
+    await files.eraseWithAccount('pierrot', () =>
+      prisma.user.delete({ where: { id: 'pierrot' } }),
+    );
+    expect(await prisma.mix.count()).toBe(1);
+    expect(store.keys()).toEqual(['audio/6.mp3']);
   });
 });

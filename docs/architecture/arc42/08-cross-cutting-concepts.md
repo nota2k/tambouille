@@ -27,6 +27,8 @@ un membre pourrait faire lire à l'API le réseau interne du serveur.
 - **Audio :** envoyé vers R2 au fil de l'eau, 250 Mo au plus, sans conversion.
 - **Images :** converties en WebP et réduites, 5 Mo au plus. Le détail est dans
   [`backend/README.md`](../../../backend/README.md#images--tout-entre-du-webp-sort).
+- **Effacement :** les mix, les playlists et les comptes passent par `stored-files/`. La base change
+  d'abord, le fichier part ensuite. Une demande refusée efface d'office ce qu'elle avait envoyé.
 - La base ne garde que la clé de l'objet. `R2_PUBLIC_URL` en fait une adresse.
 
 ## Lecture
