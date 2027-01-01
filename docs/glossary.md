@@ -11,6 +11,7 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 | english | french | avoid french | definition |
 | --- | --- | --- | --- |
 | account | compte | | une personne inscrite sur Tambouille, avec son profil |
+| administrator | administrateur | | un compte qui a le droit de gérer les fournées |
 | contributor | contributeur | | un compte qui a publié au moins un mix |
 | owner | titulaire | | le compte à qui appartient un mix ou une playlist |
 | member | membre | | une personne du forum ou du club, jamais un compte Tambouille |
@@ -20,7 +21,7 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 | importer | importeur | | le code qui lit les sources d'un même site ou format |
 | playlist | playlist | | des mix réunis par un compte, avec leur page, leur flux et leurs abonnés |
 | daily menu | menu du jour | | les six mix que l'accueil tire au sort chaque jour |
-| batch | fournée | | une sélection éditoriale numérotée, écrite en fichier |
+| batch | fournée | | une sélection éditoriale numérotée, à dates choisies |
 | watch | veille | | les sources qu'un compte suit, et leur dernière sortie |
 | show | émission | | une série qui paraît chez une source, jamais un seul numéro |
 | release | sortie | | ce qui paraît chez une source, album compris |

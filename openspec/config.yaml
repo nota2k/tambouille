@@ -17,7 +17,7 @@ context: |
 
   Déploiement : la production (Plesk, par SSH) sert une version, publiée en
   fusionnant la proposition de release-please. Une fusion ordinaire attend sur
-  `main` ; une fournée part aussitôt, sur la version en ligne. Les migrations
+  `main`. Une fournée vit en base et se publie sans déploiement. Les migrations
   Prisma passent avant le code, toutes celles de la version d'un coup. L'ancien code tourne donc un
   instant sur le nouveau schéma.
 

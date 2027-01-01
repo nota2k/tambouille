@@ -6,15 +6,20 @@ on:
   push:
     branches: [main]
   # Une poussée sur `main` ne déploie que si elle fusionne la proposition de
-  # version tenue par release-please (docs/adr/local, ADR-0002). Le reste attend
+  # version tenue par release-please (docs/adr/local, ADR-0003). Le reste attend
   # la version suivante.
   #
   # `workflow_dispatch` : `ref` est le retour arrière, et le chemin d'un correctif
   # urgent. Vide, il redéploie la dernière version.
+  #
+  # Toujours lancé depuis `main`. Choisir l'étiquette v0.6.0, ou une plus ancienne,
+  # dans le sélecteur de GitHub emploie le workflow de l'époque. Relancer une
+  # exécution de ces versions aussi. Il cherche les fournées dans les fichiers de
+  # `main`, qui n'en a plus : il s'arrête avant tout envoi.
   workflow_dispatch:
     inputs:
       ref:
-        description: "Étiquette, branche ou commit à déployer (défaut : la dernière version)"
+        description: "Étiquette, branche ou commit à déployer (défaut : la dernière version). Lancer depuis main, même pour un retour arrière"
         required: false
         type: string
 
@@ -266,10 +271,11 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   # Déploiement vers le serveur Plesk, par SSH.
   #
-  # La production est une version, et rien d'autre. Deux cas :
+  # Une seule référence part, et rien ne s'y ajoute. Deux cas :
   # - une version vient d'être créée : elle part, et la tâche `release` exige les
   #   trois vérifications vertes ;
-  # - déclenchement manuel : la référence choisie, une fois testée.
+  # - déclenchement manuel : la référence choisie, une fois testée. Ce peut être
+  #   une branche ou un commit, et pas seulement une version.
   #
   # La condition nomme ses événements plutôt que d'écarter `pull_request` : c'est
   # ce qui garantit que les secrets ne sont jamais exposés à du code venu d'un
