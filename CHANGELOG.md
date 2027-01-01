@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/nota2k/tambouille/compare/v0.11.1...v0.12.0) (2027-01-01)
+
+
+### Nouveautés
+
+* **r2:** servir les fichiers depuis medias-tambouille.pantagruweb.club ([#125](https://github.com/nota2k/tambouille/issues/125)) ([099fb76](https://github.com/nota2k/tambouille/commit/099fb76d2cf3840f0ea0fd8b1175544490a2a4e8))
+
 ## [0.11.1](https://github.com/nota2k/tambouille/compare/v0.11.0...v0.11.1) (2027-01-01)
 
 
