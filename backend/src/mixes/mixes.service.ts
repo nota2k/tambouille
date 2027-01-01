@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { deleteFromR2 } from '../common/upload.utils';
+import { StoredFilesService } from '../stored-files/stored-files.service';
 import { audioSourceFor, type MediaBases } from '../common/audio-source';
 import { slugUnique } from '../common/slug';
 import { dateDeParution } from '../common/date-de-parution';
@@ -272,6 +272,7 @@ export class MixesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly coverImport: CoverImportService,
+    private readonly storedFiles: StoredFilesService,
   ) {}
 
   /**
@@ -374,34 +375,36 @@ export class MixesService {
       imp.coverSourceUrl,
     );
 
-    return this.create(
-      userId,
-      {
-        // `@MaxLength(120)` côté DTO. Tronqué plutôt que refusé : un titre long
-        // est un mix qu'on veut, pas une erreur à remonter.
-        title: imp.title.slice(0, 120),
-        // Mêmes bornes que le DTO : `@MaxLength(2000)` et `@MaxLength(120)`.
-        // Un champ qui les dépasse ici passerait quand même — rien ne valide ce
-        // chemin —, mais le mix deviendrait INÉDITABLE : le `PATCH` suivant
-        // renverrait la main sur un champ que la personne n'a pas touché.
-        description: imp.description?.slice(0, 2000),
-        artist: imp.artist?.slice(0, 120),
-        // Le DTO transporte les tags en chaîne séparée par des virgules et la
-        // tracklist en JSON : c'est `parseTags` et `parseTracklist` qui les
-        // relisent, et ils n'acceptent que cette forme. La chaîne est bornée à
-        // `@MaxLength(300)` par découpe sur la virgule, jamais au milieu d'un
-        // tag : une moitié de mot n'est pas un tag qu'on veut garder.
-        tags: joindreTags(imp.tags),
-        tracklist: JSON.stringify(imp.tracklist),
-        sourceType: imp.sourceType,
-        sourceRef: imp.sourceRef,
-        sourcePageUrl: imp.sourcePageUrl,
-        durationSec: imp.durationSec,
-        publishedAt: imp.publishedAt,
-        playlistId,
-      },
-      { coverUrl },
-      playlistId !== undefined,
+    return this.storedFiles.eraseOnFailure([coverUrl], () =>
+      this.create(
+        userId,
+        {
+          // `@MaxLength(120)` côté DTO. Tronqué plutôt que refusé : un titre long
+          // est un mix qu'on veut, pas une erreur à remonter.
+          title: imp.title.slice(0, 120),
+          // Mêmes bornes que le DTO : `@MaxLength(2000)` et `@MaxLength(120)`.
+          // Un champ qui les dépasse ici passerait quand même — rien ne valide ce
+          // chemin —, mais le mix deviendrait INÉDITABLE : le `PATCH` suivant
+          // renverrait la main sur un champ que la personne n'a pas touché.
+          description: imp.description?.slice(0, 2000),
+          artist: imp.artist?.slice(0, 120),
+          // Le DTO transporte les tags en chaîne séparée par des virgules et la
+          // tracklist en JSON : c'est `parseTags` et `parseTracklist` qui les
+          // relisent, et ils n'acceptent que cette forme. La chaîne est bornée à
+          // `@MaxLength(300)` par découpe sur la virgule, jamais au milieu d'un
+          // tag : une moitié de mot n'est pas un tag qu'on veut garder.
+          tags: joindreTags(imp.tags),
+          tracklist: JSON.stringify(imp.tracklist),
+          sourceType: imp.sourceType,
+          sourceRef: imp.sourceRef,
+          sourcePageUrl: imp.sourcePageUrl,
+          durationSec: imp.durationSec,
+          publishedAt: imp.publishedAt,
+          playlistId,
+        },
+        { coverUrl },
+        playlistId !== undefined,
+      ),
     );
   }
 
@@ -572,10 +575,9 @@ export class MixesService {
   /**
    * Le mix existe et appartient à ce compte — sinon 404 ou 403.
    *
-   * Appelé par le contrôleur AVANT d'importer une pochette distante : rien ne
-   * supprime un objet R2, donc une pochette importée pour une modification
-   * refusée resterait orpheline, et n'importe quel compte pourrait remplir le
-   * stockage en boucle. `update` refait le contrôle : il reste sûr appelé seul.
+   * Appelé par le contrôleur AVANT d'importer une pochette distante : inutile
+   * de télécharger une image pour une modification refusée. `update` refait le
+   * contrôle : il reste sûr appelé seul.
    */
   async assertCanEdit(id: string, userId: string): Promise<void> {
     const mix = await this.prisma.mix.findUnique({
@@ -685,15 +687,8 @@ export class MixesService {
       ...buildMixInclude(userId),
     });
 
-    // Replacing a cover left the previous one on R2 forever. Same ordering as
-    // `remove`: the write lands first, so a mix never points at an object that
-    // has already been deleted.
-    //
-    // The identity check cannot fire today — multer mints a fresh uuid per
-    // upload — but the cost of being wrong here is destroying the cover that
-    // was just installed, which is worth one comparison.
-    if (coverUrl !== undefined && mix.coverUrl && mix.coverUrl !== coverUrl) {
-      await deleteFromR2([mix.coverUrl]).catch(() => undefined);
+    if (coverUrl !== undefined) {
+      await this.storedFiles.eraseReplaced(mix.coverUrl, coverUrl);
     }
 
     return toMixResponse(updated);
@@ -722,20 +717,9 @@ export class MixesService {
 
     await this.prisma.mix.delete({ where: { id } });
 
-    // The row goes first on purpose. Deleting from R2 first and then failing on
-    // the row would leave a mix that still exists with dead audio and a dead
-    // cover — visible breakage, worse than an orphan nobody sees. This way the
-    // worst case is what already happens today.
-    //
-    // `sourceRef` is absent from this list and must stay absent: it is a URL on
-    // somebody else's host, never something this server stored.
-    //
-    // `deleteFromR2` already swallows its own failures, so the catch is not a
-    // reachable path today — it is here so that the guarantee the caller cares
-    // about, "my delete worked", stays true locally rather than depending on a
-    // promise made in another module. A future edit there cannot turn a
-    // successful deletion into a failed request from here.
-    await deleteFromR2([mix.audioUrl, mix.coverUrl]).catch(() => undefined);
+    // `sourceRef` n'est pas dans cette liste et ne doit pas y entrer : c'est une
+    // adresse chez quelqu'un d'autre, jamais un fichier déposé ici.
+    await this.storedFiles.erase([mix.audioUrl, mix.coverUrl]);
   }
 
   /**

@@ -89,6 +89,7 @@ tambouille/
 │       ├── seo/          # plan de site et aperçus de partage
 │       ├── mail/         # envois transactionnels
 │       ├── mixcloud/     # accès à l'API Mixcloud
+│       ├── stored-files/ # fichiers déposés : rangement, remplacement, effacement
 │       ├── scripts/      # reprises ponctuelles (`npm run backfill:*`)
 │       ├── prisma/       # service Prisma partagé
 │       └── common/       # upload R2/S3, images, slugs, garde-fous réseau

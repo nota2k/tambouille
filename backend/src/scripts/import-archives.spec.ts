@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prisma, r2, createMix, createPlaylist, getPost } = vi.hoisted(() => {
   const prisma = {
-    user: { findFirst: vi.fn() },
-    playlist: { findFirst: vi.fn() },
-    mix: { findFirst: vi.fn() },
+    user: { findFirst: vi.fn(), findMany: () => [] },
+    playlist: { findFirst: vi.fn(), findMany: () => [] },
+    mix: { findFirst: vi.fn(), findMany: () => [] },
     $disconnect: vi.fn(),
   };
   const r2 = { putStreamToR2: vi.fn(), deleteFromR2: vi.fn() };

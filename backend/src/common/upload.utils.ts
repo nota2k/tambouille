@@ -252,6 +252,32 @@ export async function ecrireLesVariantes(
 }
 
 /**
+ * Range une image : convertie en WebP, puis déclinée en variantes.
+ *
+ * Les variantes sont tirées du tampon D'ORIGINE et non de l'image convertie :
+ * réduire un WebP à qualité 82 le réencoderait une seconde fois, pour un
+ * résultat plus terne à poids égal.
+ */
+export async function putImageToR2(
+  subdir: string,
+  original: Buffer,
+): Promise<string> {
+  return (await rangerImage(subdir, original)).key;
+}
+
+async function rangerImage(subdir: string, original: Buffer) {
+  const image = await toWebp(original, subdir);
+  const key = await putBufferToR2(
+    subdir,
+    image.buffer,
+    image.contentType,
+    image.extension,
+  );
+  await ecrireLesVariantes(key, original);
+  return { key, image };
+}
+
+/**
  * Relit un objet écrit par ce serveur.
  *
  * Sert à la reprise des images existantes (`src/scripts/backfill-webp.ts`), le
@@ -282,6 +308,13 @@ export async function getBufferFromR2(key: string): Promise<Buffer> {
  * clé lue en base.
  */
 export async function* listerClesR2(prefixe: string): AsyncGenerator<string> {
+  for await (const { key } of listerObjetsR2(prefixe)) yield key;
+}
+
+/** Les mêmes, avec le poids et la date d'écriture de chacun. */
+export async function* listerObjetsR2(
+  prefixe: string,
+): AsyncGenerator<{ key: string; bytes: number; modifiedAt: Date }> {
   // La barre oblique est posée ici, donc un appelant qui l'a déjà mise
   // produirait `covers//` — un préfixe qui ne correspond à rien, et une liste
   // vide qu'aucune erreur ne signale. C'est arrivé à `backfill-variantes`, qui
@@ -297,7 +330,13 @@ export async function* listerClesR2(prefixe: string): AsyncGenerator<string> {
       }),
     );
     for (const objet of page.Contents ?? []) {
-      if (objet.Key) yield objet.Key;
+      if (!objet.Key) continue;
+      yield {
+        key: objet.Key,
+        bytes: objet.Size ?? 0,
+        // Sans date, le fichier passe pour neuf : on ne l'effacera pas.
+        modifiedAt: objet.LastModified ?? new Date(),
+      };
     }
     suite = page.IsTruncated ? page.NextContinuationToken : undefined;
   } while (suite);
@@ -374,16 +413,26 @@ export async function deleteFromR2(
   // Supprimer une clé absente ne coûte rien sur R2, ce qui rend l'opération
   // sûre pour les images d'avant les variantes comme pour l'audio, dont
   // `clesDeVariantes` ne dérive rien.
+  // Sans doublon : le nettoyage donne une image et ses variantes à la fois.
   const avecVariantes = [
-    ...owned,
-    ...owned.flatMap((cle) => clesDeVariantes(cle)),
+    ...new Set([...owned, ...owned.flatMap((cle) => clesDeVariantes(cle))]),
   ];
 
+  // Un compte supprimé peut dépasser ce qu'une seule demande accepte.
+  for (let i = 0; i < avecVariantes.length; i += EFFACEMENTS_PAR_DEMANDE) {
+    await effacerUnLot(avecVariantes.slice(i, i + EFFACEMENTS_PAR_DEMANDE));
+  }
+}
+
+/** Le maximum de `DeleteObjects`. */
+const EFFACEMENTS_PAR_DEMANDE = 1000;
+
+async function effacerUnLot(cles: string[]): Promise<void> {
   try {
     const result = await r2Client.send(
       new DeleteObjectsCommand({
         Bucket: R2_BUCKET_NAME,
-        Delete: { Objects: avecVariantes.map((Key) => ({ Key })) },
+        Delete: { Objects: cles.map((Key) => ({ Key })) },
       }),
     );
 
@@ -396,7 +445,7 @@ export async function deleteFromR2(
     }
   } catch (err) {
     storageLogger.warn(
-      `Suppression R2 échouée pour ${owned.join(', ')}: ${String(err)}`,
+      `Suppression R2 échouée pour ${cles.join(', ')}: ${String(err)}`,
     );
   }
 }
@@ -469,18 +518,7 @@ function r2Storage(subdirFor: (file: Express.Multer.File) => string) {
       const subdir = subdirFor(file);
       void readUpTo(file.stream, COVER_MAX_BYTES)
         .then(async (original) => {
-          const image = await toWebp(original, subdir);
-          const key = await putBufferToR2(
-            subdir,
-            image.buffer,
-            image.contentType,
-            image.extension,
-          );
-          // Les variantes sont tirées du tampon D'ORIGINE et non de `image`,
-          // qui est déjà réencodé : réduire un WebP à qualité 82 le repasserait
-          // une seconde fois à la moulinette, pour un résultat plus terne à
-          // poids égal.
-          await ecrireLesVariantes(key, original);
+          const { key, image } = await rangerImage(subdir, original);
           // La forme que multer-s3 rend, pour que rien en aval ne sache par
           // quel chemin le fichier est passé.
           callback(null, {

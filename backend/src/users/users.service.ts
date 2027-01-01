@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { deleteFromR2 } from '../common/upload.utils';
+import { StoredFilesService } from '../stored-files/stored-files.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { PaginationDto } from './dto/pagination.dto';
 import { SearchUsersDto } from './dto/search-users.dto';
@@ -41,7 +41,10 @@ export function tagsLesPlusFrequents(
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storedFiles: StoredFilesService,
+  ) {}
 
   async search(dto: SearchUsersDto) {
     const limit = dto.limit ?? 5;
@@ -73,7 +76,7 @@ export class UsersService {
   // completed. Read and checked before any write below, so a null-username
   // account is refused up front instead of after the mutation has already
   // been committed.
-  private async requireUsername(userId: string): Promise<string> {
+  private async requireNamed(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
@@ -82,7 +85,7 @@ export class UsersService {
         'Choose a username before updating your profile',
       );
     }
-    return user.username;
+    return { ...user, username: user.username };
   }
 
   async getPublicProfile(username: string, currentUserId?: string) {
@@ -155,7 +158,7 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
-    const username = await this.requireUsername(userId);
+    const { username } = await this.requireNamed(userId);
     // `incongruesUsername` n'entre plus par ce DTO : le seul chemin qui pose
     // ce pseudo est `IncongruesVerificationService.demanderJeton`, qui remet
     // aussi `incongruesVerifiedAt` à `null`. Si cette route acceptait encore
@@ -170,20 +173,22 @@ export class UsersService {
   }
 
   async updateAvatar(userId: string, avatarUrl: string) {
-    const username = await this.requireUsername(userId);
+    const { username, avatarUrl: previous } = await this.requireNamed(userId);
     await this.prisma.user.update({
       where: { id: userId },
       data: { avatarUrl },
     });
+    await this.storedFiles.eraseReplaced(previous, avatarUrl);
     return this.getPublicProfile(username);
   }
 
   async updateCover(userId: string, coverUrl: string) {
-    const username = await this.requireUsername(userId);
+    const { username, coverUrl: previous } = await this.requireNamed(userId);
     await this.prisma.user.update({
       where: { id: userId },
       data: { coverUrl },
     });
+    await this.storedFiles.eraseReplaced(previous, coverUrl);
     return this.getPublicProfile(username);
   }
 
@@ -253,14 +258,9 @@ export class UsersService {
   }
 
   async deleteAccount(userId: string) {
-    const playlists = await this.prisma.playlist.findMany({
-      where: { userId, coverUrl: { not: null } },
-      select: { coverUrl: true },
-    });
-    await this.prisma.user.delete({ where: { id: userId } });
-    // La base d'abord, comme partout : au pire un objet orphelin, jamais une
-    // playlist en ligne sans sa pochette.
-    await deleteFromR2(playlists.map((playlist) => playlist.coverUrl));
+    await this.storedFiles.eraseWithAccount(userId, () =>
+      this.prisma.user.delete({ where: { id: userId } }),
+    );
   }
 
   async listFollowing(username: string, query: PaginationDto) {

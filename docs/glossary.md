@@ -29,6 +29,7 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 | follow | suivre | | garder un compte, une playlist ou une source à l'œil depuis Tambouille |
 | follower | abonné | | un compte qui suit un autre compte ou une playlist |
 | subscribe | s'abonner | | ajouter un flux RSS à une application de podcast, sans compte |
+| stored file | fichier déposé | | l'audio ou l'image que Tambouille garde pour un compte, et doit effacer avec lui |
 | tracklist | tracklist | | la liste minutée des morceaux d'un mix |
 | member card | carte de membre | | le compte Keycloak du club, qui permet de se connecter |
 | doorbell | sonnette | | l'appel de n8n qui annonce un nouveau message sur le forum |

@@ -5,18 +5,7 @@ import {
   it,
   vi,
   type MockInstance,
-  type MockedFunction,
 } from 'vitest';
-
-/**
- * `upload.utils` builds its R2 client at module load and demands the R2_*
- * variables. The service now imports it for cleanup; no unit test should need
- * credentials, and none of these tests delete anything for real.
- */
-vi.mock('../common/upload.utils', () => ({
-  deleteFromR2: vi.fn().mockResolvedValue(undefined),
-}));
-
 import {
   BadRequestException,
   ForbiddenException,
@@ -28,7 +17,7 @@ import {
   toMixResponse,
 } from './mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { deleteFromR2 } from '../common/upload.utils';
+import { MemoryFileStore, storedFilesOn } from '../../test/memory-file-store';
 import { CoverImportService } from './cover-import.service';
 import { CreateMixDto } from './dto/create-mix.dto';
 import type { MixImport } from '../imports/source-importer';
@@ -128,6 +117,7 @@ describe('MixesService', () => {
     service = new MixesService(
       prisma as unknown as PrismaService,
       coverImport as unknown as CoverImportService,
+      storedFilesOn(prisma),
     );
     prisma.mix.create.mockImplementation(
       ({ data }: { data: Record<string, unknown> }) =>
@@ -1415,10 +1405,11 @@ describe('assertExactlyOneAudioSource', () => {
 });
 
 describe('remove', () => {
-  const asMock = deleteFromR2 as MockedFunction<typeof deleteFromR2>;
+  const store = new MemoryFileStore();
+  let asMock: MockInstance<MemoryFileStore['delete']>;
 
   beforeEach(() => {
-    asMock.mockClear();
+    asMock = vi.spyOn(store, 'delete');
   });
 
   function serviceOwning(mix: Record<string, unknown>) {
@@ -1430,6 +1421,7 @@ describe('remove', () => {
       service: new MixesService(
         prisma as unknown as PrismaService,
         { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
+        storedFilesOn(prisma, store),
       ),
     };
   }
@@ -1448,7 +1440,7 @@ describe('remove', () => {
     expect(asMock).toHaveBeenCalledWith([AUDIO_KEY, 'covers/abcd.jpg']);
   });
 
-  it('passes both slots even when the mix has no cover', async () => {
+  it('deletes the audio alone when the mix has no cover', async () => {
     const { service } = serviceOwning({
       id: MIX_ID,
       userId: USER_ID,
@@ -1458,9 +1450,7 @@ describe('remove', () => {
 
     await service.remove(MIX_ID, USER_ID);
 
-    // Filtering is the helper's job, not the caller's — the service must not
-    // grow its own copy of the rule.
-    expect(asMock).toHaveBeenCalledWith([AUDIO_KEY, null]);
+    expect(asMock).toHaveBeenCalledWith([AUDIO_KEY]);
   });
 
   it('never passes sourceRef, which belongs to somebody else', async () => {
@@ -1475,8 +1465,7 @@ describe('remove', () => {
 
     await service.remove(MIX_ID, USER_ID);
 
-    expect(asMock).toHaveBeenCalledWith([null, null]);
-    expect(JSON.stringify(asMock.mock.calls)).not.toContain(SOURCE_REF);
+    expect(asMock).not.toHaveBeenCalled();
   });
 
   it('still succeeds when the cleanup fails', async () => {
@@ -1550,6 +1539,7 @@ describe('remove', () => {
     const service = new MixesService(
       prisma as unknown as PrismaService,
       { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
+      storedFilesOn(prisma, store),
     );
 
     await expect(service.remove(MIX_ID, USER_ID)).rejects.toBeInstanceOf(
@@ -1560,7 +1550,8 @@ describe('remove', () => {
 });
 
 describe('update — the cover it replaces', () => {
-  const asMock = deleteFromR2 as MockedFunction<typeof deleteFromR2>;
+  const store = new MemoryFileStore();
+  let asMock: MockInstance<MemoryFileStore['delete']>;
   const OLD_COVER = 'covers/old-1111.jpg';
   const NEW_COVER = 'covers/new-2222.jpg';
 
@@ -1576,6 +1567,7 @@ describe('update — the cover it replaces', () => {
       service: new MixesService(
         prisma as unknown as PrismaService,
         { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
+        storedFilesOn(prisma, store),
       ),
     };
   }
@@ -1589,7 +1581,7 @@ describe('update — the cover it replaces', () => {
   };
 
   beforeEach(() => {
-    asMock.mockClear();
+    asMock = vi.spyOn(store, 'delete');
   });
 
   it('deletes the cover it just replaced', async () => {
@@ -1636,6 +1628,7 @@ describe('update — the cover it replaces', () => {
     const service = new MixesService(
       prisma as unknown as PrismaService,
       { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
+      storedFilesOn(prisma, store),
     );
 
     await expect(
@@ -1668,6 +1661,7 @@ describe('MixesService.resolveAudio', () => {
     return new MixesService(
       prisma as unknown as PrismaService,
       { resolveCoverUrl: vi.fn() } as unknown as CoverImportService,
+      storedFilesOn(prisma),
     );
   }
 
@@ -1726,6 +1720,7 @@ describe('MixesService.resolveAudio', () => {
       service = new MixesService(
         prisma as unknown as PrismaService,
         createCoverImportMock() as unknown as CoverImportService,
+        storedFilesOn(prisma),
       );
     });
 
@@ -1768,7 +1763,7 @@ describe('MixesService — favoris, écoutes récentes, adresses et tags', () =>
     };
     return {
       prisma,
-      sujet: new MixesService(prisma as never, {} as never),
+      sujet: new MixesService(prisma as never, {} as never, {} as never),
     };
   }
 

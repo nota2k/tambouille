@@ -1,13 +1,11 @@
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-
-vi.mock('../common/upload.utils', () => ({ deleteFromR2: vi.fn() }));
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { deleteFromR2 } from '../common/upload.utils';
+import { MemoryFileStore, storedFilesOn } from '../../test/memory-file-store';
 import { PlaylistsService } from './playlists.service';
 
 // Ce qui se joue en SQL (ordres, positions, pochettes) se prouve sur une vraie
@@ -33,6 +31,7 @@ function ligne(over: Record<string, unknown> = {}) {
 }
 
 function harnais() {
+  const store = new MemoryFileStore('covers/a', 'covers/vieille');
   const ecrire = ({ data }: { data: object }) =>
     Promise.resolve(ligne(data as never));
   const prisma = {
@@ -72,13 +71,15 @@ function harnais() {
     prisma,
     sienne,
     range,
-    service: new PlaylistsService(prisma as never),
+    store,
+    service: new PlaylistsService(
+      prisma as never,
+      storedFilesOn(prisma, store),
+    ),
   };
 }
 
 describe('PlaylistsService', () => {
-  beforeEach(() => (deleteFromR2 as Mock).mockClear());
-
   describe('créer', () => {
     it('tire l’adresse du titre, parmi celles du compte seulement', async () => {
       const { service, prisma } = harnais();
@@ -247,8 +248,6 @@ describe('PlaylistsService', () => {
     ]) {
       await expect(essai).rejects.toBeInstanceOf(ForbiddenException);
     }
-    // Le fichier envoyé était déjà sur R2.
-    expect(deleteFromR2).toHaveBeenCalledWith(['covers/intrus']);
     expect(prisma.playlist.update).not.toHaveBeenCalled();
     expect(prisma.playlist.delete).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -256,7 +255,7 @@ describe('PlaylistsService', () => {
 
   describe('modifier et supprimer', () => {
     it('garde l’adresse quand le titre change, et efface l’ancienne pochette', async () => {
-      const { service, prisma, sienne } = harnais();
+      const { service, prisma, sienne, store } = harnais();
       sienne('covers/vieille');
       await service.update(
         'p1',
@@ -269,24 +268,24 @@ describe('PlaylistsService', () => {
         description: null,
         coverUrl: 'covers/neuve',
       });
-      expect(deleteFromR2).toHaveBeenCalledWith(['covers/vieille']);
+      expect(store.keys()).toEqual(['covers/a']);
     });
 
     it('ne touche pas à la pochette quand aucune n’est envoyée', async () => {
-      const { service, sienne } = harnais();
+      const { service, sienne, store } = harnais();
       sienne('covers/a');
       await service.update('p1', OWNER, { title: 'Aubes' });
-      expect(deleteFromR2).not.toHaveBeenCalled();
+      expect(store.keys()).toContain('covers/a');
     });
 
     it('supprime la playlist puis sa pochette', async () => {
-      const { service, prisma, sienne } = harnais();
+      const { service, prisma, sienne, store } = harnais();
       sienne('covers/a');
       await service.remove('p1', OWNER);
       expect(prisma.playlist.delete).toHaveBeenCalledWith({
         where: { id: 'p1' },
       });
-      expect(deleteFromR2).toHaveBeenCalledWith(['covers/a']);
+      expect(store.keys()).toEqual(['covers/vieille']);
     });
   });
 

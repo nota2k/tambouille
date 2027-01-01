@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { slugUnique } from '../common/slug';
-import { deleteFromR2 } from '../common/upload.utils';
+import { StoredFilesService } from '../stored-files/stored-files.service';
 import { buildMixInclude, toMixResponse } from '../mixes/mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreatePlaylistDto } from './dto/create-playlist.dto';
@@ -44,7 +44,10 @@ const INTROUVABLE = "Cette playlist n'existe pas";
 
 @Injectable()
 export class PlaylistsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storedFiles: StoredFilesService,
+  ) {}
 
   async create(userId: string, dto: CreatePlaylistDto, coverUrl?: string) {
     const playlist = await this.prisma.playlist.create({
@@ -145,16 +148,8 @@ export class PlaylistsService {
     dto: UpdatePlaylistDto,
     coverUrl?: string,
   ) {
-    let previous: { coverUrl: string | null };
-    try {
-      previous = await this.requireOwned(id, userId);
-      if (dto.order) await this.changeOrder(id, dto.order);
-    } catch (erreur) {
-      // Le fichier est écrit avant que la route ne s'exécute : refusée, elle le
-      // laisserait sur R2 sans que rien ne le désigne.
-      await deleteFromR2([coverUrl]);
-      throw erreur;
-    }
+    const previous = await this.requireOwned(id, userId);
+    if (dto.order) await this.changeOrder(id, dto.order);
     // Le slug ne bouge pas : l'adresse est partagée.
     const playlist = await this.prisma.playlist.update({
       where: { id },
@@ -168,7 +163,9 @@ export class PlaylistsService {
       },
       select: PLAYLIST_SELECT,
     });
-    if (coverUrl) await deleteFromR2([previous.coverUrl]);
+    if (coverUrl) {
+      await this.storedFiles.eraseReplaced(previous.coverUrl, coverUrl);
+    }
     return this.toResponse(playlist);
   }
 
@@ -176,7 +173,7 @@ export class PlaylistsService {
   async remove(id: string, userId: string): Promise<void> {
     const { coverUrl } = await this.requireOwned(id, userId);
     await this.prisma.playlist.delete({ where: { id } });
-    await deleteFromR2([coverUrl]);
+    await this.storedFiles.erase([coverUrl]);
   }
 
   /** Idempotent: adding a mix already in the playlist succeeds without creating a duplicate. */

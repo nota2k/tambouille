@@ -19,11 +19,13 @@ import type { ReadableStream } from 'stream/web';
 import { z } from 'zod';
 import { PlaylistsService } from '../playlists/playlists.service';
 import { stripHtml } from '../common/strip-html';
-import { deleteFromR2, putStreamToR2 } from '../common/upload.utils';
+import { putStreamToR2 } from '../common/upload.utils';
 import { FlarumClient, FORUM_ORIGIN } from '../imports/flarum.client';
 import { CoverImportService } from '../mixes/cover-import.service';
 import { MixesService } from '../mixes/mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { R2FileStore } from '../stored-files/r2-file-store';
+import { StoredFilesService } from '../stored-files/stored-files.service';
 
 export const USAGE =
   'Usage : import-archives --manifest=FICHIER --source=DOSSIER|URL --user=COMPTE --playlist=TITRE [--limit=N] [--apply]';
@@ -179,6 +181,7 @@ export async function openAudio(source: string, file: string): Promise<Audio> {
 
 async function importer(options: Options, episodes: Episode[]) {
   const prisma = new PrismaService();
+  const storedFiles = new StoredFilesService(prisma, new R2FileStore());
   const bilan = { importes: 0, sautes: 0, echecs: 0 };
   try {
     const user = await prisma.user.findFirst({
@@ -194,15 +197,22 @@ async function importer(options: Options, episodes: Episode[]) {
     if (!playlist) {
       console.log(`Playlist « ${options.playlist} » : à créer`);
       if (options.apply) {
-        playlist = await new PlaylistsService(prisma).create(user.id, {
-          title: options.playlist,
-          order: 'date',
-        });
+        playlist = await new PlaylistsService(prisma, storedFiles).create(
+          user.id,
+          {
+            title: options.playlist,
+            order: 'date',
+          },
+        );
       }
     }
 
     const forum = new FlarumClient();
-    const mixes = new MixesService(prisma, new CoverImportService());
+    const mixes = new MixesService(
+      prisma,
+      new CoverImportService(storedFiles),
+      storedFiles,
+    );
     for (const episode of episodes) {
       // `--limit` compte les épisodes traités, pas ceux déjà en place : un
       // second passage avance au lieu de relire les mêmes.
@@ -258,8 +268,8 @@ async function importer(options: Options, episodes: Episode[]) {
             'audio/mpeg',
             '.mp3',
           );
-          try {
-            const mix = await mixes.create(
+          const mix = await storedFiles.eraseOnFailure([audioUrl], () =>
+            mixes.create(
               user.id,
               {
                 title,
@@ -274,12 +284,9 @@ async function importer(options: Options, episodes: Episode[]) {
                 playlistId: playlist.id,
               },
               { audioUrl },
-            );
-            console.log(`    /mixes/${user.username}/${mix.slug}`);
-          } catch (erreur) {
-            await deleteFromR2([audioUrl]);
-            throw erreur;
-          }
+            ),
+          );
+          console.log(`    /mixes/${user.username}/${mix.slug}`);
         }
         bilan.importes++;
       } catch (erreur) {

@@ -23,6 +23,7 @@ import { MenuController } from './menu.controller';
 import { MenuService } from './menu.service';
 import { MixesController } from './mixes.controller';
 import { MixesService } from './mixes.service';
+import { StoredFilesService } from '../stored-files/stored-files.service';
 import { CoverImportService } from './cover-import.service';
 import { MixSourceService } from './mix-source.service';
 import { PlaylistSyncService } from '../playlists/playlist-sync.service';
@@ -73,6 +74,7 @@ describe('MixesController, par ses routes', () => {
       [MenuController, MixesController],
       [
         { provide: MenuService, useValue: menu },
+        { provide: StoredFilesService, useValue: {} },
         { provide: MixesService, useValue: mixes },
         { provide: CoverImportService, useValue: {} },
         { provide: MixSourceService, useValue: source },
