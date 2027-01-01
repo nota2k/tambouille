@@ -1751,9 +1751,15 @@ describe('MixesService — favoris, écoutes récentes, adresses et tags', () =>
   function harnais() {
     const prisma = {
       ...createPrismaMock(),
+      user: {
+        findUnique: vi.fn().mockResolvedValue({ id: USER_ID }),
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
       favorite: {
         upsert: vi.fn(),
         deleteMany: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
       },
       playHistory: {
         findMany: vi.fn().mockResolvedValue([{ mix: mixRow() }]),
@@ -1811,21 +1817,48 @@ describe('MixesService — favoris, écoutes récentes, adresses et tags', () =>
     );
   });
 
-  it('retrouve un mix par son adresse, sans égard à la casse du compte', async () => {
+  it('retrouve un mix par son adresse', async () => {
     const { sujet, prisma } = harnais();
-    prisma.mix.findFirst.mockResolvedValue(mixRow());
-    await expect(sujet.findBySlug('NOTA', 'a-mix')).resolves.toMatchObject({
+    prisma.mix.findUnique.mockResolvedValue(mixRow());
+    await expect(sujet.findBySlug('nota', 'a-mix')).resolves.toMatchObject({
       id: MIX_ID,
       isFavorited: false,
     });
-    expect(prisma.mix.findFirst).toHaveBeenCalledWith(
+    expect(prisma.mix.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          slug: 'a-mix',
-          user: { username: { equals: 'NOTA', mode: 'insensitive' } },
-        },
+        where: { userId_slug: { userId: USER_ID, slug: 'a-mix' } },
       }),
     );
+  });
+
+  it('filtre les mix et les favoris d’un compte par son identifiant', async () => {
+    const { sujet, prisma } = harnais();
+    prisma.mix.findMany.mockResolvedValue([]);
+    prisma.mix.count.mockResolvedValue(0);
+    await sujet.findAll({ username: 'nota' });
+    await sujet.listFavorites(USER_ID, { username: 'nota' });
+    const filtre = expect.arrayContaining([
+      { userId: { in: [USER_ID] } },
+    ]) as unknown;
+    expect(prisma.mix.count).toHaveBeenCalledWith({ where: { AND: filtre } });
+    expect(prisma.favorite.count).toHaveBeenCalledWith({
+      where: { userId: USER_ID, mix: { AND: filtre } },
+    });
+  });
+
+  it('ne rend rien pour un nom inconnu, plutôt que tout le site', async () => {
+    const { sujet, prisma } = harnais();
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.mix.findMany.mockResolvedValue([]);
+    prisma.mix.count.mockResolvedValue(0);
+    await sujet.findAll({ username: 'fantome' });
+    expect(prisma.mix.count).toHaveBeenCalledWith({
+      where: {
+        AND: expect.arrayContaining([{ userId: { in: [] } }]) as unknown,
+      },
+    });
+    await expect(sujet.findAllTags('fantome')).resolves.toEqual([]);
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('retrouve un mix par son identifiant', async () => {
@@ -1840,7 +1873,6 @@ describe('MixesService — favoris, écoutes récentes, adresses et tags', () =>
 
   it('répond 404 à une adresse ou un identifiant inconnus', async () => {
     const { sujet, prisma } = harnais();
-    prisma.mix.findFirst.mockResolvedValue(null);
     prisma.mix.findUnique.mockResolvedValue(null);
     await expect(sujet.findBySlug('nota', 'x')).rejects.toBeInstanceOf(
       NotFoundException,
@@ -1848,17 +1880,16 @@ describe('MixesService — favoris, écoutes récentes, adresses et tags', () =>
     await expect(sujet.findOne('x')).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('liste les tags, le pseudo passant en paramètre et non dans le SQL', async () => {
+  it('liste les tags, le compte passant en paramètre et non dans le SQL', async () => {
     const { sujet, prisma } = harnais();
     await expect(sujet.findAllTags()).resolves.toEqual(['dub', 'house']);
 
-    const pseudo = "nota'; DROP TABLE mixes; --";
-    await sujet.findAllTags(pseudo);
+    await sujet.findAllTags('nota');
     const [sql, ...valeurs] = prisma.$queryRaw.mock.calls[1] as [
       string[],
       ...string[],
     ];
-    expect(sql.join('')).not.toContain('DROP');
-    expect(valeurs).toEqual([pseudo]);
+    expect(sql.join('')).not.toContain(USER_ID);
+    expect(valeurs).toEqual([USER_ID]);
   });
 });

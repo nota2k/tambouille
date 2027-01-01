@@ -200,6 +200,8 @@ describe('Les playlists, par leurs routes', () => {
       position,
       mix: {
         id,
+        slug: id,
+        user: { username: 'pierrot' },
         title: id,
         description: null,
         coverUrl: null,

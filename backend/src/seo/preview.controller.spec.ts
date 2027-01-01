@@ -17,9 +17,12 @@ import { PreviewService } from './preview.service';
 
 function createPrismaMock() {
   return {
-    mix: { findUnique: vi.fn(), findFirst: vi.fn() },
-    user: { findUnique: vi.fn() },
-    playlist: { findFirst: vi.fn() },
+    mix: { findUnique: vi.fn() },
+    user: {
+      findUnique: vi.fn().mockResolvedValue({ id: 'u1' }),
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
+    playlist: { findUnique: vi.fn() },
     $queryRaw: vi.fn().mockResolvedValue([]),
   };
 }
@@ -90,7 +93,7 @@ describe('PreviewController', () => {
         prisma.$queryRaw.mockResolvedValue([
           { playlistId: 'pl-2', coverUrl: 'covers/dernier.jpg' },
         ]);
-        prisma.playlist.findFirst.mockResolvedValue(EMISSION);
+        prisma.playlist.findUnique.mockResolvedValue(EMISSION);
         const { text } = await request(server())
           .get(`/api/preview/${chemin}/pierrot/nuits-blanches`)
           .expect(200);
@@ -105,7 +108,7 @@ describe('PreviewController', () => {
     );
 
     it('se décrit sans description ni image, et répond 404 à l’inconnue', async () => {
-      prisma.playlist.findFirst.mockResolvedValueOnce({
+      prisma.playlist.findUnique.mockResolvedValueOnce({
         ...EMISSION,
         description: null,
       });
@@ -115,7 +118,7 @@ describe('PreviewController', () => {
       expect(text).toContain('12 mix à écouter');
       expect(text).not.toContain('og:image');
 
-      prisma.playlist.findFirst.mockResolvedValueOnce(null);
+      prisma.playlist.findUnique.mockResolvedValueOnce(null);
       await request(server()).get('/api/preview/channels/x/y').expect(404);
     });
   });
@@ -169,7 +172,7 @@ describe('PreviewController', () => {
     });
 
     it('nomme l’artiste ET le compte qui a déposé le mix', async () => {
-      prisma.mix.findFirst.mockResolvedValue(mix());
+      prisma.mix.findUnique.mockResolvedValue(mix());
 
       const { text } = await request(server())
         .get('/api/preview/mixes/djnelly/tabouiedire')
@@ -193,7 +196,9 @@ describe('PreviewController', () => {
     });
 
     it('ne répète pas le nom quand l’artiste EST le compte', async () => {
-      prisma.mix.findFirst.mockResolvedValue(mix({ artist: 'nelly babillon' }));
+      prisma.mix.findUnique.mockResolvedValue(
+        mix({ artist: 'nelly babillon' }),
+      );
 
       const { text } = await request(server())
         .get('/api/preview/mixes/djnelly/tabouiedire')
@@ -206,15 +211,15 @@ describe('PreviewController', () => {
     });
 
     it('sert l’adresse canonique à deux segments, celle que le site publie', async () => {
-      prisma.mix.findFirst.mockResolvedValue(mix());
+      prisma.mix.findUnique.mockResolvedValue(mix());
 
       const { text } = await request(server())
         .get('/api/preview/mixes/djnelly/tabouiedire')
         .expect(200);
 
-      expect(prisma.mix.findFirst).toHaveBeenCalledWith(
+      expect(prisma.mix.findUnique).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ slug: 'tabouiedire' }) as unknown,
+          where: { userId_slug: { userId: 'u1', slug: 'tabouiedire' } },
         }),
       );
       expect(text).toContain(
@@ -223,7 +228,7 @@ describe('PreviewController', () => {
     });
 
     it('répond 404 sur un couple compte/slug inconnu', async () => {
-      prisma.mix.findFirst.mockResolvedValue(null);
+      prisma.mix.findUnique.mockResolvedValue(null);
 
       await request(server())
         .get('/api/preview/mixes/djnelly/nope')
@@ -314,7 +319,7 @@ describe('PreviewController', () => {
 
   describe('aperçu d’une playlist', () => {
     it('annonce la playlist, son auteur et sa pochette', async () => {
-      prisma.playlist.findFirst.mockResolvedValue({
+      prisma.playlist.findUnique.mockResolvedValue({
         id: 'pl-1',
         title: 'Pour la route',
         description: null,
@@ -341,7 +346,7 @@ describe('PreviewController', () => {
     });
 
     it('se passe de vignette quand aucun mix de la playlist n’a de pochette', async () => {
-      prisma.playlist.findFirst.mockResolvedValue({
+      prisma.playlist.findUnique.mockResolvedValue({
         id: 'pl-1',
         title: 'Pour la route',
         description: null,

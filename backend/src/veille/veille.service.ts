@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireAccount } from '../users/account-by-name';
 import { VeilleResolver } from './veille.resolver';
 import {
   CACHE_TTL_MS,
@@ -80,11 +81,9 @@ export class VeilleService {
   ) {}
 
   async getFeed(username: string, viewerId?: string): Promise<VeilleFeed> {
-    const owner = await this.prisma.user.findUnique({
-      where: { username },
+    const owner = await requireAccount(this.prisma, username, {
       select: { id: true },
     });
-    if (!owner) throw new NotFoundException('Compte introuvable');
 
     const sources = await this.prisma.watchedSource.findMany({
       where: { userId: owner.id },

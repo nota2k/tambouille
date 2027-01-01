@@ -27,7 +27,7 @@ const parser = new XMLParser({
 function createPrismaMock() {
   return {
     mix: { findMany: vi.fn().mockResolvedValue([]) },
-    user: { findUnique: vi.fn() },
+    user: { findUnique: vi.fn(), findFirst: vi.fn() },
   };
 }
 
@@ -35,6 +35,8 @@ function createPrismaMock() {
 function hosted(id: string, overrides: Record<string, unknown> = {}) {
   return {
     id,
+    slug: `mix-${id}`,
+    user: { username: 'djnelly' as string | null },
     title: `Mix ${id}`,
     description: 'Deux heures de dub.',
     coverUrl: 'covers/abc.jpg',
@@ -122,7 +124,9 @@ describe('FeedsController', () => {
 
       const [item] = itemsOf((await request(server()).get('/api/rss')).text);
 
-      expect(item.link).toBe('https://tambouille.example/mixes/a');
+      expect(item.link).toBe('https://tambouille.example/mixes/djnelly/mix-a');
+      // Les abonnés ne doivent pas revoir passer un épisode déjà reçu.
+      expect(item.guid).toMatchObject({ '#text': 'a' });
       expect(item.enclosure?.['@url']).toContain('/api/mixes/a/audio');
       // Jamais l'URL d'hébergement : elle vivrait des années chez l'abonné.
       expect(item.enclosure?.['@url']).not.toContain('cdn.example');
@@ -169,7 +173,7 @@ describe('FeedsController', () => {
       const [item] = itemsOf(body);
 
       expect(item.enclosure).toBeUndefined();
-      expect(item.link).toBe('https://tambouille.example/mixes/b');
+      expect(item.link).toBe('https://tambouille.example/mixes/djnelly/mix-b');
       expect(item.description).toContain('page du mix');
       expect(channelOf(body).description).toContain('s’écoutent sur le site');
     });
@@ -229,13 +233,14 @@ describe('FeedsController', () => {
     it('ne prend que les mix de cet utilisateur, et son avatar', async () => {
       prisma.user.findUnique.mockResolvedValue({
         id: 'u1',
+        username: 'pierrot',
         displayName: 'Pierrot',
         bio: 'Du dub, surtout.',
         avatarUrl: 'avatars/p.jpg',
       });
       prisma.mix.findMany.mockResolvedValue([hosted('a')]);
 
-      const body = (await request(server()).get('/api/users/pierrot/rss')).text;
+      const body = (await request(server()).get('/api/users/Pierrot/rss')).text;
       const channel = channelOf(body);
 
       expect(prisma.mix.findMany).toHaveBeenCalledWith(

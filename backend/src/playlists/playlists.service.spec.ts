@@ -53,7 +53,10 @@ function harnais() {
     },
     playlistFollow: { upsert: vi.fn(), deleteMany: vi.fn() },
     mix: { findUnique: vi.fn() },
-    user: { findUnique: vi.fn().mockResolvedValue({ id: OWNER }) },
+    user: {
+      findUnique: vi.fn().mockResolvedValue({ id: OWNER }),
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
     $queryRaw: vi.fn().mockResolvedValue([]),
     $executeRaw: vi.fn(),
     $transaction: vi.fn(),
@@ -121,7 +124,7 @@ describe('PlaylistsService', () => {
 
     it('cite la source à tous, et ne dit sa panne qu’au titulaire', async () => {
       const { service, prisma } = harnais();
-      prisma.playlist.findFirst.mockResolvedValue(ligne({ source: SOURCE }));
+      prisma.playlist.findUnique.mockResolvedValue(ligne({ source: SOURCE }));
       for (const lecteur of [undefined, OTHER]) {
         const vue = await service.findBySlug('pierrot', 'x', lecteur);
         expect(vue.source).toEqual({ label: SOURCE.label, url: SOURCE.url });
@@ -134,7 +137,7 @@ describe('PlaylistsService', () => {
 
     it('dit si l’on suit, et compose une mosaïque à défaut de pochette', async () => {
       const { service, prisma } = harnais();
-      prisma.playlist.findFirst.mockResolvedValue(
+      prisma.playlist.findUnique.mockResolvedValue(
         ligne({ follows: [{ userId: OTHER }] }),
       );
       prisma.$queryRaw.mockResolvedValue([
@@ -150,7 +153,7 @@ describe('PlaylistsService', () => {
 
     it('ne cherche aucune mosaïque pour une playlist qui a sa pochette', async () => {
       const { service, prisma } = harnais();
-      prisma.playlist.findFirst.mockResolvedValue(
+      prisma.playlist.findUnique.mockResolvedValue(
         ligne({ coverUrl: 'covers/a' }),
       );
       expect((await service.findOne('p1')).coverUrls).toEqual(['covers/a']);

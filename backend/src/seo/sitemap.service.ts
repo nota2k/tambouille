@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { playlistPageUrl } from '../playlists/playlist-public';
+import {
+  ADDRESS_SELECT,
+  mixPageUrl,
+  playlistPageUrl,
+  profilePageUrl,
+} from '../common/public-address';
 import {
   buildSitemap,
   SITEMAP_MAX_URLS,
@@ -23,7 +28,7 @@ export class SitemapService {
   async build(site: string): Promise<string> {
     const [mixes, users, playlists] = await Promise.all([
       this.prisma.mix.findMany({
-        select: { id: true, updatedAt: true },
+        select: { ...ADDRESS_SELECT, updatedAt: true },
         orderBy: { updatedAt: 'desc' },
         take: MAX_MIXES,
       }),
@@ -38,12 +43,7 @@ export class SitemapService {
       // Une playlist vide n'a rien à montrer à un robot.
       this.prisma.playlist.findMany({
         where: { items: { some: {} } },
-        select: {
-          id: true,
-          slug: true,
-          updatedAt: true,
-          user: { select: { username: true } },
-        },
+        select: { ...ADDRESS_SELECT, updatedAt: true },
         orderBy: { updatedAt: 'desc' },
         take: MAX_PLAYLISTS,
       }),
@@ -56,13 +56,13 @@ export class SitemapService {
       // `lastmod` serait une invention. `monthly` dit le peu qu'on sait.
       { loc: `${site}/a-propos`, changefreq: 'monthly', priority: 0.5 },
       ...mixes.map((mix) => ({
-        loc: `${site}/mixes/${mix.id}`,
+        loc: mixPageUrl(site, mix),
         lastmod: mix.updatedAt,
         changefreq: 'weekly' as const,
         priority: 0.8,
       })),
       ...users.map((user) => ({
-        loc: `${site}/users/${encodeURIComponent(user.username as string)}`,
+        loc: profilePageUrl(site, user.username as string),
         lastmod: user.updatedAt,
         changefreq: 'weekly' as const,
         priority: 0.6,

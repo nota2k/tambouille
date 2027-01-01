@@ -2,9 +2,9 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { requireAccount } from './account-by-name';
 import { StoredFilesService } from '../stored-files/stored-files.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { PaginationDto } from './dto/pagination.dto';
@@ -89,15 +89,11 @@ export class UsersService {
   }
 
   async getPublicProfile(username: string, currentUserId?: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { username },
+    const user = await requireAccount(this.prisma, username, {
       include: {
         _count: { select: { mixes: true, followedBy: true, following: true } },
       },
     });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
 
     /*
      * Les deux agrégats du bandeau, calculés SUR TOUT LE CATALOGUE du compte.
@@ -193,12 +189,9 @@ export class UsersService {
   }
 
   async follow(currentUserId: string, targetUsername: string) {
-    const target = await this.prisma.user.findUnique({
-      where: { username: targetUsername },
+    const target = await requireAccount(this.prisma, targetUsername, {
+      select: { id: true },
     });
-    if (!target) {
-      throw new NotFoundException('User not found');
-    }
     if (target.id === currentUserId) {
       throw new BadRequestException('You cannot follow yourself');
     }
@@ -216,22 +209,18 @@ export class UsersService {
   }
 
   async unfollow(currentUserId: string, targetUsername: string) {
-    const target = await this.prisma.user.findUnique({
-      where: { username: targetUsername },
+    const target = await requireAccount(this.prisma, targetUsername, {
+      select: { id: true },
     });
-    if (!target) {
-      throw new NotFoundException('User not found');
-    }
     await this.prisma.follow.deleteMany({
       where: { followerId: currentUserId, followingId: target.id },
     });
   }
 
   async listFollowers(username: string, query: PaginationDto) {
-    const user = await this.prisma.user.findUnique({ where: { username } });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
+    const user = await requireAccount(this.prisma, username, {
+      select: { id: true },
+    });
 
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
@@ -264,10 +253,9 @@ export class UsersService {
   }
 
   async listFollowing(username: string, query: PaginationDto) {
-    const user = await this.prisma.user.findUnique({ where: { username } });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
+    const user = await requireAccount(this.prisma, username, {
+      select: { id: true },
+    });
 
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;

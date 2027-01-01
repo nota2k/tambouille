@@ -57,6 +57,17 @@ describe('ProfileView, son propre profil', () => {
     expect(wrapper.text()).toContain('Fond de casserole')
   })
 
+  it('reste le sien quand l’adresse change la casse', async () => {
+    api
+      .on('GET /users/NELLY', aProfile({ username: 'nelly' }))
+      .on('GET /users/NELLY/followers', { items: [] })
+      .on('GET /users/NELLY/following', { items: [] })
+      .on('GET /users/NELLY/playlists', { items: [], total: 0 })
+    const { wrapper } = await render(ProfileView, { as: anAccount(), at: '/users/NELLY' })
+    expect(wrapper.text()).toContain('Favoris (1)')
+    expect(wrapper.findAll('input[type="file"]')).toHaveLength(2)
+  })
+
   it('change la photo et la couverture', async () => {
     const { wrapper, auth } = await open()
     const [cover, avatar] = wrapper.findAll('input[type="file"]')

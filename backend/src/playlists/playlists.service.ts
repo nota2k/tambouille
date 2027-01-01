@@ -8,6 +8,7 @@ import { slugUnique } from '../common/slug';
 import { StoredFilesService } from '../stored-files/stored-files.service';
 import { buildMixInclude, toMixResponse } from '../mixes/mixes.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { findAccount, requireAccount } from '../users/account-by-name';
 import type { CreatePlaylistDto } from './dto/create-playlist.dto';
 import type { UpdatePlaylistDto } from './dto/update-playlist.dto';
 import { appendMix, renumber, withPlaylistLock } from './playlist-items';
@@ -94,9 +95,13 @@ export class PlaylistsService {
     return this.findWhere({ id }, currentUserId);
   }
 
-  findBySlug(username: string, slug: string, currentUserId?: string) {
+  async findBySlug(username: string, slug: string, currentUserId?: string) {
+    const account = await findAccount(this.prisma, username, {
+      select: { id: true },
+    });
+    if (!account) throw new NotFoundException(INTROUVABLE);
     return this.findWhere(
-      { slug, user: { username: { equals: username, mode: 'insensitive' } } },
+      { userId_slug: { userId: account.id, slug } },
       currentUserId,
     );
   }
@@ -305,15 +310,10 @@ export class PlaylistsService {
    * le titulaire.
    */
   private async findWhere(
-    where:
-      | { id: string }
-      | {
-          slug: string;
-          user: { username: { equals: string; mode: 'insensitive' } };
-        },
+    where: { id: string } | { userId_slug: { userId: string; slug: string } },
     currentUserId?: string,
   ) {
-    const playlist = await this.prisma.playlist.findFirst({
+    const playlist = await this.prisma.playlist.findUnique({
       where,
       select: {
         ...PLAYLIST_SELECT,
@@ -354,11 +354,9 @@ export class PlaylistsService {
   }
 
   private async requireUser(username: string): Promise<string> {
-    const user = await this.prisma.user.findUnique({
-      where: { username },
+    const user = await requireAccount(this.prisma, username, {
       select: { id: true },
     });
-    if (!user) throw new NotFoundException('User not found');
     return user.id;
   }
 

@@ -1,11 +1,17 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { findAccount, requireAccount } from '../users/account-by-name';
+import {
+  mixPageUrl,
+  playlistPageUrl,
+  profilePageUrl,
+} from '../common/public-address';
 import {
   audioSourceFor,
   publicMediaUrl,
   type MediaBases,
 } from '../common/audio-source';
-import { playlistCover, playlistPageUrl } from '../playlists/playlist-public';
+import { playlistCover } from '../playlists/playlist-public';
 import {
   previewDescription,
   SITE_NAME,
@@ -68,6 +74,8 @@ const CHAMPS_DU_MIX = {
   user: { select: { displayName: true, username: true } },
 } as const;
 
+const PLAYLIST_INTROUVABLE = "Cette playlist n'existe pas";
+
 @Injectable()
 export class PreviewService {
   constructor(private readonly prisma: PrismaService) {}
@@ -75,22 +83,22 @@ export class PreviewService {
   /**
    * Un mix par son couple compte/slug, l'adresse canonique.
    *
-   * L'username est comparé sans égard à la casse, comme partout ailleurs où il
-   * est lu depuis une URL — voir `MixesService.findBySlug`, qui sert la même
-   * adresse au navigateur.
+   * `MixesService.findBySlug` sert la même adresse au navigateur.
    */
   async mixBySlug(
     username: string,
     slug: string,
     context: PreviewContext,
   ): Promise<PreviewPage> {
-    const mix = await this.prisma.mix.findFirst({
-      where: {
-        slug,
-        user: { username: { equals: username, mode: 'insensitive' } },
-      },
-      select: CHAMPS_DU_MIX,
+    const account = await findAccount(this.prisma, username, {
+      select: { id: true },
     });
+    const mix =
+      account &&
+      (await this.prisma.mix.findUnique({
+        where: { userId_slug: { userId: account.id, slug } },
+        select: CHAMPS_DU_MIX,
+      }));
     if (!mix) throw new NotFoundException('Mix not found');
     return this.pagePourMix(mix, context);
   }
@@ -131,19 +139,7 @@ export class PreviewService {
   ): PreviewPage {
     const { principal, secondaire } = credit(mix.artist, mix.user.displayName);
 
-    /*
-     * L'ancienne adresse quand le compte n'a pas encore d'username.
-     *
-     * Il est nullable en base : un compte créé par Google n'en a pas tant qu'il
-     * n'en a pas choisi un. Le cas ne devrait pas se produire — le routeur
-     * détourne un tel compte vers `/bienvenue` avant qu'il ne puisse déposer
-     * quoi que ce soit — mais une canonique construite sur `null` donnerait
-     * `/mixes/null/<slug>`, qui ne résout pas. `/mixes/<id>` résout toujours,
-     * et le site la réécrit lui-même une fois le mix chargé.
-     */
-    const url = mix.user.username
-      ? `${context.site}/mixes/${encodeURIComponent(mix.user.username)}/${encodeURIComponent(mix.slug)}`
-      : `${context.site}/mixes/${mix.id}`;
+    const url = mixPageUrl(context.site, mix);
     const image = mix.coverUrl
       ? publicMediaUrl(mix.coverUrl, context.bases)
       : null;
@@ -192,8 +188,7 @@ export class PreviewService {
   }
 
   async user(username: string, context: PreviewContext): Promise<PreviewPage> {
-    const user = await this.prisma.user.findUnique({
-      where: { username },
+    const user = await requireAccount(this.prisma, username, {
       select: {
         username: true,
         displayName: true,
@@ -202,9 +197,8 @@ export class PreviewService {
         _count: { select: { mixes: true } },
       },
     });
-    if (!user) throw new NotFoundException('User not found');
 
-    const url = `${context.site}/users/${encodeURIComponent(username)}`;
+    const url = profilePageUrl(context.site, user.username ?? username);
     const image = user.avatarUrl
       ? publicMediaUrl(user.avatarUrl, context.bases)
       : null;
@@ -239,27 +233,26 @@ export class PreviewService {
     return this.playlistWhere({ id }, context);
   }
 
-  playlistBySlug(
+  async playlistBySlug(
     username: string,
     slug: string,
     context: PreviewContext,
   ): Promise<PreviewPage> {
+    const account = await findAccount(this.prisma, username, {
+      select: { id: true },
+    });
+    if (!account) throw new NotFoundException(PLAYLIST_INTROUVABLE);
     return this.playlistWhere(
-      { slug, user: { username: { equals: username, mode: 'insensitive' } } },
+      { userId_slug: { userId: account.id, slug } },
       context,
     );
   }
 
   private async playlistWhere(
-    where:
-      | { id: string }
-      | {
-          slug: string;
-          user: { username: { equals: string; mode: 'insensitive' } };
-        },
+    where: { id: string } | { userId_slug: { userId: string; slug: string } },
     context: PreviewContext,
   ): Promise<PreviewPage> {
-    const playlist = await this.prisma.playlist.findFirst({
+    const playlist = await this.prisma.playlist.findUnique({
       where,
       select: {
         id: true,
@@ -272,7 +265,7 @@ export class PreviewService {
         _count: { select: { items: true } },
       },
     });
-    if (!playlist) throw new NotFoundException("Cette playlist n'existe pas");
+    if (!playlist) throw new NotFoundException(PLAYLIST_INTROUVABLE);
 
     const url = playlistPageUrl(context.site, playlist);
     const cover = await playlistCover(this.prisma, playlist);

@@ -118,6 +118,7 @@ describe('UsersService', () => {
     const prisma = {
       user: {
         findUnique: vi.fn().mockResolvedValue(COMPTE),
+        findFirst: vi.fn().mockResolvedValue(null),
         findUniqueOrThrow: vi.fn().mockResolvedValue(COMPTE),
         findMany: vi.fn().mockResolvedValue([]),
         update: vi.fn(),
