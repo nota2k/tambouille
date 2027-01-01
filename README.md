@@ -36,8 +36,10 @@ tracklist minutée, et commentaires accrochés à un instant du mix — le minut
 est obligatoire sur un commentaire de premier niveau, seules les réponses s'en
 passent.
 
-**Parcourir** — recherche plein texte sur les titres, descriptions et artistes,
-et sur les comptes. Filtres par tags cumulables, tri par date ou par écoutes.
+**Parcourir** — recherche plein texte sur les titres, descriptions, artistes et
+tracklists, et sur les comptes. Filtres par tags cumulables, tri par date ou par écoutes.
+Le nom d'un artiste ou d'une radio mène à tous ses mix (`/?artiste=…`), un tag à tous
+ceux qui le portent (`/?tags=…`).
 
 **Proposer** — l'accueil sert un menu du jour : six mix tirés au sort dans tout le
 catalogue, les mêmes pour tout le monde jusqu'à minuit. Le premier est à la une. Les

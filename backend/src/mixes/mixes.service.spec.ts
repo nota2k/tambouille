@@ -11,7 +11,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { MixesService, toMixResponse } from './mixes.service';
+import { MixesService, filtreDeMix, toMixResponse } from './mixes.service';
 import { assertExactlyOneAudioSource } from './mix-entry';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemoryFileStore, storedFilesOn } from '../../test/memory-file-store';
@@ -1296,6 +1296,30 @@ describe('MixesService', () => {
           take: 1,
         }),
       );
+    });
+
+    it('cherche aussi dans la tracklist, nom ou titre du morceau', () => {
+      const [search] = filtreDeMix({ q: 'kraftwerk', page: 1, limit: 20 })
+        .AND as { OR: unknown[] }[];
+
+      const match = { contains: 'kraftwerk', mode: 'insensitive' };
+      expect(search.OR).toContainEqual({
+        tracklist: { some: { OR: [{ artist: match }, { title: match }] } },
+      });
+    });
+
+    it('ne garde que les mix d’un artiste, au nom exact et sans la casse', () => {
+      // Égalité et non `contains` : suivre le lien « Dub » ne doit pas ramener
+      // « Dubstep Radio ».
+      const query = { artist: ' The Brain Radioshow ', page: 1, limit: 20 };
+      expect(filtreDeMix(query).AND).toContainEqual({
+        artist: { equals: 'The Brain Radioshow', mode: 'insensitive' },
+      });
+    });
+
+    it('un artiste réduit à des espaces ne filtre rien', () => {
+      const { AND } = filtreDeMix({ artist: '   ', page: 1, limit: 20 });
+      expect(AND.some((clause) => 'artist' in clause)).toBe(false);
     });
 
     it('cherche aussi dans l’artiste, sans tenir compte de la casse', async () => {

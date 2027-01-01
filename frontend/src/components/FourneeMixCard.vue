@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { usePlayerStore, type MixList } from '@/stores/player'
 import { coverSrc, mediaSrcset } from '@/utils/media'
-import { mixRoute } from '@/utils/routes'
+import { mixCreditRoute, mixRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
 import { formatDuration } from '@/utils/time'
 import { mixCredit } from '@/composables/useMixCredit'
@@ -100,7 +100,9 @@ const inkHover = computed(() => `color-mix(in srgb, ${props.zone.ink} 75%, trans
     <!-- Pas de « importé par » ici : la carte est étroite et le gabarit lui
          impose déjà trois informations. L'artiste remplace le compte. -->
     <p class="pt-4 pb-6 text-[13px] leading-[1.45] opacity-85">
-      {{ credit.primary }}<br />
+      <RouterLink :to="mixCreditRoute(mix)" class="hover:underline">{{
+        credit.primary
+      }}</RouterLink><br />
       <b :style="{ color: ink }">{{ formatDuration(mix.durationSec) ?? 'durée inconnue' }}</b>
     </p>
 

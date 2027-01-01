@@ -107,9 +107,10 @@ useSeo({
     <!-- ── Retrouver ────────────────────────────────────────────────────── -->
     <h2 class="mt-12 font-display text-2xl font-bold">Retrouver</h2>
     <p class="mt-3 leading-relaxed">
-      La recherche cherche dans les titres, les descriptions et les artistes, ainsi que parmi les
-      comptes — au clavier, <kbd class="tb-tag">⌘K</kbd> y pose le curseur. Les tags filtrent la
-      liste, et se cumulent.
+      La recherche cherche dans les titres, les descriptions, les artistes et les tracklists, ainsi
+      que parmi les comptes — au clavier, <kbd class="tb-tag">⌘K</kbd> y pose le curseur. Les tags
+      filtrent la liste, et se cumulent. Cliquer sur le nom d'un artiste ou d'une radio affiche tous
+      ses mix, et sur un tag tous ceux qui le portent.
     </p>
     <p class="mt-3 leading-relaxed">
       Un cœur met un mix de côté, et suivre un compte ou une playlist rassemble ses nouveautés sur

@@ -9,7 +9,7 @@ import ShareButton from '@/components/ShareButton.vue'
 import AddToPlaylistButton from '@/components/AddToPlaylistButton.vue'
 import FavoriteButton from '@/components/FavoriteButton.vue'
 import { mixShareUrl } from '@/utils/share'
-import { mixRoute } from '@/utils/routes'
+import { mixCreditRoute, mixRoute } from '@/utils/routes'
 import type { Mix } from '@/types'
 
 const props = withDefaults(
@@ -136,17 +136,12 @@ function play(event: Event) {
       {{ mix.title }}
     </RouterLink>
     <p class="mt-1 truncate text-[13px] text-tambouille-muted">
-      <!-- Sans artiste distinct, `primary` EST le compte : c'est alors lui qui
-           mène au profil. Avec un artiste, `primary` est un champ libre qui ne
-           désigne aucun compte, et c'est `secondary` qui est cliquable. -->
+      <!-- Un artiste ou une radio mène à tous ses mix ; sans artiste distinct,
+           `primary` EST le compte et mène au profil — voir `mixCreditRoute`. -->
       <RouterLink
-        v-if="!credit.secondary"
-        :to="profileRoute"
+        :to="mixCreditRoute(mix)"
         class="artiste relative z-10 font-bold hover:underline"
-        >{{ credit.primary }}</RouterLink><span v-else class="artiste font-bold">{{
-        credit.primary
-      }}</span
-      ><template v-if="duration"> · {{ duration }}</template>
+        >{{ credit.primary }}</RouterLink><template v-if="duration"> · {{ duration }}</template>
       <span v-if="credit.secondary" class="block text-tambouille-muted">
         importé par
         <RouterLink :to="profileRoute" class="relative z-10 font-bold hover:underline">{{

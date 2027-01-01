@@ -1,4 +1,5 @@
 import type { RouteLocationNamedRaw } from 'vue-router'
+import { mixCredit } from '@/composables/useMixCredit'
 import type { AuthorSummary, Mix, PlaylistRef } from '@/types'
 
 /**
@@ -43,4 +44,28 @@ export function playlistRoute({ slug, user }: PlaylistLocalisable): RouteLocatio
 /** L'adresse de son formulaire d'édition. */
 export function playlistEditRoute({ slug, user }: PlaylistLocalisable): RouteLocationNamedRaw {
   return { name: 'playlist-edit', params: { username: user.username, slug } }
+}
+
+/** Tous les mix rattachés à un artiste ou à une radio : l'accueil, filtré sur ce nom. */
+export function artistRoute(artist: string): RouteLocationNamedRaw {
+  return { name: 'discover', query: { artiste: artist } }
+}
+
+/** Tous les mix qui portent un tag. Plusieurs se cumulent à la virgule : `/?tags=dub,ambient`. */
+export function tagRoute(tag: string): RouteLocationNamedRaw {
+  return { name: 'discover', query: { tags: tag } }
+}
+
+/**
+ * Où mène le nom mis en avant sur un mix — le `primary` de `mixCredit`.
+ *
+ * Un artiste est un champ libre, sans compte derrière lui : il mène à la liste
+ * de ses mix. Sans artiste distinct, ce nom est celui du compte, et c'est son
+ * profil qui les rassemble déjà.
+ */
+export function mixCreditRoute(mix: Pick<Mix, 'artist' | 'user'>): RouteLocationNamedRaw {
+  const { primary, secondary } = mixCredit(mix)
+  return secondary
+    ? artistRoute(primary)
+    : { name: 'profile', params: { username: mix.user.username } }
 }

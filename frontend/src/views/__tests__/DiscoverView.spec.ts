@@ -253,6 +253,35 @@ describe('DiscoverView, ouverte sur une adresse de recherche', () => {
   })
 })
 
+describe('DiscoverView, les liens des mix', () => {
+  it('mène du nom de l’artiste à tous ses mix, et en revient', async () => {
+    const { wrapper, click, router } = await render(DiscoverView)
+    expect(wrapper.get('a[href="/?artiste=Ron+Trent"]').text()).toBe('Ron Trent')
+    await router.push('/?artiste=Ron+Trent')
+    await flushPromises()
+    expect(search()).toMatchObject({ artist: 'Ron Trent', page: 1 })
+    expect(wrapper.text()).toContain('Mix de Ron Trent')
+
+    await click('Mix de Ron Trent')
+    expect(router.currentRoute.value.fullPath).toBe('/')
+    expect(wrapper.get('h2').text()).toBe('À la une')
+  })
+
+  it('mène d’un tag à tous les mix qui le portent, sans garder les autres filtres', async () => {
+    const { wrapper, router } = await render(DiscoverView, { at: '/?artiste=Ron+Trent' })
+    await wrapper.get('a.tb-tag[href="/?tags=dub"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/?tags=dub')
+    expect(search()).toMatchObject({ tags: 'dub' })
+    expect(search()?.artist).toBeUndefined()
+  })
+
+  it('lit les tags d’une adresse partagée', async () => {
+    await render(DiscoverView, { at: '/?tags=dub,house' })
+    expect(search()).toMatchObject({ tags: 'dub,house' })
+  })
+})
+
 describe('DiscoverView, la fournée du jour', () => {
   const BANNER = 'section[aria-label^="La fournée"]'
   const WAITING = '[data-test="attente"]'

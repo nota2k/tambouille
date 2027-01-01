@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { usePlayerStore, type MixList } from '@/stores/player'
 import { coverSrc, mediaSrcset } from '@/utils/media'
-import { mixRoute, playlistRoute } from '@/utils/routes'
+import { mixCreditRoute, mixRoute, playlistRoute, tagRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
 import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
@@ -102,17 +102,12 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
       <!-- Auteur, durée, nombre de morceaux : la ligne que la maquette réclamait. -->
       <p class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-sm text-tambouille-muted">
         <span class="artiste">
-          <!-- Sans artiste distinct, `primary` EST le compte : c'est alors lui
-               qui mène au profil. Avec un artiste, `primary` est un champ libre
-               qui ne désigne aucun compte. -->
-          <RouterLink
-            v-if="!credit.secondary"
-            :to="profileRoute"
-            class="relative z-10 font-bold hover:underline"
-          >
+          <!-- Un artiste ou une radio mène à tous ses mix ; sans artiste
+               distinct, `primary` EST le compte et mène au profil — voir
+               `mixCreditRoute`. -->
+          <RouterLink :to="mixCreditRoute(mix)" class="relative z-10 font-bold hover:underline">
             {{ credit.primary }}
           </RouterLink>
-          <span v-else class="font-bold">{{ credit.primary }}</span>
           <span v-if="credit.secondary" class="text-tambouille-muted">
             — importé par
             <RouterLink :to="profileRoute" class="relative z-10 font-bold hover:underline">
@@ -178,7 +173,9 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
              ce dernier n'est pas une classe Tailwind, et les tags ne
              revenaient donc jamais à la ligne. -->
         <div class="flex min-w-0 flex-wrap gap-1">
-          <span v-for="tag in visibleTags" :key="tag" class="tb-tag">{{ tag }}</span>
+          <RouterLink v-for="tag in visibleTags" :key="tag" :to="tagRoute(tag)" class="tb-tag">{{
+            tag
+          }}</RouterLink>
         </div>
         <div class="flex shrink-0 items-center gap-2">
           <FavoriteButton :mix="mix" />
