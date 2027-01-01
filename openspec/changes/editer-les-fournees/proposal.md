@@ -55,5 +55,5 @@ Les points suivants ont été proposés, puis validés le même jour avec la maq
 - **Base** : deux tables, et une colonne sur `users`.
 - **Backend** : un module `fournees` et une garde d'administration.
 - **Frontend** : deux écrans, le bandeau de l'accueil et le menu du compte.
-- **Livraison** : `ci.yml`, `deploy/`, la configuration de release-please et deux décisions : ADR-0001 (validation avec zod) et ADR-0002 (livraison par version).
+- **Livraison** : `ci.yml`, `deploy/`, la configuration de release-please et une décision : l'ADR-0003 (livraison par version seule) est proposée pour remplacer l'ADR-0002 (livraison par version).
 - **Documentation** : README, glossaire, README du backend et pages d'architecture.

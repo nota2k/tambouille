@@ -4,9 +4,9 @@ slug: validation-zod
 title: Validation avec zod
 summary: >-
   Le backend valide avec zod tout ce qui entre : les requêtes de l'API et les
-  réponses des sites tiers. Une fournée est une requête comme une autre.
+  réponses des sites tiers. Les fournées restent validées par vitest.
 status: accepted
-revision: 2
+revision: 1
 date: 2026-12-31
 authors: [Tristan Rivoallan]
 supersedes: [ontrack-engineering/ADR-0005]
@@ -43,10 +43,7 @@ Le backend valide avec `zod` tout ce qui entre à l'exécution. Le type se dédu
 - **Une réponse d'un site tiers** : un schéma placé à côté du code qui la lit, appliqué par
   `validateResponse`.
 
-**Une fournée** n'est plus un fichier relu par `vitest`. Elle arrive par l'API, et zod en valide la
-forme. Ce qu'exige sa publication est vérifié ensuite, car un brouillon peut rester incomplet.
-
-`data_files` ne change pas : `vitest` lit encore le fichier de l'encart « Écoutez ailleurs ».
+`data_files` ne change pas : `vitest` relit chaque fichier de fournée.
 
 ## Consequences
 
@@ -83,6 +80,4 @@ fichiers.
 ## References
 
 - [ADR-0005](../ontrack-engineering/ADR-0005-validation.md) : la décision remplacée.
-- [ADR-0003 (livraison par version seule)](ADR-0003-livraison-par-version-seule.md) : les fournées
-  en base.
 - [Issue 70](https://github.com/nota2k/tambouille/issues/70) : valider les réponses des sites tiers.

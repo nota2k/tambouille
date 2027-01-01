@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Choisit et assemble ce qui part en production (docs/adr/local, ADR-0003).
+# Choisit et assemble ce qui part en production (docs/adr/local, ADR-0002 et 0003).
 #
 # La production est UNE VERSION, et rien ne s'y ajoute. Seul un déclenchement
 # manuel peut y mettre une autre référence, branche ou commit.
@@ -7,7 +7,7 @@
 # Lancé par .github/workflows/ci.yml, dans un clone complet. Un retour arrière se
 # lance depuis `main`, avec l'ancienne version dans `ref` : c'est alors la copie
 # de `main` qui tourne. Lancé depuis une étiquette v0.6.0 ou avant, l'ancien
-# script s'arrête avant tout envoi.
+# script prépare une archive sans fournées, que le serveur refuse.
 #
 #   version.sh cible                      ce que l'exécution teste
 #   version.sh a-deployer                 ce que la tâche `deploy` envoie

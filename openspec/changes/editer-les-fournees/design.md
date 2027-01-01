@@ -191,4 +191,5 @@ base, mais ne s'affichent plus.
 
 Pour le reste, `version.sh`, `plesk-deploy.sh`, leurs tests et `ci.yml` perdent leur cas particulier. L'ADR-0002 dit que
 la production est « une version, plus les fournées de `main` » : une nouvelle décision la remplace, à
-faire accepter. L'ADR-0001 cite la relecture des fichiers de fournée par les tests : ce passage est à amender.
+faire accepter. L'ADR-0001 cite la relecture des
+fichiers de fournée par les tests. Son texte est figé : l'ADR-0003 dit que ce passage ne vaut plus.

@@ -49,6 +49,10 @@ déploiement à part n'a plus d'objet.
 
 Le site publie `version.txt`, qui nomme le commit en ligne.
 
+L'[ADR-0001 (validation avec zod)](ADR-0001-validation-zod.md) dit que `vitest` relit chaque fichier
+de fournée. Cette relecture disparaît avec les fichiers. Une fournée entre maintenant par l'API, où
+zod la valide. Le reste de l'ADR-0001 tient.
+
 **Ce qui ne change pas :**
 
 - `feat`, `fix`, `perf`, `revert` et tout changement cassant font une version ;

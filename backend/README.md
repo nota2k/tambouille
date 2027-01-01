@@ -10,7 +10,8 @@ migrations Prisma.
 ## Comment une version arrive en production
 
 Fusionner sur `main` ne met rien en ligne. **La production est une version, et rien
-ne s'y ajoute** ([ADR-0003 locale, livraison par version seule](../docs/adr/local/ADR-0003-livraison-par-version-seule.md)).
+ne s'y ajoute** ([ADR-0003 locale, livraison par version seule](../docs/adr/local/ADR-0003-livraison-par-version-seule.md),
+proposée, qui remplacerait l'[ADR-0002, livraison par version](../docs/adr/local/ADR-0002-livraison-par-version.md)).
 Un déclenchement manuel peut toutefois y mettre une autre référence.
 
 | Pour                          | Faire                                                                                                                       |
@@ -112,8 +113,9 @@ gestes semblent équivalents, et ne marchent pas pour la v0.6.0 et les versions 
 - choisir l'ancienne étiquette dans le sélecteur de branche de GitHub ;
 - relancer l'ancienne exécution qui avait publié cette version.
 
-Tous deux emploient l'ancien workflow, qui cherche les fournées dans les fichiers
-de `main`. Ils s'arrêtent avant tout envoi : la production ne bouge pas.
+Tous deux emploient l'ancien workflow, qui prend les fournées dans les fichiers de
+`main`, où elles ne sont plus. S'il envoie une archive, elle est incomplète et le
+serveur la refuse : la production ne bouge pas.
 
 Trois limites au retour arrière :
 

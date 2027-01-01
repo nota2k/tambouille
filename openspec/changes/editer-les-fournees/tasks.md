@@ -18,7 +18,7 @@ Le détail de chaque tâche est dans `docs/superpowers/plans/2027-01-01-editer-l
 ## 3. Livraison et documentation
 
 - [ ] 3.1 Retirer le déploiement à part des fournées ; vérifier le retour vers une ancienne version
-- [ ] 3.2 Proposer l'ADR-0003, amender l'ADR-0001 et mettre la documentation à jour
+- [ ] 3.2 Proposer l'ADR-0003 (livraison par version seule) et mettre la documentation à jour
 
 ## 4. Contrôle d'ensemble
 
