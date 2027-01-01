@@ -483,20 +483,54 @@ export class MixesService {
     return (last?.position ?? -1) + 1;
   }
 
+  /** 404 quand le mix n'existe pas, sans rien demander sur son titulaire. */
+  async assertExists(id: string): Promise<void> {
+    await this.findStored(id);
+  }
+
+  /** La ligne telle qu'en base, ou 404. */
+  private async findStored(id: string) {
+    const mix = await this.prisma.mix.findUnique({ where: { id } });
+    if (!mix) {
+      throw new NotFoundException('Mix not found');
+    }
+    return mix;
+  }
+
   async update(
     id: string,
     userId: string,
     dto: UpdateMixDto,
     coverUrl?: string,
   ) {
-    const mix = await this.prisma.mix.findUnique({ where: { id } });
-    if (!mix) {
-      throw new NotFoundException('Mix not found');
-    }
+    const mix = await this.findStored(id);
     if (mix.userId !== userId) {
       throw new ForbiddenException('You can only edit your own mixes');
     }
+    return this.applyUpdate(mix, userId, dto, coverUrl);
+  }
 
+  /**
+   * La même modification, sur le mix de n'importe quel compte. `adminId` ne sert
+   * qu'à `isFavorited` : le mix garde son titulaire.
+   */
+  async updateAsAdmin(
+    id: string,
+    adminId: string,
+    dto: UpdateMixDto,
+    coverUrl?: string,
+  ) {
+    const mix = await this.findStored(id);
+    return this.applyUpdate(mix, adminId, dto, coverUrl);
+  }
+
+  /** L'écriture d'une modification, une fois le droit accordé. */
+  private async applyUpdate(
+    mix: Awaited<ReturnType<MixesService['findStored']>>,
+    viewerId: string,
+    dto: UpdateMixDto,
+    coverUrl?: string,
+  ) {
     const data: Record<string, unknown> = {};
     // Le titre change, le slug non : c'est une omission délibérée. Recalculer
     // l'adresse à chaque correction de titre casserait les liens déjà partagés,
@@ -541,9 +575,9 @@ export class MixesService {
     }
 
     const updated = await this.prisma.mix.update({
-      where: { id },
+      where: { id: mix.id },
       data,
-      ...buildMixInclude(userId),
+      ...buildMixInclude(viewerId),
     });
 
     if (coverUrl !== undefined) {
@@ -554,16 +588,29 @@ export class MixesService {
   }
 
   async remove(id: string, userId: string) {
-    const mix = await this.prisma.mix.findUnique({ where: { id } });
-    if (!mix) {
-      throw new NotFoundException('Mix not found');
-    }
+    const mix = await this.findStored(id);
     if (mix.userId !== userId) {
       throw new ForbiddenException('You can only delete your own mixes');
     }
+    await this.erase(mix);
+  }
 
+  /** La même suppression, sur le mix de n'importe quel compte. */
+  async removeAsAdmin(id: string): Promise<{ id: string; userId: string }> {
+    const mix = await this.findStored(id);
+    await this.erase(mix);
+    return { id: mix.id, userId: mix.userId };
+  }
+
+  /** L'effacement d'un mix, une fois le droit accordé. */
+  private async erase(
+    mix: Awaited<ReturnType<MixesService['findStored']>>,
+  ): Promise<void> {
     // Avant la suppression : si celle-ci échoue, la trace reste sans effet,
     // car le mix existe encore et la synchronisation le reconnaît déjà.
+    // La trace est au nom du titulaire, jamais de qui supprime : au nom d'un
+    // administrateur, la synchronisation du forum recréerait le mix.
+    const { userId } = mix;
     if (mix.sourcePageUrl) {
       await this.prisma.deletedSource.upsert({
         where: {
@@ -574,7 +621,7 @@ export class MixesService {
       });
     }
 
-    await this.prisma.mix.delete({ where: { id } });
+    await this.prisma.mix.delete({ where: { id: mix.id } });
 
     // `sourceRef` n'est pas dans cette liste et ne doit pas y entrer : c'est une
     // adresse chez quelqu'un d'autre, jamais un fichier déposé ici.

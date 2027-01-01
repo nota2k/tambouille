@@ -1841,3 +1841,89 @@ describe('MixesService — favoris, écoutes récentes, adresses et tags', () =>
     expect(valeurs).toEqual([USER_ID]);
   });
 });
+
+describe('les gestes d’un administrateur', () => {
+  const PAGE = 'https://www.musiques-incongrues.net/d/15653-badd-block-mix-2';
+  const owned = {
+    id: MIX_ID,
+    userId: 'owner',
+    audioUrl: AUDIO_KEY,
+    coverUrl: 'covers/abcd.jpg',
+    sourceType: null,
+    sourceRef: null,
+    sourcePageUrl: PAGE,
+  };
+  let prisma: ReturnType<typeof createPrismaMock>;
+  let store: MemoryFileStore;
+  let service: MixesService;
+
+  beforeEach(() => {
+    prisma = createPrismaMock();
+    prisma.mix.findUnique.mockResolvedValue(owned);
+    prisma.mix.update.mockResolvedValue(mixRow({ userId: 'owner' }));
+    store = new MemoryFileStore();
+    service = new MixesService(
+      prisma as unknown as PrismaService,
+      createCoverImportMock() as unknown as CoverImportService,
+      storedFilesOn(prisma, store),
+    );
+  });
+
+  it('updateAsAdmin modifie le mix d’un autre', async () => {
+    await service.updateAsAdmin(MIX_ID, USER_ID, { title: 'Corrigé' });
+
+    // Ni `userId` ni `slug` : le mix garde son titulaire et son adresse.
+    expect(callArg(prisma.mix.update)).toMatchObject({
+      where: { id: MIX_ID },
+      data: { title: 'Corrigé' },
+    });
+    expect(
+      Object.keys((callArg(prisma.mix.update) as { data: object }).data),
+    ).toEqual(['title']);
+  });
+
+  it('removeAsAdmin garde la trace au nom du titulaire', async () => {
+    await expect(service.removeAsAdmin(MIX_ID)).resolves.toEqual({
+      id: MIX_ID,
+      userId: 'owner',
+    });
+
+    expect(prisma.deletedSource.upsert).toHaveBeenCalledWith({
+      where: { userId_sourcePageUrl: { userId: 'owner', sourcePageUrl: PAGE } },
+      create: { userId: 'owner', sourcePageUrl: PAGE },
+      update: {},
+    });
+  });
+
+  it('removeAsAdmin efface l’audio et la pochette, après la suppression', async () => {
+    const erase = vi.spyOn(store, 'delete');
+
+    await service.removeAsAdmin(MIX_ID);
+
+    expect(erase).toHaveBeenCalledWith([AUDIO_KEY, 'covers/abcd.jpg']);
+    expect(erase.mock.invocationCallOrder[0]).toBeGreaterThan(
+      prisma.mix.delete.mock.invocationCallOrder[0],
+    );
+  });
+
+  it.each([
+    ['updateAsAdmin', () => service.updateAsAdmin(MIX_ID, USER_ID, {})],
+    ['removeAsAdmin', () => service.removeAsAdmin(MIX_ID)],
+    ['assertExists', () => service.assertExists(MIX_ID)],
+  ])('%s répond 404 pour un mix absent', async (_name, call) => {
+    prisma.mix.findUnique.mockResolvedValue(null);
+
+    await expect(call()).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.mix.update).not.toHaveBeenCalled();
+    expect(prisma.mix.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['update', () => service.update(MIX_ID, USER_ID, { title: 'x' })],
+    ['remove', () => service.remove(MIX_ID, USER_ID)],
+  ])('%s refuse toujours un autre compte', async (_name, call) => {
+    await expect(call()).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.mix.update).not.toHaveBeenCalled();
+    expect(prisma.mix.delete).not.toHaveBeenCalled();
+  });
+});

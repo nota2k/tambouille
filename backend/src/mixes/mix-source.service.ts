@@ -26,16 +26,35 @@ export class MixSourceService {
     mixId: string,
     userId: string,
   ): Promise<MixImport & { autreFichier: boolean }> {
-    const mix = await this.prisma.mix.findUnique({
-      where: { id: mixId },
-      select: { userId: true, sourceRef: true, sourcePageUrl: true },
-    });
-    if (!mix) throw new NotFoundException('Mix not found');
+    const mix = await this.find(mixId);
     // Avant toute lecture : relire une source coûte une requête sortante, et
     // n'a de sens que pour qui peut ensuite enregistrer.
     if (mix.userId !== userId) {
       throw new ForbiddenException('You can only edit your own mixes');
     }
+    return this.reread(mix);
+  }
+
+  /** La même relecture, sur le mix de n'importe quel compte. */
+  async refetchAsAdmin(
+    mixId: string,
+  ): Promise<MixImport & { autreFichier: boolean }> {
+    return this.reread(await this.find(mixId));
+  }
+
+  private async find(mixId: string) {
+    const mix = await this.prisma.mix.findUnique({
+      where: { id: mixId },
+      select: { userId: true, sourceRef: true, sourcePageUrl: true },
+    });
+    if (!mix) throw new NotFoundException('Mix not found');
+    return mix;
+  }
+
+  private async reread(mix: {
+    sourceRef: string | null;
+    sourcePageUrl: string | null;
+  }) {
     // Un fichier envoyé, un lien direct vers un fichier audio : rien à relire.
     if (!mix.sourcePageUrl || !mix.sourceRef) {
       throw new BadRequestException("Ce mix n'a pas de source à relire");
