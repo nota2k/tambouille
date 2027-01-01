@@ -4,6 +4,8 @@
 // Le repère est une classe Tailwind posée sur la racine d'`AdminApp` : elle
 // laisse une trace dans le code comme dans la feuille de style. Ne pas l'écrire
 // ici en entier : Tailwind lit aussi ce fichier, et la mettrait dans le site.
+// Il ne couvre pas les autres modules de `src/admin/` : pour eux, un greffon de
+// `vite.config.ts` arrête la construction du site.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'

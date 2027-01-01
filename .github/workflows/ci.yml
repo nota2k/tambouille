@@ -172,8 +172,9 @@ jobs:
       - run: npm run test:cov
         working-directory: frontend
 
-      # `build` enchaîne `vue-tsc --build` et `vite build` par `run-p`, donc le
-      # contrôle de typage est couvert sans étape séparée.
+      # `build` lance ensemble `vue-tsc --build` et les deux `vite build`, le site
+      # et le backoffice, donc le contrôle de typage est couvert sans étape
+      # séparée. Il finit par contrôler que rien du backoffice n'est dans le site.
       - run: npm run build
         working-directory: frontend
 
