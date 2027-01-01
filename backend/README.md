@@ -463,6 +463,21 @@ pochette.
 Relancé, il ne recrée pas un mix que le compte a déjà : il le range dans la playlist, et
 son audio reste où il est.
 
+### Retrouver les durées manquantes
+
+`src/scripts/backfill-durations.ts` remplit la durée des mix qui n'en ont pas. Mixcloud la
+donne par son API. Un mp3 l'annonce dans son en-tête, ou se mesure si son débit est
+constant. **Il n'écrit rien sans `--apply`.** En root sur le serveur, depuis le dossier de
+l'API :
+
+```
+sudo -u tambouille /opt/plesk/node/22/bin/node dist/src/scripts/backfill-durations.js
+sudo -u tambouille /opt/plesk/node/22/bin/node dist/src/scripts/backfill-durations.js --apply
+```
+
+Il finit par la liste des mix sans durée retrouvée, dont tous ceux de SoundCloud. Un mp3
+déposé à la main arrive sans durée : relancer le script la pose.
+
 ### Reprendre les images déjà stockées
 
 `src/scripts/backfill-webp.ts` convertit l'existant : les pochettes de mix, les

@@ -384,9 +384,28 @@ export function rethrowBodyReadError(err: unknown): never {
  */
 export async function safeFetch(
   rawUrl: string,
-  options: { maxBytes: number; timeoutMs: number; accept?: string },
-): Promise<{ url: URL; contentType: string; body: Buffer }> {
+  options: {
+    maxBytes: number;
+    timeoutMs: number;
+    accept?: string;
+    /** Asks for an extract. A host may ignore it: `maxBytes` still holds. */
+    range?: { start: number; length: number };
+  },
+): Promise<{
+  url: URL;
+  contentType: string;
+  body: Buffer;
+  /** The whole file's size, when the host answered with an extract of it. */
+  totalBytes?: number;
+}> {
   let url = assertFetchableUrl(rawUrl);
+  const { accept, range } = options;
+  const headers = {
+    ...(accept && { accept }),
+    ...(range && {
+      range: `bytes=${range.start}-${range.start + range.length - 1}`,
+    }),
+  };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs);
@@ -398,7 +417,7 @@ export async function safeFetch(
         response = await undiciFetch(url.toString(), {
           signal: controller.signal,
           redirect: 'manual',
-          headers: options.accept ? { accept: options.accept } : {},
+          headers,
           dispatcher,
         });
       } catch {
@@ -465,7 +484,10 @@ export async function safeFetch(
         rethrowBodyReadError(err);
       }
 
-      return { url, contentType, body };
+      const totalBytes = Number(
+        response.headers.get('content-range')?.split('/')[1],
+      );
+      return { url, contentType, body, ...(totalBytes && { totalBytes }) };
     }
 
     throw new BadGatewayException('Trop de redirections');
