@@ -151,18 +151,33 @@ fi
 #
 # `set -e` ne joue pas dans une fonction appelée avec `||` ou `if`, ce que fait le
 # backoffice : chaque échec est donc rendu explicitement.
+#
+# Avec `ouvert`, ce qui est posé devient lisible de tous. Le dossier du
+# sous-domaine, créé par Plesk, cache sinon les nouveaux fichiers au serveur web
+# (ACL par défaut `other::---`). Un fichier est alors retiré avant d'être copié :
+# réécrit, il garderait les droits et le propriétaire de l'ancien.
 poser_site() {
-  local src=$1 racine=$2 dossier
+  local src=$1 racine=$2 ouvert=${3:-} dossier
   for dossier in assets fonts; do
     if [ -d "$src/$dossier" ]; then
       remplacer "$src/$dossier" "$racine/$dossier" || return 1
+      if [ -n "$ouvert" ]; then
+        chmod -R o+rX "$racine/$dossier" || return 1
+      fi
     fi
   done
   find "$src" -maxdepth 1 -type f -print0 |
     while IFS= read -r -d '' fichier; do
       # `exit` quitte la boucle, qui tourne dans son propre processus.
+      cible="$racine/$(basename "$fichier")"
+      if [ -n "$ouvert" ]; then
+        rm -f "$cible" || exit 1
+      fi
       cp -f "$fichier" "$racine/" || exit 1
-      echo "  copié    : $racine/$(basename "$fichier")"
+      if [ -n "$ouvert" ]; then
+        chmod o+r "$cible" || exit 1
+      fi
+      echo "  copié    : $cible"
     done
 }
 
@@ -175,7 +190,7 @@ poser_site "$SOURCE/frontend/dist" "$WEB"
 if [ -d "$SOURCE/frontend/dist-admin" ]; then
   if [ ! -d "$ADMIN" ] || [ ! -w "$ADMIN" ]; then
     echo "AVERTISSEMENT : $ADMIN absent ou en lecture seule — backoffice non livré" >&2
-  elif poser_site "$SOURCE/frontend/dist-admin" "$ADMIN"; then
+  elif poser_site "$SOURCE/frontend/dist-admin" "$ADMIN" ouvert; then
     echo "  backoffice en ligne"
   else
     echo "AVERTISSEMENT : copie du backoffice interrompue — il peut être incomplet" >&2

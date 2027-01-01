@@ -168,10 +168,28 @@ else
   chmod 755 "$(ADMIN)"
 fi
 
+echo "cas : backoffice lisible par le serveur web"
+# Le dossier du sous-domaine donne des fichiers illisibles aux autres comptes, que
+# `umask 077` imite ici. La page posée par Plesk appartient à un autre compte : elle
+# doit être remplacée, pas réécrite, ce qu'un second lien sur elle révèle.
+preparer
+chmod 770 "$(ADMIN)/index.html"
+ln "$(ADMIN)/index.html" "$T/page-plesk"
+(umask 077; lancer) || echouer "sortie non nulle : $(tail -3 "$T/sortie")"
+for element in index.html .htaccess assets/nouveau.js fonts/police.woff2; do
+  verifier '[ -n "$(find "$(ADMIN)/$element" -perm -o=r)" ]' "$element illisible"
+done
+for dossier in assets fonts; do
+  verifier '[ -n "$(find "$(ADMIN)/$dossier" -maxdepth 0 -perm -o=rx)" ]' "$dossier/ fermé"
+done
+verifier '[ "$(cat "$T/page-plesk")" = ancien ]' "page de Plesk réécrite au lieu d'être remplacée"
+verifier '! grep -q AVERTISSEMENT "$T/sortie"' "avertissement sans raison"
+
 echo "cas : copie du backoffice en échec"
 # Chaque commande échoue à son tour. Des deux fichiers de premier niveau, un au
 # moins n'est pas le dernier copié : son échec ne doit pas se perdre en route.
-for panne in "rm assets" "cp assets" "cp fonts" "cp index.html" "cp .htaccess" "find dist-admin"; do
+for panne in "rm assets" "cp assets" "cp fonts" "cp index.html" "cp .htaccess" "find dist-admin" \
+  "rm index.html" "chmod assets" "chmod index.html"; do
   preparer
   commande=${panne% *}
   cat > "$T/bin/$commande" <<EOF
