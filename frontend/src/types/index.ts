@@ -56,6 +56,8 @@ export interface Mix {
   favoritesCount: number
   commentsCount: number
   isFavorited: boolean
+  /** Écouté par le compte connecté depuis moins de 24 heures. Toujours faux pour un visiteur. */
+  isListened: boolean
   tags: string[]
   tracklist: TracklistEntry[]
   createdAt: string

@@ -4,6 +4,7 @@ import { usePlayerStore, type MixList } from '@/stores/player'
 import { coverSrc, mediaSrcset } from '@/utils/media'
 import { mixCreditRoute, mixRoute, playlistRoute, tagRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
+import ListenedMark from '@/components/ListenedMark.vue'
 import { formatDate } from '@/utils/date'
 import { formatDuration } from '@/utils/time'
 import { mixCredit } from '@/composables/useMixCredit'
@@ -118,6 +119,10 @@ const visibleTags = computed(() => props.mix.tags.slice(0, 2))
         <template v-if="duration">
           <span aria-hidden="true">·</span>
           <b class="font-bold text-tambouille-text">{{ duration }}</b>
+        </template>
+        <template v-if="mix.isListened">
+          <span aria-hidden="true">·</span>
+          <ListenedMark class="text-tambouille-text" />
         </template>
         <!-- Aucune condition : ni sur `audioUrl` — les écoutes se comptent
              aussi dans les widgets, et la plupart des mix importés n'ont pas

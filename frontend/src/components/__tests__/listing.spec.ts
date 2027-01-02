@@ -80,6 +80,25 @@ describe('les cartes de mix', () => {
   })
 })
 
+describe('le statut « écouté »', () => {
+  const MARK = '[data-test="ecoute"]'
+
+  it.each([
+    ['MixListItem', MixListItem, (mix: object) => ({ mix })],
+    ['MixMiniCard', MixMiniCard, (mix: object) => ({ mix })],
+    ['MixGrid', MixGrid, (mix: object) => ({ mixes: [mix] })],
+    ['MixSlider', MixSlider, (mix: object) => ({ mixes: [mix] })],
+  ])('%s ne marque que les mix écoutés', async (_, card, props) => {
+    const { wrapper } = await render(card, { props: props(aMix()) })
+    expect(wrapper.find(MARK).exists()).toBe(false)
+
+    await wrapper.setProps(props(aMix({ isListened: true })))
+    // Le mot, pour qui n'a pas la couleur ni la coche ; la coche n'est pas lue en plus.
+    expect(wrapper.get(MARK).text()).toBe('Écouté')
+    expect(wrapper.get(`${MARK} svg`).attributes('aria-hidden')).toBe('true')
+  })
+})
+
 describe('CoverImage', () => {
   it('charge l’image tout de suite quand elle est prioritaire, et suit celle qui la remplace', async () => {
     const { wrapper } = await render(CoverImage, {

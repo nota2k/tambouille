@@ -15,6 +15,7 @@ import {
   type SoundcloudWidget,
 } from '@/utils/soundcloud'
 import { mixCredit } from '@/composables/useMixCredit'
+import { useListeningTime } from '@/composables/useListeningTime'
 
 /** A cloudcast that was removed or made private never answers `ready`; fail loudly instead of hanging. */
 const WIDGET_READY_TIMEOUT_MS = 15000
@@ -40,6 +41,7 @@ const playerStore = usePlayerStore()
  */
 const enCadre = computed(() => route.meta.layout === 'embed')
 const cibleDesLiens = computed(() => (enCadre.value ? '_blank' : undefined))
+useListeningTime(() => !enCadre.value)
 
 const audioEl = ref<HTMLAudioElement | null>(null)
 const mixcloudFrame = ref<HTMLIFrameElement | null>(null)

@@ -284,6 +284,63 @@ describe('DiscoverView, les liens des mix', () => {
   })
 })
 
+describe('DiscoverView, les mix non écoutés', () => {
+  beforeEach(() => {
+    api.on('GET /mixes/feed/following', mixPage([]))
+    api.on('GET /mixes/me/recent', mixPage([]))
+  })
+
+  it('les filtre pour un compte connecté, et le retient dans l’adresse', async () => {
+    const { wrapper, click, button, router } = await render(DiscoverView, { as: anAccount() })
+    expect(button('Non écoutés').attributes('aria-pressed')).toBe('false')
+    await click('Non écoutés')
+    expect(router.currentRoute.value.fullPath).toBe('/?ecoute=non')
+    expect(search()).toMatchObject({ unlistened: '1', sort: 'recent', page: 1 })
+    expect(button('Non écoutés').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.text()).toContain('3 mix')
+
+    await click('Non écoutés')
+    expect(router.currentRoute.value.fullPath).toBe('/')
+    expect(wrapper.text()).toContain('Au menu aujourd')
+  })
+
+  it('se combine avec les tags et le tri', async () => {
+    const { click } = await render(DiscoverView, { as: anAccount(), at: '/?tags=dub&ecoute=non' })
+    expect(search()).toMatchObject({ tags: 'dub', unlistened: '1' })
+    await click('Plus écoutés')
+    expect(search()).toMatchObject({ tags: 'dub', unlistened: '1', sort: 'plays' })
+    await click('Non écoutés')
+    expect(search()).toMatchObject({ tags: 'dub', sort: 'plays' })
+    expect(search()?.unlistened).toBeUndefined()
+  })
+
+  it('n’existe pas sans compte, même demandé par l’adresse', async () => {
+    const { wrapper } = await render(DiscoverView, { at: '/?ecoute=non' })
+    expect(wrapper.text()).not.toContain('Non écoutés')
+    expect(wrapper.text()).toContain('Au menu aujourd')
+    expect(api.to('GET /mixes')).toHaveLength(0)
+  })
+
+  it('dit que tout est écouté, et propose de tout montrer', async () => {
+    mixes.mockImplementation(({ params }) => mixPage(params.unlistened ? [] : found))
+    const { wrapper, click } = await render(DiscoverView, {
+      as: anAccount(),
+      at: '/?tags=dub&ecoute=non',
+    })
+    expect(wrapper.text()).toContain('Aucun mix non écouté')
+    expect(wrapper.text()).not.toContain('Aucun résultat trouvé')
+    await click('Montrer aussi les mix écoutés')
+    expect(search()).toMatchObject({ tags: 'dub' })
+    expect(wrapper.text()).toContain('3 mix')
+  })
+
+  it('marque le mix à la une quand il est écouté', async () => {
+    api.on('GET /mixes/menu', { items: [aMix({ isListened: true })] })
+    const { wrapper } = await render(DiscoverView, { as: anAccount() })
+    expect(wrapper.get('[data-test="ecoute"]').text()).toBe('Écouté')
+  })
+})
+
 describe('DiscoverView, la fournée du jour', () => {
   const BANNER = 'section[aria-label^="La fournée"]'
   const WAITING = '[data-test="attente"]'

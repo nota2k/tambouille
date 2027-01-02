@@ -154,6 +154,7 @@ export function aMix(over: Partial<Mix> = {}): Mix {
     favoritesCount: 0,
     commentsCount: 0,
     isFavorited: false,
+    isListened: false,
     tags: [],
     tracklist: [],
     createdAt: '2026-01-15T12:00:00.000Z',

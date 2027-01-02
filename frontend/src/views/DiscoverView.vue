@@ -21,6 +21,7 @@ import TagsOverlay from '@/components/TagsOverlay.vue'
 import FourneeBanner from '@/components/FourneeBanner.vue'
 import FeedLink from '@/components/FeedLink.vue'
 import CoverImage from '@/components/CoverImage.vue'
+import ListenedMark from '@/components/ListenedMark.vue'
 import { useFournee } from '@/composables/useFournee'
 import { mixCredit } from '@/composables/useMixCredit'
 import { taireLeProchainVoile } from '@/composables/useTransitionDePage'
@@ -52,11 +53,15 @@ const loading = ref(true)
 const showTagsOverlay = ref(false)
 /** Les tags du filtre, lus dans l'adresse : `/?tags=dub,ambient`. Voir `applyTags`. */
 const selectedTags = ref(typeof route.query.tags === 'string' ? tagsPoses(route.query.tags) : [])
+/** Le filtre « Non écoutés » : `/?ecoute=non`. Une adresse reçue sans compte ne filtre rien. */
+const wantsUnlistened = ref(route.query.ecoute === 'non')
+const unlistenedOnly = computed(() => authStore.isAuthenticated && wantsUnlistened.value)
 const isSearching = computed(
   () =>
     search.value.trim().length > 0 ||
     artist.value.length > 0 ||
     selectedTags.value.length > 0 ||
+    unlistenedOnly.value ||
     sortBy.value !== 'menu',
 )
 /** Une recherche faite depuis le menu rend ses résultats du plus récent au plus ancien. */
@@ -126,6 +131,14 @@ function toggleTag(tag: string) {
       ? selectedTags.value.filter((selected) => selected !== tag)
       : [...selectedTags.value, tag],
   )
+}
+
+function toggleUnlistened() {
+  taireLeProchainVoile()
+  void router.push({
+    name: 'discover',
+    query: { ...route.query, ecoute: unlistenedOnly.value ? undefined : 'non' },
+  })
 }
 
 /** « Au menu » : l'accueil, débarrassé de ce qui était cherché ou filtré. */
@@ -250,6 +263,7 @@ async function loadSearchResults() {
         q: search.value || undefined,
         artist: artist.value || undefined,
         tags: selectedTags.value.length ? selectedTags.value.join(',') : undefined,
+        unlistened: unlistenedOnly.value ? '1' : undefined,
         sort: listSort.value,
         page: page.value,
         limit: 20,
@@ -282,19 +296,20 @@ watch(search, () => {
 })
 
 watch(
-  () => [route.query.q, route.query.artiste, route.query.tags],
-  ([q, name, tags]) => {
+  () => [route.query.q, route.query.artiste, route.query.tags, route.query.ecoute],
+  ([q, name, tags, listened]) => {
     // En partant vers une autre page, l'adresse se vide avant que la vue ne
     // soit démontée : sans cette garde, l'accueil réapparaîtrait sous le voile.
     if (route.name !== 'discover') return
     search.value = typeof q === 'string' ? q : ''
     artist.value = typeof name === 'string' ? name : ''
     selectedTags.value = typeof tags === 'string' ? tagsPoses(tags) : []
+    wantsUnlistened.value = listened === 'non'
   },
 )
 
 // `join` : le tableau est neuf à chaque changement d'adresse, son contenu pas forcément.
-watch([artist, () => selectedTags.value.join(',')], () => {
+watch([artist, () => selectedTags.value.join(','), unlistenedOnly], () => {
   page.value = 1
   if (!isSearching.value) userResults.value = []
   refresh()
@@ -397,6 +412,22 @@ onMounted(refresh)
             Par tag<span v-if="selectedTags.length" class="text-tambouille-accent text-lg">
               ({{ selectedTags.length }})</span
             >
+          </button>
+          <!-- Une bascule, et non un tri : elle se combine avec ses voisins. -->
+          <button
+            v-if="authStore.isAuthenticated"
+            type="button"
+            class="pb-2 text-lg transition"
+            :class="
+              unlistenedOnly
+                ? 'border-b-[3px] border-tambouille-accent font-bold text-tambouille-text'
+                : 'hover:text-tambouille-text'
+            "
+            :aria-pressed="unlistenedOnly"
+            title="Retirer les mix écoutés depuis 24 heures"
+            @click="toggleUnlistened"
+          >
+            Non écoutés
           </button>
           <!-- Le jaune de la maquette vit sur les panneaux noirs, où il tient
              12:1. Posé sur du papier il tombe à 1,38 — un texte qu'on devine
@@ -513,7 +544,13 @@ onMounted(refresh)
           v-if="!loading && searchResults.length === 0 && userResults.length === 0"
           class="py-16 text-center text-tambouille-muted"
         >
-          Aucun résultat trouvé.
+          <template v-if="unlistenedOnly">
+            <p>Aucun mix non écouté ici.</p>
+            <button type="button" class="tb-btn-outline tb-btn-sm mt-4" @click="toggleUnlistened">
+              Montrer aussi les mix écoutés
+            </button>
+          </template>
+          <template v-else>Aucun résultat trouvé.</template>
         </div>
 
         <div v-if="searchResults.length > 0" class="mt-9">
@@ -651,6 +688,8 @@ onMounted(refresh)
                   <p class="flex flex-wrap items-baseline gap-x-2 pb-4 text-sm">
                     <b v-if="featuredDuration">{{ featuredDuration }}</b>
                     <span v-if="featuredDuration" class="text-tambouille-faint">·</span>
+                    <ListenedMark v-if="featuredMix.isListened" />
+                    <span v-if="featuredMix.isListened" class="text-tambouille-faint">·</span>
                     <span v-if="featuredMix.tracklist.length"
                       >{{ featuredMix.tracklist.length }} morceaux</span
                     >

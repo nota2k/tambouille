@@ -4,6 +4,7 @@ import { usePlayerStore, type MixList } from '@/stores/player'
 import { coverSrc, mediaSrcset } from '@/utils/media'
 import { mixCreditRoute, mixRoute } from '@/utils/routes'
 import CoverImage from '@/components/CoverImage.vue'
+import ListenedMark from '@/components/ListenedMark.vue'
 import { formatDuration } from '@/utils/time'
 import { mixCredit } from '@/composables/useMixCredit'
 import type { FourneeZone } from '@/composables/useFourneeTheme'
@@ -104,6 +105,7 @@ const inkHover = computed(() => `color-mix(in srgb, ${props.zone.ink} 75%, trans
         credit.primary
       }}</RouterLink><br />
       <b :style="{ color: ink }">{{ formatDuration(mix.durationSec) ?? 'durée inconnue' }}</b>
+      <template v-if="mix.isListened"><br /><ListenedMark /></template>
     </p>
 
     <!-- `mt-auto` sans garde-fou de largeur : la carte est étirée à la hauteur
