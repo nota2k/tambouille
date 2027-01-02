@@ -5,10 +5,9 @@
 - [ ] 1.1 Ajouter la table `mix_listens` et sa migration ; vérifier que supprimer un compte ou un mix efface ses lignes
 - [ ] 1.2 Recevoir le temps joué et poser la date au seuil ; vérifier les trois seuils, un envoi trop grand et deux envois simultanés
 - [ ] 1.3 Poser et retirer la marque à la main ; vérifier que le temps repart de zéro
-- [ ] 1.4 Faire expirer la marque au bout de 24 heures ; vérifier juste avant et juste après l'échéance, la réécoute, la marque posée à la main et le temps qui repart de zéro
-- [ ] 1.5 Dire dans la réponse si le mix est écouté ; vérifier qu'un autre compte et un visiteur ne l'apprennent pas
-- [ ] 1.6 Préférer les mix non écoutés dans le tirage ; vérifier la proportion, les deux groupes vides et l'égalité entre contributeurs
-- [ ] 1.7 Filtrer la liste des mix ; vérifier le total, les pages et le mélange avec un tag
+- [ ] 1.4 Dire dans la réponse si le mix est écouté ; vérifier qu'un autre compte et un visiteur ne l'apprennent pas
+- [ ] 1.5 Préférer les mix jamais écoutés dans le tirage ; vérifier la proportion à zéro, quinze et trente jours, les groupes vides et l'égalité entre contributeurs
+- [ ] 1.6 Filtrer la liste des mix ; vérifier le total, les pages et le mélange avec un tag
 
 ## 2. Lecteur
 
@@ -32,5 +31,4 @@
 ## 6. Après déploiement
 
 - [ ] 6.1 **[demande un déploiement]** Écouter dix minutes par moteur, onglet en arrière-plan, et vérifier la marque
-- [ ] 6.2 **[demande un déploiement]** Faire dix tirages « Au hasard » et compter les mix non écoutés
-- [ ] 6.3 **[demande un déploiement]** Revenir le lendemain, et vérifier que la marque a disparu
+- [ ] 6.2 **[demande un déploiement]** Faire dix tirages « Au hasard » et compter les mix inconnus
