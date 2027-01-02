@@ -52,6 +52,7 @@ describe('MixesController, par ses routes', () => {
     listSuggestions: vi.fn(),
     listByArtist: vi.fn(),
     registerPlay: vi.fn(),
+    registerListening: vi.fn(),
     addFavorite: vi.fn(),
     removeFavorite: vi.fn(),
     remove: vi.fn(),
@@ -193,6 +194,44 @@ describe('MixesController, par ses routes', () => {
     expect(mixes.registerPlay).toHaveBeenLastCalledWith('m1', undefined);
     await client.connecte('post', '/mixes/m1/play').expect(204);
     expect(mixes.registerPlay).toHaveBeenLastCalledWith('m1', USER_ID);
+  });
+
+  it('retient le temps joué, et laisse passer une session expirée', async () => {
+    await client
+      .connecte('post', '/mixes/m1/listening')
+      .send({ seconds: 60 })
+      .expect(204);
+    expect(mixes.registerListening).toHaveBeenLastCalledWith('m1', 60, USER_ID);
+    // Un 401 ferait déconnecter le lecteur en pleine écoute.
+    await client
+      .anonyme('post', '/mixes/m1/listening')
+      .send({ seconds: 60 })
+      .expect(204);
+    expect(mixes.registerListening).toHaveBeenLastCalledWith(
+      'm1',
+      60,
+      undefined,
+    );
+  });
+
+  it.each([0, 121, 1.5, 'x', undefined])(
+    'refuse un temps joué de %s',
+    async (seconds) => {
+      await client
+        .connecte('post', '/mixes/m1/listening')
+        .send({ seconds })
+        .expect(400);
+      expect(mixes.registerListening).not.toHaveBeenCalled();
+    },
+  );
+
+  it('filtre les mix non écoutés', async () => {
+    await client.connecte('get', '/mixes?unlistened=1').expect(200);
+    expect(mixes.findAll).toHaveBeenCalledWith(
+      { ...DEFAUTS, unlistened: '1' },
+      USER_ID,
+    );
+    await client.connecte('get', '/mixes?unlistened=oui').expect(400);
   });
 
   it('gère les favoris de la session', async () => {

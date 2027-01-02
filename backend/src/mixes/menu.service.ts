@@ -3,6 +3,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { parisDay } from '../common/paris-day';
 import { type Candidate, drawMixes } from './draw';
+import { listenedBy } from './listening';
 import { buildMixInclude, toMixResponse } from './mixes.service';
 
 const MENU_SIZE = 6;
@@ -37,9 +38,18 @@ export class MenuService {
     return { items: await this.read(day, currentUserId) };
   }
 
-  /** Un mix de tout le catalogue, avec la même égalité que le menu, sans rien enregistrer. */
+  /**
+   * Un mix du catalogue, avec la même égalité que le menu, sans rien
+   * enregistrer. Un compte connecté ne retombe pas sur un mix qu'il vient
+   * d'écouter, sauf s'il les a tous écoutés : la lecture ne doit pas s'arrêter.
+   */
   async findRandom(currentUserId?: string) {
-    const candidates = await this.candidates();
+    const [catalogue, listened] = await Promise.all([
+      this.candidates(),
+      this.listenedMixIds(currentUserId),
+    ]);
+    const unlistened = catalogue.filter(({ id }) => !listened.has(id));
+    const candidates = unlistened.length > 0 ? unlistened : catalogue;
     // L'historique des menus ne compte pas ici : tout mix peut sortir.
     const [id] = drawMixes(
       candidates.map((mix) => ({ ...mix, lastServed: null })),
@@ -112,6 +122,15 @@ export class MenuService {
       // Un autre visiteur a tiré le menu entre-temps : c'est le sien qui vaut.
       if (!isUniqueViolation(error)) throw error;
     }
+  }
+
+  private async listenedMixIds(userId?: string): Promise<Set<string>> {
+    if (!userId) return new Set();
+    const lines = await this.prisma.playHistory.findMany({
+      where: listenedBy(userId),
+      select: { mixId: true },
+    });
+    return new Set(lines.map(({ mixId }) => mixId));
   }
 
   /** Tout le catalogue, avec le dernier passage de chaque mix au menu. */

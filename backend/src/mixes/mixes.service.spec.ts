@@ -51,6 +51,7 @@ function createPrismaMock() {
     },
     playHistory: {
       upsert: vi.fn(),
+      updateMany: vi.fn(),
       findMany: vi.fn(),
       groupBy: vi.fn(),
     },
@@ -629,6 +630,44 @@ describe('MixesService', () => {
       expect(prisma.mix.update).not.toHaveBeenCalled();
       expect(prisma.playHistory.upsert).not.toHaveBeenCalled();
     });
+  });
+
+  /** Le calcul lui-même se prouve sur une base : `test/listening.e2e-spec.ts`. */
+  describe('registerListening', () => {
+    it('ne retient rien sans compte', async () => {
+      await service.registerListening(MIX_ID, 60);
+      expect(prisma.playHistory.upsert).not.toHaveBeenCalled();
+    });
+
+    it('refuse un mix qui n’existe pas', async () => {
+      prisma.mix.findUnique.mockResolvedValue(null);
+      await expect(
+        service.registerListening(MIX_ID, 60, USER_ID),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.playHistory.upsert).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [1200, 601],
+      [1201, 601],
+      [null, 600],
+      [0, 600],
+    ])(
+      'pour une durée de %s s, pose le statut à %i s',
+      async (durationSec, playedSec) => {
+        prisma.mix.findUnique.mockResolvedValue({ durationSec });
+        await service.registerListening(MIX_ID, 60, USER_ID);
+        expect(prisma.playHistory.updateMany).toHaveBeenLastCalledWith({
+          where: {
+            userId: USER_ID,
+            mixId: MIX_ID,
+            listenedAt: null,
+            playedSec: { gte: playedSec },
+          },
+          data: { listenedAt: expect.any(Date) as Date },
+        });
+      },
+    );
   });
 
   describe('la playlist et la date de parution', () => {

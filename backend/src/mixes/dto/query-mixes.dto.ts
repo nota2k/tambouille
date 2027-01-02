@@ -33,6 +33,8 @@ export class QueryMixesDto extends zodDto(
      * Prisma.
      */
     sinceDays: entier(1, 365).optional(),
+    /** `1` : retirer les mix écoutés par le compte connecté. Sans effet sans compte. */
+    unlistened: z.literal('1').optional(),
     page: entierParDefaut(1, 1),
     limit: entierParDefaut(20, 1, 50),
   }),

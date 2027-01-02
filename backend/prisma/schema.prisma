@@ -361,6 +361,11 @@ model PlayHistory {
   id       String   @id @default(uuid())
   playedAt DateTime @default(now())
 
+  /// Le temps joué depuis que le mix est non écouté, en secondes.
+  playedSec  Int       @default(0)
+  /// Quand le mix est devenu écouté. Ne vaut que 24 heures : voir `listening.ts`.
+  listenedAt DateTime?
+
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
