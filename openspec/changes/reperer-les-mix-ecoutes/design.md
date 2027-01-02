@@ -95,6 +95,5 @@ en arrière, il suffit de remettre l'ancienne version, et les colonnes peuvent r
 
 ## Open Questions
 
-- Les suppositions S1 à S8 conviennent-elles ?
-- Tristan accepte-t-il les 24 heures à la place du mois ?
-- Quelle forme exacte donner à l'élément graphique ?
+Aucune. Nelly et Tristan ont validé les 24 heures le 2 janvier 2027. Le code suit les suppositions S1 à S8.
+L'élément graphique est une coche suivie du mot « Écouté ».

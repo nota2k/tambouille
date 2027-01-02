@@ -32,7 +32,7 @@ Décidé le 2 janvier 2027, relecture comprise :
 Cette règle remplace celle que Tristan avait fixée le même jour : une marque sans limite, et des chances au
 tirage qui remontent en un mois.
 
-Le reste est supposé, à confirmer. `design.md` dit ce qu'un refus changerait.
+Nelly et Tristan l'ont validée. Le reste est supposé : `design.md` dit ce qu'un refus changerait.
 
 | # | Supposition |
 |---|---|
