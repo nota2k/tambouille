@@ -924,12 +924,14 @@ export class MixesService {
   async listRecentlyPlayed(userId: string, query: QueryMixesDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
-    const where = { userId };
+    const account = await this.accountNamed(query.username);
+    const where = { userId, mix: filtreDeMix(query, account, userId) };
 
     const [plays, total] = await Promise.all([
       this.prisma.playHistory.findMany({
         where,
-        orderBy: { playedAt: 'desc' },
+        // La date d'écoute, et non celle du mix : c'est un historique.
+        orderBy: { playedAt: query.sort === 'oldest' ? 'asc' : 'desc' },
         skip: (page - 1) * limit,
         take: limit,
         include: { mix: { include: buildMixInclude(userId).include } },
