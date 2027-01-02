@@ -24,11 +24,19 @@ useHarness()
 describe('CollectionView', () => {
   const PLAYLISTS = 'GET /users/nelly/playlists'
   const FAVORITES = 'GET /mixes/me/favorites'
+  const HISTORY = 'GET /mixes/me/recent'
 
   async function open() {
     api
       .on('GET /mixes', mixPage([aMix()], { total: 30, totalPages: 2 }))
       .on(FAVORITES, mixPage([aMix({ id: 'f', title: 'Chéri' })], { total: 4 }))
+      .on(
+        HISTORY,
+        mixPage([aMix({ id: 'h', title: 'Hier soir', isListened: true })], {
+          total: 60,
+          totalPages: 3,
+        }),
+      )
       .on(PLAYLISTS, { items: [aPlaylist()], total: 3, totalPages: 2 })
       .on('GET /mixes/tags', ['dub'])
       .on('GET /users/nelly/followed-playlists', {
@@ -77,7 +85,7 @@ describe('CollectionView', () => {
   })
 
   it('se passe du filtre par tag s’il ne peut pas être lu', async () => {
-    api.on('GET /mixes', mixPage([])).on(FAVORITES, mixPage([]))
+    api.on('GET /mixes', mixPage([])).on(FAVORITES, mixPage([])).on(HISTORY, mixPage([]))
     api.on(PLAYLISTS, { items: [], total: 0, totalPages: 1 })
     api.on('GET /users/nelly/followed-playlists', { items: [] })
     const { wrapper, click } = await render(CollectionView, { as: anAccount() })
@@ -85,6 +93,33 @@ describe('CollectionView', () => {
     expect(wrapper.text()).toContain("Aucun mix pour l'instant.")
     await click('Playlists (0)')
     expect(wrapper.text()).toContain("Aucune playlist pour l'instant.")
+    await click('Historique (0)')
+    expect(wrapper.text()).toContain("Aucune écoute pour l'instant.")
+  })
+
+  it('retrouve les mix écoutés, page par page, et y cherche', async () => {
+    const { wrapper, click } = await open()
+    await click('Historique (60)')
+    expect(wrapper.text()).toContain('Hier soir')
+    expect(wrapper.get('[data-test="ecoute"]').text()).toBe('Écouté')
+    // Les tags proposés sont ceux de ses propres mix : ils ne valent pas ici.
+    expect(wrapper.findAll('select')).toHaveLength(1)
+
+    await click('Suivant')
+    expect(api.last(HISTORY).params).toMatchObject({ page: 2, sort: 'recent' })
+
+    vi.useFakeTimers()
+    await wrapper.get('input').setValue('dub')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(api.last(HISTORY).params).toMatchObject({ page: 1, q: 'dub' })
+  })
+
+  it('n’emporte pas dans l’historique un tag choisi sur ses mix', async () => {
+    const { wrapper, click } = await open()
+    await wrapper.findAll('select')[0]!.setValue('dub')
+    await flushPromises()
+    await click('Historique (60)')
+    expect(api.last(HISTORY).params).not.toHaveProperty('tag')
   })
 })
 

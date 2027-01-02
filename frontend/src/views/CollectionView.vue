@@ -15,17 +15,19 @@ import { useSeo } from '@/composables/useSeo'
 // de toute façon la même page vide à un robot, faute de session.
 useSeo({
   title: 'Ma collection',
-  description: 'Vos mix, vos favoris et vos playlists sur Tambouille.',
+  description: 'Vos mix, vos favoris, vos playlists et vos écoutes sur Tambouille.',
   noindex: true,
 })
 
-type Tab = 'mixes' | 'favorites' | 'playlists'
+type Tab = 'mixes' | 'favorites' | 'playlists' | 'history'
 type SortOrder = 'recent' | 'oldest'
 
 const authStore = useAuthStore()
 
 const mixes = ref<Mix[]>([])
 const favorites = ref<Mix[]>([])
+/** Les mix lancés, le dernier en tête. Un mix n'y figure qu'une fois. */
+const history = ref<Mix[]>([])
 /** Les siennes, et celles des autres qu'on suit. */
 const playlists = ref<PlaylistSummary[]>([])
 const followedPlaylists = ref<PlaylistSummary[]>([])
@@ -64,33 +66,37 @@ const sortOrder = ref<SortOrder>('recent')
  * aurait donné « le plus ancien des vingt-cinq plus récents ». C'est désormais
  * un `sort` que l'API comprend.
  */
-const totaux = ref({ mixes: 0, favoris: 0, playlists: 0 })
+const totaux = ref({ mixes: 0, favoris: 0, playlists: 0, historique: 0 })
 const page = ref(1)
 const totalPages = ref(1)
 /** Les tags de la personne, servis par l'API : la page n'en connaît qu'un bout. */
 const tagsDuCompte = ref<string[]>([])
 
-const listeCourante = computed(() =>
-  activeTab.value === 'favorites' ? favorites.value : mixes.value,
-)
+const listeCourante = computed(() => {
+  if (activeTab.value === 'history') return history.value
+  return activeTab.value === 'favorites' ? favorites.value : mixes.value
+})
 
 /**
  * La liste déroulante n'existe que sur l'onglet « Mix ».
  *
  * Elle est alimentée par les tags du compte, que l'API sait donner. Les favoris
- * sont les mix des autres : leurs tags formeraient un ensemble différent, qu'il
- * faudrait un endpoint de plus pour connaître. La recherche, elle, couvre les
- * tags sur les deux onglets — voir `filtreDeMix` côté serveur.
+ * et l'historique sont les mix des autres : leurs tags formeraient un ensemble
+ * différent, qu'il faudrait un endpoint de plus pour connaître. La recherche,
+ * elle, couvre les tags sur les trois onglets — voir `filtreDeMix` côté serveur.
  */
 const tagsProposables = computed(() => (activeTab.value === 'mixes' ? tagsDuCompte.value : []))
 
-/** Les paramètres communs aux deux onglets de mix. */
+/** Le tag choisi, tant que sa liste est à l'écran : ailleurs, il filtrerait sans se montrer. */
+const activeTag = computed(() => (activeTab.value === 'mixes' ? selectedTag.value : ''))
+
+/** Les paramètres communs aux trois onglets de mix. */
 function parametres() {
   return {
     page: page.value,
     limit: PAR_PAGE,
     ...(search.value.trim() ? { q: search.value.trim() } : {}),
-    ...(selectedTag.value ? { tag: selectedTag.value } : {}),
+    ...(activeTag.value ? { tag: activeTag.value } : {}),
     sort: sortOrder.value,
   }
 }
@@ -110,11 +116,18 @@ async function chargerLOnglet() {
     return
   }
 
-  const url = activeTab.value === 'favorites' ? '/mixes/me/favorites' : '/mixes'
-  const params = activeTab.value === 'favorites' ? parametres() : { ...parametres(), username }
+  const url = {
+    mixes: '/mixes',
+    favorites: '/mixes/me/favorites',
+    history: '/mixes/me/recent',
+  }[activeTab.value]
+  const params = activeTab.value === 'mixes' ? { ...parametres(), username } : parametres()
   const { data } = await apiClient.get<MixListResponse>(url, { params })
 
-  if (activeTab.value === 'favorites') {
+  if (activeTab.value === 'history') {
+    history.value = data.items
+    totaux.value.historique = data.total
+  } else if (activeTab.value === 'favorites') {
     favorites.value = data.items
     totaux.value.favoris = data.total
   } else {
@@ -143,12 +156,13 @@ async function recharger() {
  */
 async function chargerLesTotaux() {
   const username = authStore.user!.username!
-  const [{ data: m }, { data: f }, p] = await Promise.all([
+  const [{ data: m }, { data: f }, { data: h }, p] = await Promise.all([
     apiClient.get<MixListResponse>('/mixes', { params: { username, limit: 1 } }),
     apiClient.get<MixListResponse>('/mixes/me/favorites', { params: { limit: 1 } }),
+    apiClient.get<MixListResponse>('/mixes/me/recent', { params: { limit: 1 } }),
     fetchUserPlaylists(username, { limit: 1 }),
   ])
-  totaux.value = { mixes: m.total, favoris: f.total, playlists: p.total }
+  totaux.value = { mixes: m.total, favoris: f.total, playlists: p.total, historique: h.total }
 }
 
 async function chargerLesTags() {
@@ -247,9 +261,20 @@ onMounted(() => {
         >
           Playlists ({{ totaux.playlists }})
         </button>
+        <button
+          class="pb-3 transition"
+          :class="
+            activeTab === 'history'
+              ? 'border-b-[3px] border-tambouille-accent font-bold text-tambouille-text'
+              : 'hover:text-tambouille-text'
+          "
+          @click="activeTab = 'history'"
+        >
+          Historique ({{ totaux.historique }})
+        </button>
       </div>
 
-      <template v-if="activeTab === 'mixes' || activeTab === 'favorites'">
+      <template v-if="activeTab !== 'playlists'">
         <div class="flex flex-wrap items-end gap-3 pt-5">
           <div class="min-w-0 flex-1">
             <label class="mb-1 block text-xs text-tambouille-muted">Rechercher</label>
@@ -260,9 +285,7 @@ onMounted(() => {
               class="tb-field w-full"
             />
           </div>
-          <!-- Absente sur l'onglet « Favoris » : ce sont les mix des autres, et
-               connaître leurs tags demanderait un endpoint de plus. La
-               recherche, elle, couvre les tags sur les deux onglets. -->
+          <!-- Absente hors de l'onglet « Mix » : voir `tagsProposables`. -->
           <div v-if="tagsProposables.length">
             <label class="mb-1 block text-xs text-tambouille-muted">Tag</label>
             <select v-model="selectedTag" class="tb-field">
@@ -278,7 +301,7 @@ onMounted(() => {
             </select>
           </div>
           <button
-            v-if="search || selectedTag || sortOrder !== 'recent'"
+            v-if="search || activeTag || sortOrder !== 'recent'"
             class="pb-[9px] text-xs text-tambouille-accent hover:underline"
             @click="clearFilters"
           >
@@ -288,7 +311,9 @@ onMounted(() => {
 
         <div class="pt-6">
           <p v-if="listeCourante.length === 0" class="py-10 text-center text-tambouille-muted">
-            {{ search || selectedTag ? 'Aucun résultat.' : "Aucun mix pour l'instant." }}
+            <template v-if="search || activeTag">Aucun résultat.</template>
+            <template v-else-if="activeTab === 'history'">Aucune écoute pour l'instant.</template>
+            <template v-else>Aucun mix pour l'instant.</template>
           </p>
           <MixListItem v-for="mix in listeCourante" v-else :key="mix.id" :mix="mix" />
           <PaginationBar

@@ -1845,12 +1845,36 @@ describe('MixesService — favoris, écoutes récentes, adresses et tags', () =>
     expect(page.items).toEqual([expect.objectContaining({ id: MIX_ID })]);
     expect(prisma.playHistory.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { userId: USER_ID },
         orderBy: { playedAt: 'desc' },
         skip: 20,
         take: 20,
       }),
     );
+  });
+
+  it('cherche dans l’historique, et le trie par date d’écoute', async () => {
+    const { sujet, prisma } = harnais();
+    prisma.playHistory.findMany.mockResolvedValue([]);
+    prisma.playHistory.count.mockResolvedValue(0);
+    await sujet.listRecentlyPlayed(USER_ID, { q: 'dub', sort: 'oldest' });
+
+    const where = {
+      userId: USER_ID,
+      mix: {
+        AND: expect.arrayContaining([
+          expect.objectContaining({
+            OR: expect.arrayContaining([
+              { title: { contains: 'dub', mode: 'insensitive' } },
+            ]) as unknown,
+          }),
+        ]) as unknown,
+      },
+    };
+    expect(prisma.playHistory.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where, orderBy: { playedAt: 'asc' } }),
+    );
+    // Le total suit la recherche, sinon les pages seraient fausses.
+    expect(prisma.playHistory.count).toHaveBeenCalledWith({ where });
   });
 
   it('retrouve un mix par son adresse', async () => {
