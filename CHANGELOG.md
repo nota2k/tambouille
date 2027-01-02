@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/nota2k/tambouille/compare/v0.13.0...v0.14.0) (2027-01-02)
+
+
+### Nouveautés
+
+* **mix:** retrouver son historique d'écoute dans la collection ([#152](https://github.com/nota2k/tambouille/issues/152)) ([00be6eb](https://github.com/nota2k/tambouille/commit/00be6eb2c2b051b570900ec22140f0a157a4adfd))
+
 ## [0.13.0](https://github.com/nota2k/tambouille/compare/v0.12.1...v0.13.0) (2027-01-02)
 
 
