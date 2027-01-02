@@ -13,6 +13,7 @@ import { dateDeParution } from '../common/date-de-parution';
 import { CreateMixDto } from './dto/create-mix.dto';
 import { UpdateMixDto } from './dto/update-mix.dto';
 import { QueryMixesDto } from './dto/query-mixes.dto';
+import { listenedBy, listenedSince, listenedThreshold } from './listening';
 import {
   assertExactlyOneAudioSource,
   assertPlayable,
@@ -27,7 +28,7 @@ import {
 import { CoverImportService } from './cover-import.service';
 import type { MixImport } from '../imports/source-importer';
 
-/** Mix include shape. When `currentUserId` is set, also fetches whether that user favorited each mix. */
+/** Mix include shape. When `currentUserId` is set, also fetches whether that user favorited or listened to each mix. */
 /**
  * Le filtre d'une liste de mix — recherche, tags, compte, fraîcheur.
  *
@@ -37,6 +38,7 @@ import type { MixImport } from '../imports/source-importer';
 export function filtreDeMix(
   query: QueryMixesDto,
   account?: { id: string } | null,
+  currentUserId?: string,
 ) {
   const artist = query.artist?.trim();
   return {
@@ -113,6 +115,9 @@ export function filtreDeMix(
             },
           }
         : {},
+      query.unlistened && currentUserId
+        ? { playHistory: { none: listenedBy(currentUserId) } }
+        : {},
     ],
   };
 }
@@ -162,6 +167,10 @@ export function buildMixInclude(currentUserId?: string) {
               where: { userId: currentUserId },
               select: { id: true },
             },
+            playHistory: {
+              where: listenedBy(currentUserId),
+              select: { id: true },
+            },
           }
         : {}),
     },
@@ -172,20 +181,23 @@ export function buildMixInclude(currentUserId?: string) {
 interface MixRelations {
   _count?: { favorites: number; comments: number };
   favorites?: { id: string }[];
+  playHistory?: { id: string }[];
   playlistItems?: {
     playlist: { id: string; title: string; slug: string | null };
   }[];
 }
 
-/** Flattens the raw Prisma include (`_count`, `favorites`, `playlistItems`) into public fields. */
+/** Flattens the raw Prisma include (`_count`, `favorites`, `playHistory`, `playlistItems`) into public fields. */
 export function toMixResponse<T extends MixRelations>(mix: T) {
-  const { _count, favorites, playlistItems, ...rest } = mix;
+  const { _count, favorites, playHistory, playlistItems, ...rest } = mix;
   return {
     ...rest,
     playlist: playlistItems?.[0]?.playlist ?? null,
     favoritesCount: _count?.favorites ?? 0,
     commentsCount: _count?.comments ?? 0,
     isFavorited: Array.isArray(favorites) && favorites.length > 0,
+    /** Écouté par le compte connecté depuis moins de 24 heures. */
+    isListened: Array.isArray(playHistory) && playHistory.length > 0,
   };
 }
 
@@ -328,7 +340,11 @@ export class MixesService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-    const where = filtreDeMix(query, await this.accountNamed(query.username));
+    const where = filtreDeMix(
+      query,
+      await this.accountNamed(query.username),
+      currentUserId,
+    );
 
     const orderBy = orderByPour(query.sort);
 
@@ -867,6 +883,44 @@ export class MixesService {
     }
   }
 
+  /**
+   * Ajoute du temps joué, et rend le mix écouté une fois la moitié passée.
+   *
+   * Trois écritures, chacune avec sa condition en base : deux onglets qui
+   * envoient ensemble ne perdent pas de temps et ne posent la date qu'une fois.
+   */
+  async registerListening(id: string, seconds: number, userId?: string) {
+    if (!userId) return;
+    const mix = await this.prisma.mix.findUnique({
+      where: { id },
+      select: { durationSec: true },
+    });
+    if (!mix) {
+      throw new NotFoundException('Mix not found');
+    }
+
+    const line = { userId, mixId: id };
+    // Le statut a expiré : sans remise à zéro, l'ancien temps le reposerait aussitôt.
+    await this.prisma.playHistory.updateMany({
+      where: { ...line, listenedAt: { lte: listenedSince() } },
+      data: { playedSec: 0, listenedAt: null },
+    });
+    await this.prisma.playHistory.upsert({
+      where: { userId_mixId: line },
+      create: { ...line, playedSec: seconds },
+      update: { playedSec: { increment: seconds } },
+    });
+    // `listenedAt: null` : réécouter un mix ne repousse pas l'échéance.
+    await this.prisma.playHistory.updateMany({
+      where: {
+        ...line,
+        listenedAt: null,
+        playedSec: { gte: listenedThreshold(mix.durationSec) },
+      },
+      data: { listenedAt: new Date() },
+    });
+  }
+
   async listRecentlyPlayed(userId: string, query: QueryMixesDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
@@ -1009,7 +1063,7 @@ export class MixesService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const account = await this.accountNamed(query.username);
-    const where = { userId, mix: filtreDeMix(query, account) };
+    const where = { userId, mix: filtreDeMix(query, account, userId) };
 
     const [favorites, total] = await Promise.all([
       this.prisma.favorite.findMany({

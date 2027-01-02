@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { usePlayerStore } from '@/stores/player'
 import { coverSrc, mediaSrcset } from '@/utils/media'
 import CoverImage from '@/components/CoverImage.vue'
+import ListenedMark from '@/components/ListenedMark.vue'
 import { formatDuration } from '@/utils/time'
 import { mixRoute } from '@/utils/routes'
 import type { Mix } from '@/types'
@@ -63,7 +64,13 @@ function play(event: Event) {
       >
         {{ mix.title }}
       </RouterLink>
-      <p v-if="duration" class="mt-1 text-[13px] text-tambouille-muted">{{ duration }}</p>
+      <p
+        v-if="duration || mix.isListened"
+        class="mt-1 flex flex-wrap gap-x-2 text-[13px] text-tambouille-muted"
+      >
+        <span v-if="duration">{{ duration }}</span>
+        <ListenedMark v-if="mix.isListened" class="text-tambouille-text" />
+      </p>
     </div>
   </div>
 </template>

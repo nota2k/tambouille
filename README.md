@@ -41,6 +41,11 @@ tracklists, et sur les comptes. Filtres par tags cumulables, tri par date ou par
 Le nom d'un artiste ou d'une radio mène à tous ses mix (`/?artiste=…`), un tag à tous
 ceux qui le portent (`/?tags=…`).
 
+**Retrouver ce qu'on a écouté** — avec un compte, un mix joué à plus de la moitié devient
+« écouté » pendant 24 heures. Sa carte porte alors une coche, visible de ce seul compte.
+« Au hasard » et l'enchaînement ne le ressortent pas, sauf si tout le catalogue est écouté.
+Le filtre « Non écoutés » le retire aussi des listes (`/?ecoute=non`).
+
 **Proposer** — l'accueil sert un menu du jour : six mix tirés au sort dans tout le
 catalogue, les mêmes pour tout le monde jusqu'à minuit. Le premier est à la une. Les
 places se partagent entre contributeurs, quel que soit leur nombre de mix. Les

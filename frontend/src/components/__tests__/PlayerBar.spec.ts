@@ -1,6 +1,15 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { aMix, api, author, deferred, render, useHarness } from '@/__tests__/harness'
+import {
+  aMix,
+  anAccount,
+  api,
+  author,
+  deferred,
+  failure,
+  render,
+  useHarness,
+} from '@/__tests__/harness'
 import { loadMixcloudWidgetApi } from '@/utils/mixcloud'
 import { loadSoundcloudWidgetApi } from '@/utils/soundcloud'
 import PlayerBar from '../PlayerBar.vue'
@@ -507,5 +516,159 @@ describe('PlayerBar, l’enchaînement', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('PlayerBar, le temps joué', () => {
+  const LISTENING = 'POST /mixes/m1/listening'
+  const sent = (route = LISTENING) =>
+    api.to(route).map(({ body }) => (body as { seconds: number }).seconds)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    for (const id of ['m1', 'm2', 'mc', 'sc']) {
+      api.on(`POST /mixes/${id}/play`, {}).on(`POST /mixes/${id}/listening`, {})
+    }
+  })
+
+  type Player = Awaited<ReturnType<typeof render>>['player']
+  /** `seconds` de lecture, le moteur donnant sa position toutes les `step` secondes. */
+  async function listen(player: Player, seconds: number, step = 1) {
+    for (let n = 0; n < seconds; n += step) {
+      await vi.advanceTimersByTimeAsync(step * 1000)
+      player.setCurrentTime(player.currentTime + step)
+    }
+    await flushPromises()
+  }
+
+  async function playing(options: Parameters<typeof render>[1] = { as: anAccount() }) {
+    const rendered = await render(PlayerBar, options)
+    rendered.player.play(HOSTED)
+    await flushPromises()
+    return rendered
+  }
+
+  it('l’envoie chaque minute, puis le reste à la pause', async () => {
+    const { player } = await playing()
+    await listen(player, 59)
+    expect(sent()).toEqual([])
+    await listen(player, 1)
+    expect(sent()).toEqual([60])
+    await listen(player, 30)
+    player.pause()
+    await flushPromises()
+    expect(sent()).toEqual([60, 30])
+  })
+
+  it('ne compte ni un saut en avant, ni un retour en arrière', async () => {
+    const { player } = await playing()
+    await listen(player, 10)
+    player.setCurrentTime(3000)
+    await listen(player, 10)
+    player.setCurrentTime(5)
+    await listen(player, 10)
+    player.pause()
+    await flushPromises()
+    expect(sent()).toEqual([30])
+  })
+
+  it('ne compte pas un saut fait pendant une pause', async () => {
+    const { player } = await playing()
+    player.pause()
+    await vi.advanceTimersByTimeAsync(600_000)
+    player.setCurrentTime(500)
+    player.play(HOSTED)
+    await listen(player, 10)
+    player.pause()
+    await flushPromises()
+    expect(sent()).toEqual([10])
+  })
+
+  it('ne compte pas un chargement où la position reste immobile', async () => {
+    const { player } = await playing()
+    await vi.advanceTimersByTimeAsync(90_000)
+    player.setCurrentTime(0.5)
+    await listen(player, 10)
+    player.pause()
+    await flushPromises()
+    expect(sent()).toEqual([10])
+  })
+
+  it('compte tout l’intervalle d’un onglet ralenti, sans dépasser deux minutes par envoi', async () => {
+    const { player } = await playing()
+    await listen(player, 300, 300)
+    player.pause()
+    await flushPromises()
+    expect(sent()).toEqual([120, 120, 60])
+  })
+
+  it('rend le reste au mix que l’on quitte, pas au suivant', async () => {
+    const { player } = await playing()
+    await listen(player, 20)
+    player.play(aMix({ id: 'm2' }))
+    await flushPromises()
+    await listen(player, 15)
+    player.pause()
+    await flushPromises()
+    expect(sent()).toEqual([20])
+    expect(sent('POST /mixes/m2/listening')).toEqual([15])
+  })
+
+  it.each([
+    ['un visiteur', {}],
+    ['un lecteur intégré', { as: anAccount(), at: '/embed/mixes/nelly/fond-de-casserole' }],
+  ])('n’envoie rien pour %s', async (_, options) => {
+    const { player } = await playing(options)
+    await listen(player, 120)
+    player.pause()
+    await flushPromises()
+    expect(sent()).toEqual([])
+  })
+
+  it('se tait quand l’envoi échoue, et continue', async () => {
+    api.on(LISTENING, failure(500))
+    const { player, auth } = await playing()
+    await listen(player, 120)
+    expect(sent()).toEqual([60, 60])
+    expect(player.isPlaying).toBe(true)
+    expect(auth.isAuthenticated).toBe(true)
+  })
+
+  it('suit l’élément audio', async () => {
+    const { wrapper, player } = await playing()
+    const audio = wrapper.get<HTMLAudioElement>('audio')
+    for (let second = 0; second <= 60; second++) {
+      audio.element.currentTime = second
+      await audio.trigger('timeupdate')
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    expect(player.currentTime).toBe(60)
+    expect(sent()).toEqual([60])
+  })
+
+  it('suit le widget Mixcloud', async () => {
+    const { fire } = fakeMixcloud()
+    const { player } = await render(PlayerBar, { as: anAccount() })
+    player.play(MIXCLOUD)
+    await flushPromises()
+    await fire('play')
+    for (let second = 0; second <= 60; second++) {
+      await fire('progress', second, 1800)
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    expect(sent('POST /mixes/mc/listening')).toEqual([60])
+  })
+
+  it('suit le widget SoundCloud', async () => {
+    const { fire } = fakeSoundcloud()
+    const { player } = await render(PlayerBar, { as: anAccount() })
+    player.play(SOUNDCLOUD)
+    await flushPromises()
+    await fire('play')
+    for (let second = 0; second <= 60; second++) {
+      await fire('progress', { currentPosition: second * 1000 })
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    expect(sent('POST /mixes/sc/listening')).toEqual([60])
   })
 })

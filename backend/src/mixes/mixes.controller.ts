@@ -34,6 +34,7 @@ import { PlaylistSyncService } from '../playlists/playlist-sync.service';
 import { CreateMixDto } from './dto/create-mix.dto';
 import { UpdateMixDto } from './dto/update-mix.dto';
 import { QueryMixesDto } from './dto/query-mixes.dto';
+import { RegisterListeningDto } from './dto/register-listening.dto';
 import { QuerySuggestionsDto } from './dto/query-suggestions.dto';
 import { mediaBasesFor } from '../common/media-bases';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -231,6 +232,21 @@ export class MixesController {
     @OptionalUserId() currentUserId?: string,
   ) {
     return this.mixesService.registerPlay(id, currentUserId);
+  }
+
+  /**
+   * Le temps que le lecteur vient de jouer. Sans session, rien n'est retenu. La
+   * garde reste facultative : un 401 déconnecterait l'auditeur en pleine écoute.
+   */
+  @Post(':id/listening')
+  @UseGuards(OptionalJwtAuthGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  registerListening(
+    @Param('id') id: string,
+    @Body() { seconds }: RegisterListeningDto,
+    @OptionalUserId() currentUserId?: string,
+  ) {
+    return this.mixesService.registerListening(id, seconds, currentUserId);
   }
 
   @Post(':id/favorite')

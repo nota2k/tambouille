@@ -22,6 +22,8 @@ npx --no-install ontrack-engineering-glossary docs/glossary.md
 | importer | importeur | | le code qui lit les sources d'un même site ou format |
 | playlist | playlist | | des mix réunis par un compte, avec leur page, leur flux et leurs abonnés |
 | daily menu | menu du jour | | les six mix que l'accueil tire au sort chaque jour |
+| started | lancé | | un mix dont la lecture a commencé, même quelques secondes |
+| listened | écouté | | un mix joué à plus de la moitié par un compte, depuis moins de 24 heures |
 | queue | à suivre | | les mix que le lecteur jouera après celui en cours |
 | batch | fournée | | une sélection éditoriale numérotée, à dates choisies |
 | watch | veille | | les sources qu'un compte suit, et leur dernière sortie |

@@ -24,6 +24,7 @@ describe('MenuService', () => {
   const prisma = {
     menuItem: { findMany: vi.fn(), createMany: vi.fn() },
     mix: { findMany: vi.fn(), findUnique: vi.fn() },
+    playHistory: { findMany: vi.fn() },
     $queryRaw: vi.fn(),
   };
   const service = new MenuService(prisma as unknown as PrismaService);
@@ -73,6 +74,22 @@ describe('MenuService', () => {
     prisma.$queryRaw.mockResolvedValue([]);
     expect(await service.findRandom()).toEqual({ mix: null });
     expect(prisma.menuItem.createMany).not.toHaveBeenCalled();
+  });
+
+  it('écarte du hasard les mix écoutés, sauf s’il ne reste qu’eux', async () => {
+    prisma.$queryRaw.mockResolvedValue([candidate, { ...candidate, id: 'm2' }]);
+    const drawn = () =>
+      (prisma.mix.findUnique.mock.lastCall as [{ where: { id: string } }])[0]
+        .where.id;
+    prisma.playHistory.findMany.mockResolvedValue([{ mixId: 'm1' }]);
+    await service.findRandom('u1');
+    expect(drawn()).toBe('m2');
+
+    prisma.playHistory.findMany.mockResolvedValue([
+      { mixId: 'm1' },
+      { mixId: 'm2' },
+    ]);
+    expect((await service.findRandom('u1')).mix).not.toBeNull();
   });
 
   it('tait un dépôt supprimé entre les deux requêtes', async () => {

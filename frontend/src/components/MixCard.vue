@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { usePlayerStore } from '@/stores/player'
 import { coverSrc, mediaSrcset } from '@/utils/media'
 import CoverImage from '@/components/CoverImage.vue'
+import ListenedMark from '@/components/ListenedMark.vue'
 import { formatDuration } from '@/utils/time'
 import { mixCredit } from '@/composables/useMixCredit'
 import ShareButton from '@/components/ShareButton.vue'
@@ -156,6 +157,7 @@ function play(event: Event) {
       <span class="block text-tambouille-muted">
         {{ mix.playsCount }} {{ mix.playsCount > 1 ? 'écoutes' : 'écoute' }}
       </span>
+      <ListenedMark v-if="mix.isListened" class="text-tambouille-text" />
     </p>
   </div>
 </template>
