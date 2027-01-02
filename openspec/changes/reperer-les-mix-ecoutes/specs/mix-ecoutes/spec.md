@@ -2,51 +2,69 @@
 
 ## Purpose
 
-Dit à un compte quels mix il a déjà écoutés, et l'aide à trouver les autres.
+Dit à un compte quels mix il a écoutés depuis 24 heures, et les écarte de l'aléatoire.
 
 ## ADDED Requirements
 
 ### Requirement: Mix écouté
 
-Un mix MUST devenir écouté pour un compte connecté après dix minutes de lecture, ou la moitié de sa durée
-si elle est plus courte. Le temps MUST se cumuler d'une séance à l'autre. Les passages sautés MUST NOT compter.
+Un mix MUST devenir écouté pour un compte connecté quand plus de la moitié de sa durée a été jouée. Si sa durée
+est inconnue, le seuil MUST être de dix minutes. Le temps MUST se cumuler d'une séance à l'autre. Les passages
+sautés MUST NOT compter. Le site MUST NOT proposer de poser ou de retirer ce statut à la main.
 
-#### Scenario: Dix minutes de lecture
-- **WHEN** un compte connecté écoute dix minutes d'un mix de deux heures
+#### Scenario: Plus de la moitié
+- **WHEN** un compte connecté écoute 61 minutes d'un mix de deux heures
 - **THEN** ce mix est écouté pour ce compte
 
-#### Scenario: Essai rapide
-- **WHEN** il coupe un mix de deux heures après trente secondes
-- **THEN** ce mix reste jamais écouté
-
-#### Scenario: Mix court
-- **WHEN** il écoute six minutes d'un mix de douze minutes
-- **THEN** ce mix est écouté
+#### Scenario: Moins de la moitié
+- **WHEN** il écoute 59 minutes d'un mix de deux heures
+- **THEN** ce mix reste non écouté
 
 #### Scenario: Durée inconnue
 - **WHEN** il écoute dix minutes d'un mix dont la durée manque
 - **THEN** ce mix est écouté
 
 #### Scenario: Deux séances
-- **WHEN** il écoute six minutes un jour, puis cinq le lendemain
+- **WHEN** il écoute 40 minutes d'un mix de deux heures un jour, puis 30 le lendemain
 - **THEN** ce mix est écouté
 
 #### Scenario: Saut en avant
 - **WHEN** il écoute une minute, puis saute à la fin du mix
-- **THEN** ce mix reste jamais écouté
+- **THEN** ce mix reste non écouté
 
 #### Scenario: Mix enchaîné
-- **WHEN** le lecteur enchaîne sur un mix et le joue dix minutes
+- **WHEN** le lecteur enchaîne sur un mix et en joue plus de la moitié
 - **THEN** ce mix est écouté
 
 #### Scenario: Lancement antérieur
 - **WHEN** un mix a été lancé avant l'arrivée de cette fonction
-- **THEN** il reste jamais écouté
+- **THEN** il reste non écouté
+
+### Requirement: Expiration après 24 heures
+
+Un mix écouté MUST redevenir non écouté 24 heures après l'être devenu, et son temps MUST repartir de zéro.
+Une réécoute pendant ces 24 heures MUST NOT repousser l'échéance.
+
+#### Scenario: Avant l'échéance
+- **WHEN** un mix est devenu écouté il y a 23 heures
+- **THEN** il est toujours écouté
+
+#### Scenario: Après l'échéance
+- **WHEN** un mix est devenu écouté il y a 24 heures
+- **THEN** sa carte perd son élément graphique, et l'aléatoire peut de nouveau le tirer
+
+#### Scenario: Nouvelle écoute après l'échéance
+- **WHEN** un compte écoute une minute d'un mix dont le statut a expiré
+- **THEN** ce mix reste non écouté, et il faut de nouveau en jouer plus de la moitié
+
+#### Scenario: Réécoute avant l'échéance
+- **WHEN** il réécoute un mix en entier, 20 heures après qu'il est devenu écouté
+- **THEN** le statut s'efface toujours à la même échéance
 
 ### Requirement: Écoutes privées
 
 Un compte MUST être seul à voir les mix qu'il a écoutés. Sans compte connecté, le site MUST NOT retenir d'écoute.
-Un lecteur intégré sur un autre site MUST NOT marquer un mix.
+Un lecteur intégré sur un autre site MUST NOT rendre un mix écouté.
 
 #### Scenario: Autre compte
 - **WHEN** un autre compte affiche un mix que le premier a écouté
@@ -54,63 +72,42 @@ Un lecteur intégré sur un autre site MUST NOT marquer un mix.
 
 #### Scenario: Visiteur
 - **WHEN** un visiteur sans compte écoute un mix en entier
-- **THEN** aucune écoute n'est retenue, et aucune marque ne paraît
+- **THEN** aucune écoute n'est retenue, et aucun élément graphique ne paraît
 
 #### Scenario: Lecteur intégré
-- **WHEN** un mix est joué vingt minutes dans un lecteur intégré
-- **THEN** il reste jamais écouté
+- **WHEN** un mix est joué en entier dans un lecteur intégré
+- **THEN** il reste non écouté
 
 #### Scenario: Compte supprimé
 - **WHEN** un compte est supprimé
 - **THEN** ses écoutes sont effacées
 
-### Requirement: Marque
+### Requirement: Élément graphique
 
-La carte d'un mix écouté MUST porter une mention. Celle d'un mix jamais écouté MUST rester inchangée.
-La mention MUST NOT s'effacer avec le temps.
+La carte d'un mix écouté MUST porter un élément graphique, accompagné d'un texte lisible par un lecteur d'écran.
+Celle d'un mix non écouté MUST rester inchangée.
 
 #### Scenario: Liste mêlée
-- **WHEN** une liste contient un mix écouté et un mix jamais écouté
-- **THEN** seul le premier porte la mention
+- **WHEN** une liste contient un mix écouté et un mix non écouté
+- **THEN** seule la carte du premier porte l'élément graphique
 
-### Requirement: Correction à la main
+### Requirement: Aléatoire sans mix écouté
 
-La page d'un mix MUST permettre à un compte connecté de poser ou de retirer la marque.
+Pour un compte connecté, « Au hasard » et l'enchaînement MUST NOT tirer un mix écouté. Si tout le catalogue est
+écouté, le tirage MUST se faire dans tout le catalogue. Une liste ou une playlist lancée exprès MUST se jouer
+en entier, mix écoutés compris.
 
-#### Scenario: Mix entendu ailleurs
-- **WHEN** il marque un mix qu'il n'a jamais lancé ici
-- **THEN** ce mix est écouté, et n'apparaît pas dans les mix lancés récemment
-
-#### Scenario: Mix resté en fond
-- **WHEN** il retire la marque d'un mix
-- **THEN** ce mix redevient jamais écouté, et son temps repart de zéro
-
-### Requirement: Tirage au hasard
-
-Pour un compte connecté, « Au hasard » et l'enchaînement MUST tirer un mix tout juste écouté une fois sur
-dix au plus. Les chances d'un mix écouté MUST remonter avec le temps. Un mois après sa dernière écoute, il MUST
-avoir autant de chances de sortir qu'un mix jamais écouté. Si aucun mix inconnu ne reste, le tirage MUST se
-faire parmi les mix écoutés.
-
-#### Scenario: Écoutes récentes
-- **WHEN** un compte tire cent mix, et que ses écoutes datent du jour même
-- **THEN** environ quatre-vingt-dix lui sont inconnus
-
-#### Scenario: Écoute de quinze jours
-- **WHEN** deux mix semblables ont été écoutés, l'un hier et l'autre il y a quinze jours
-- **THEN** le second a plus de chances de sortir que le premier
-
-#### Scenario: Écoute d'un mois
-- **WHEN** un mix a été écouté il y a plus d'un mois
-- **THEN** il sort aussi souvent qu'un mix jamais écouté, et garde sa marque
-
-#### Scenario: Nouvelle écoute
-- **WHEN** un compte réécoute dix minutes d'un mix écouté il y a un mois
-- **THEN** ce mix redevient rare dans le tirage
+#### Scenario: Écoute prolongée
+- **WHEN** un compte laisse l'aléatoire enchaîner les mix, et qu'il en reste de non écoutés
+- **THEN** aucun mix écouté depuis moins de 24 heures ne revient
 
 #### Scenario: Tout est écouté
 - **WHEN** un compte a écouté tout le catalogue
-- **THEN** le tirage rend un mix écouté
+- **THEN** la lecture continue avec un mix déjà écouté
+
+#### Scenario: Playlist lancée exprès
+- **WHEN** il lance une playlist qui contient un mix écouté
+- **THEN** ce mix est joué à sa place
 
 #### Scenario: Visiteur
 - **WHEN** un visiteur sans compte tire un mix
@@ -120,14 +117,14 @@ faire parmi les mix écoutés.
 - **WHEN** deux comptes aux écoutes différentes ouvrent l'accueil
 - **THEN** ils voient le même menu du jour
 
-### Requirement: Filtre des mix jamais écoutés
+### Requirement: Filtre des mix non écoutés
 
 L'accueil MUST offrir à un compte connecté un filtre qui retire les mix écoutés de la liste. Il MUST être
 éteint par défaut, et se combiner avec la recherche, les tags et le tri.
 
 #### Scenario: Recherche filtrée
 - **WHEN** il cherche « dub » avec le filtre allumé
-- **THEN** la liste et son total ne comptent que les mix jamais écoutés
+- **THEN** la liste et son total ne comptent que les mix non écoutés
 
 #### Scenario: Visiteur
 - **WHEN** un visiteur sans compte ouvre l'accueil
