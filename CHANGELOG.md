@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/nota2k/tambouille/compare/v0.12.1...v0.13.0) (2027-01-02)
+
+
+### Nouveautés
+
+* **mix:** repérer les mix écoutés et les écarter de l'aléatoire ([#150](https://github.com/nota2k/tambouille/issues/150)) ([75a4ed7](https://github.com/nota2k/tambouille/commit/75a4ed7a1add03517368ef1a813754913e200dd5))
+
 ## [0.12.1](https://github.com/nota2k/tambouille/compare/v0.12.0...v0.12.1) (2027-01-01)
 
 
