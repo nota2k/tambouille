@@ -1,7 +1,7 @@
 ---
 summary: >-
-  Un mix écouté dix minutes porte une marque, visible de son seul auditeur. « Au hasard » le
-  ressort rarement, et un filtre ne montre que les mix jamais écoutés.
+  Un mix écouté dix minutes porte une marque pendant 24 heures, visible de son seul auditeur.
+  « Au hasard » le ressort alors rarement, et un filtre ne montre que les mix non écoutés.
 ---
 
 Issue served: none
@@ -24,8 +24,11 @@ Tristan a décidé ces points le 2 janvier 2027 :
 - un mix enchaîné compte comme les autres ;
 - « Au hasard » ressort un mix écouté une fois sur dix ;
 - la marque se corrige à la main, dans les deux sens ;
-- un filtre « jamais écoutés » existe dès le début ;
+- un filtre « non écoutés » existe dès le début ;
 - les lancements passés ne comptent pas.
+
+Ajout en relecture, le même jour : la marque s'efface au bout de 24 heures. Le mix redevient alors
+non écouté. Le filtre parle donc de mix « non écoutés », et plus « jamais écoutés ».
 
 Le reste est supposé, à confirmer. `design.md` dit ce qu'un refus changerait.
 
@@ -37,14 +40,17 @@ Le reste est supposé, à confirmer. `design.md` dit ce qu'un refus changerait.
 | S4 | Un mix que l'on a déposé soi-même est traité comme les autres |
 | S5 | Le filtre est éteint par défaut |
 | S6 | Une écoute sur un autre site, dans un lecteur intégré, ne marque rien |
+| S7 | Les 24 heures partent de la pose de la marque, et une réécoute entre-temps ne les prolonge pas |
+| S8 | Une marque posée à la main s'efface aussi au bout de 24 heures |
 
 ## What Changes
 
 - Le lecteur mesure le temps joué, et le transmet pour un compte connecté.
 - Les cartes des mix écoutés portent une marque discrète.
+- La marque s'efface seule au bout de 24 heures.
 - La page d'un mix gagne un bouton pour poser ou retirer la marque.
-- « Au hasard » et l'enchaînement préfèrent les mix jamais écoutés.
-- L'accueil gagne un filtre « jamais écoutés », qui se combine avec la recherche, les tags et le tri.
+- « Au hasard » et l'enchaînement préfèrent les mix non écoutés.
+- L'accueil gagne un filtre « non écoutés », qui se combine avec la recherche, les tags et le tri.
 
 Ce qui ne change pas : le menu du jour, le même pour tous, le nombre d'écoutes public, les mix lancés
 récemment et les suggestions.
@@ -53,7 +59,7 @@ récemment et les suggestions.
 
 ### New Capabilities
 
-- `mix-ecoutes`: savoir quels mix un compte a écoutés, et s'en servir pour trouver les autres.
+- `mix-ecoutes`: savoir quels mix un compte a écoutés depuis 24 heures, et s'en servir pour trouver les autres.
 
 ### Modified Capabilities
 
